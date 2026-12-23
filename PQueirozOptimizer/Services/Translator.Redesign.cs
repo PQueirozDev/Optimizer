@@ -22,12 +22,11 @@ public static partial class Translator
         ["Hardware, sistema e estado do seu computador, lidos agora."] = "Your computer's hardware, system and state, read right now.",
         ["FPS, tempo de quadro e sensores reais, com histórico e comparação antes e depois."] = "Real FPS, frame time and sensors, with history and before/after comparison.",
         ["Ajuste Discord, navegadores e outros aplicativos e remova o que não usa."] = "Tune Discord, browsers and other apps and remove what you don't use.",
-        ["Aparência, licença, idioma, tutoriais e atualizações."] = "Appearance, license, language, tutorials and updates.",
         ["Remoção de aplicativos e privacidade"] = "Debloat & privacy", ["Modo remoção de aplicativos e privacidade"] = "Debloat & Privacy Mode",
         ["Remoção automática"] = "Automatic debloat",
         ["Tema"] = "Theme", ["Tema: {0}"] = "Theme: {0}", ["Mais opções de aparência"] = "More appearance options",
         ["Azul meia-noite"] = "Midnight Blue", ["Roxo meia-noite"] = "Midnight Purple", ["Azul (padrão)"] = "Blue (default)", ["Roxo"] = "Purple", ["Azul-céu (padrão)"] = "Sky blue (default)",
-        ["Modo demonstração"] = "Demo mode", ["Sem licença ativa"] = "No active license",
+        ["Modo demonstração"] = "Demo mode",
 
         // ---------- Barra superior ----------
         ["Otimizar"] = "Optimize", ["Buscar..."] = "Search...", ["Alertas"] = "Alerts", ["1 alerta"] = "1 alert", ["{0} alertas"] = "{0} alerts",
@@ -131,7 +130,7 @@ public static partial class Translator
         // ---------- Histórico, planos e textos que estavam sem tradução ----------
         ["Informações"] = "Info", ["Erros"] = "Errors", ["Avisos"] = "Warnings", ["Sucesso"] = "Success",
         ["Nenhum registro corresponde aos filtros."] = "No entries match the filters.",
-        ["VITALÍCIO"] = "LIFETIME", ["VITALÍCIA"] = "LIFETIME", ["MENSAL"] = "MONTHLY", ["PERSONALIZADO"] = "CUSTOM", ["INTERMEDIÁRIO"] = "INTERMEDIATE", ["AVANÇADO"] = "ADVANCED", ["BASE"] = "BASE",
+        ["MENSAL"] = "MONTHLY", ["PERSONALIZADO"] = "CUSTOM", ["INTERMEDIÁRIO"] = "INTERMEDIATE", ["AVANÇADO"] = "ADVANCED", ["BASE"] = "BASE",
         ["Aplicando politicas do Editor de Politica de Grupo (diagnostico, nuvem, IA e Push)"] = "Applying Group Policy Editor policies (diagnostics, cloud, AI and Push)",
         ["Ligada. A Proteção contra Adulteração está ativa; o Windows gerencia esta configuração. Use a Segurança do Windows para revisar a proteção."] =
             "On. Tamper Protection is active; Windows manages this setting. Use Windows Security to review the protection.",

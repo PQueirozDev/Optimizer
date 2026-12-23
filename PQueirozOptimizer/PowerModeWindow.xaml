@@ -1,4 +1,4 @@
-<Window x:Class="PQueirozOptimizer.PowerModeWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<Window x:Class="PQueirozOptimizer.PowerModeWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:PQueirozOptimizer"
         Title="Modo de energia" Width="440" SizeToContent="Height" WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
         Background="{DynamicResource BackgroundBrush}" Foreground="{DynamicResource TextBrush}" FontFamily="{StaticResource UiFont}"
         TextOptions.TextFormattingMode="Display" UseLayoutRounding="True"

@@ -1,7 +1,7 @@
 ﻿<#
 =====================================================================
  OTIMIZADOR DE PC - Padrao / Gamer / Debloat / Reverter / Verificar / Inicializacao
- (c) Pedro Queiroz - Todos os direitos reservados
+ (c) Pedro Queiroz - Licenca MIT (veja LICENSE)
 =====================================================================
  Este script:
    - Limpa arquivos temporarios, cache e lixeira
@@ -103,6 +103,8 @@ $script:RegistroPermitido = @(
     "HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot",
     "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot",
     "HKCU:\Software\Policies\Microsoft\Windows\WindowsAI",
+    "HKLM:\SOFTWARE\Policies\WindowsNotepad",
+    "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint",
     "HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy",
     "HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power",
     "HKLM:\SOFTWARE\Policies\Microsoft\Windows\Windows Search",
@@ -1388,6 +1390,19 @@ function Otimizar-Debloat {
             # requer: win11-24h2
             Set-PoliticaDword "HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI" "DisableClickToDo" 1
             Set-PoliticaDword "HKCU:\Software\Policies\Microsoft\Windows\WindowsAI" "DisableClickToDo" 1
+        } $modoRapido
+
+    # 14c2. IA do Bloco de Notas e do Paint (a remocao de fundo, que roda no PC, continua)
+    Executar-Se-Confirmado "Desativar a IA do Bloco de Notas e do Paint?" `
+        "IA do Bloco de Notas e do Paint desativada" `
+        {
+            # risco: seguro
+            # requer: win11
+            Set-PoliticaDword "HKLM:\SOFTWARE\Policies\WindowsNotepad" "DisableAIFeatures" 1
+            $paint = "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint"
+            foreach ($recurso in "DisableCocreator", "DisableGenerativeFill", "DisableImageCreator", "DisableGenerativeErase") {
+                Set-PoliticaDword $paint $recurso 1
+            }
         } $modoRapido
 
     # 14d. Cortana e pesquisa na nuvem (politicas; valem mesmo sem o app da Cortana)

@@ -5,8 +5,6 @@ namespace PQueirozOptimizer;
 
 public partial class App : Application
 {
-    public Services.LicenseInfo? ActiveLicense { get; private set; }
-    public void SetActiveLicense(Services.LicenseInfo license) => ActiveLicense = license;
     /// <summary>Log único do processo: a janela principal mostra também os erros registrados aqui.</summary>
     public Services.ActivityLog Log { get; } = new();
     private bool _showingError;
@@ -128,7 +126,7 @@ public partial class App : Application
         }
         catch { }
 
-        // Tradução e tema valem para todas as janelas, inclusive a de ativação
+        // Tradução e tema valem para todas as janelas
         Services.Translator.Attach();
         try
         {
@@ -143,55 +141,10 @@ public partial class App : Application
         var showSplash = !quickClean && !powerMode;
         if (showSplash)
         {
-            StartupSplash.Show(StartupSplash.CurrentPalette(), System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "", Services.Translator.Tr("Verificando licença..."));
-            StartupSplash.Report(Services.Translator.Tr("Verificando licença..."), 0.3);
+            StartupSplash.Show(StartupSplash.CurrentPalette(), System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "", Services.Translator.Tr("Carregando preferências..."));
+            StartupSplash.Report(Services.Translator.Tr("Carregando preferências..."), 0.3);
         }
 
-        var licenseService = new Services.LicenseService();
-        var licensed = licenseService.TryGetActiveLicense(out var activeLicense, out var licenseError);
-        // "Relógio atrasado" pode ser só um relógio que estava adiantado antes: a hora da internet decide
-        if (!licensed && licenseService.ClockRolledBack && await RefreshLicenseDataAsync())
-            licensed = licenseService.TryGetActiveLicense(out activeLicense, out licenseError);
-        if (!licensed)
-        {
-            _ = StartupSplash.Close(immediate: true);
-            // Com uma chave salva que não vale mais (expirou, outro PC...), a tela de ativação explica o motivo
-            var activation = new ActivationWindow(licenseService, licenseService.HasStoredKey ? licenseError : null, allowDemo: !powerMode && !quickClean);
-            if (activation.ShowDialog() != true)
-            {
-                Shutdown();
-                return;
-            }
-            if (activation.DemoChosen)
-            {
-                // Modo demonstração: sem licença; só as páginas de leitura abrem e nada pode ser aplicado
-                Services.PlanAccess.DemoMode = true;
-                Log.Write("INFO", "Aberto em modo demonstração (sem licença)");
-                if (showSplash) StartupSplash.Report(Services.Translator.Tr("Montando a interface..."), 0.6);
-                MainWindow = new MainWindow();
-                ShutdownMode = ShutdownMode.OnMainWindowClose;
-                MainWindow.Show();
-                return;
-            }
-        }
-        if (!licenseService.TryGetActiveLicense(out activeLicense, out _) || activeLicense is null)
-        {
-            _ = StartupSplash.Close(immediate: true);
-            Shutdown();
-            return;
-        }
-        ActiveLicense = activeLicense;
-        Services.StartupProfiler.Mark("license");
-
-        // Modo de energia faz parte dos planos completos: nos outros, o atalho só explica como liberar
-        if (powerMode && !Services.PlanAccess.Allows(activeLicense, Services.PlanAccess.PowerMode))
-        {
-            powerMode = false;
-            MessageBox.Show(Services.Translator.Tr("O Modo de energia está disponível a partir do plano Avançado. Em Configurações → Minha licença você pede o upgrade."),
-                "Qrztweaks", MessageBoxButton.OK, MessageBoxImage.Information);
-            Shutdown();
-            return;
-        }
         if (notebookEnergy)
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -236,35 +189,5 @@ public partial class App : Application
         Services.StartupProfiler.Mark("window-created");
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         MainWindow.Show();
-        await WatchLicenseAsync(licenseService);
-    }
-
-    /// <summary>Baixa a lista de revogação e acerta a trava do relógio com a hora do servidor. False sem internet.</summary>
-    private static async Task<bool> RefreshLicenseDataAsync()
-    {
-        try
-        {
-            if (await Services.RevocationService.Default.RefreshAsync() is not { } serverTime) { Services.ClockCheck.Unavailable(); return false; }
-            Services.ClockCheck.Record(serverTime, DateTime.UtcNow);
-            Services.LicenseClock.Default.SetTrusted(serverTime);
-            return true;
-        }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException) { Services.ClockCheck.Unavailable(); return false; }
-    }
-
-    /// <summary>
-    /// Com o app aberto, confere a licença com os dados da internet (revogação e hora do servidor).
-    /// Uma chave recusada fecha o app; no meio de uma operação, só avisa e vale na próxima abertura.
-    /// </summary>
-    private async Task WatchLicenseAsync(Services.LicenseService licenseService)
-    {
-        if (!await RefreshLicenseDataAsync() || licenseService.TryGetActiveLicense(out _, out var error)) return;
-        Log.Write("WARN", "Licença recusada na verificação online: " + error);
-        var busy = MainWindow is MainWindow { IsOperationRunning: true };
-        MessageBox.Show(Services.Translator.Tr(error) + "\n\n" + Services.Translator.Tr(busy
-                ? "Termine a operação em andamento e feche o Qrztweaks: na próxima abertura, será preciso ativar uma nova chave."
-                : "O Qrztweaks será fechado. Ao abrir de novo, você poderá ativar uma nova chave."),
-            "Qrztweaks", MessageBoxButton.OK, MessageBoxImage.Warning);
-        if (!busy) Shutdown();
     }
 }

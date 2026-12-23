@@ -30,7 +30,7 @@ public partial class MainWindow
         var heroText = new StackPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         var heroTitle = Label("Central de Instalação & Download do Windows 11", 18); heroTitle.Margin = new Thickness(0, 0, 0, 4);
         heroText.Children.Add(heroTitle);
-        var heroSub = Label("Qualquer usuário pode baixar a ISO oficial do Windows 11 diretamente dos servidores da Microsoft ou utilizar a versão personalizada Pedro Queiroz para máxima performance.", 12.5, true); heroSub.Margin = new Thickness(0);
+        var heroSub = Label("Baixe a ISO oficial direto dos servidores da Microsoft e organize aqui as imagens que você já tem no PC.", 12.5, true); heroSub.Margin = new Thickness(0);
         heroText.Children.Add(heroSub);
         hero.Children.Add(heroText);
         var heroCard = Surface(hero); heroCard.SetResourceReference(Border.BackgroundProperty, "HeroBrush");
@@ -50,7 +50,7 @@ public partial class MainWindow
         cards.Children.Add(IsoCard("Windows 11 Oficial (Microsoft)", "Oficial 24H2", ("Disponível para Download Gratuito", "Success"),
             "Imagem original e limpa direto da Microsoft. Permite gerar pendrive bootável via Media Creation Tool ou baixar a imagem ISO oficial para instalação limpa.", null, officialButtons));
 
-        // 3. Catálogo (a ISO personalizada e as adicionadas pelo usuário)
+        // 3. Catálogo (as imagens adicionadas pelo usuário)
         foreach (var iso in _configService.Config.IsoCatalog)
         {
             // O config.json de fábrica repete o Windows oficial, que já tem o cartão acima
@@ -90,8 +90,7 @@ public partial class MainWindow
             }
             if (!string.IsNullOrWhiteSpace(iso.DownloadUrl))
             {
-                var fromDrive = Uri.TryCreate(iso.DownloadUrl, UriKind.Absolute, out var uri) && uri.Host.EndsWith("drive.google.com", StringComparison.OrdinalIgnoreCase);
-                var download = IconButton(Glyphs.Download, fromDrive ? "Baixar via Google Drive" : "Baixar", primary: !exists);
+                var download = IconButton(Glyphs.Download, "Baixar", primary: !exists);
                 download.Click += (_, _) => OpenUrl(iso.DownloadUrl);
                 buttons.Children.Add(download);
             }

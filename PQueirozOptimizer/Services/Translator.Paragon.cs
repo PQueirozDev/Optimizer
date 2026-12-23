@@ -223,7 +223,7 @@ public static partial class Translator
         ["Defina uma Supervisor Password e salve. Se o SCEWIN recusar a gravação, use essa senha ou remova-a depois de terminar."] = "Set a Supervisor Password and save. If SCEWIN refuses to write, use that password or remove it when you're done.",
 
         // ---------- Tela de abertura ----------
-        ["Verificando licença..."] = "Checking license...", ["Montando a interface..."] = "Building the interface...",
+        ["Montando a interface..."] = "Building the interface...",
 
         // ---------- VALORANT: perfis Otimizado e Qrz ----------
         ["VALORANT nas configurações dos jogos, com dois perfis: Otimizado (o máximo de FPS) e Qrz (a configuração usada pelo Qrz). Sensibilidade, mira, teclas e volume continuam os seus, e o original volta com um clique."] = "VALORANT in game settings, with two profiles: Optimized (maximum FPS) and Qrz (the settings Qrz uses). Sensitivity, crosshair, keybinds and volume stay yours, and the original comes back with one click.",

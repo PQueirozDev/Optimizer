@@ -28,7 +28,7 @@ public static partial class Translator
         ["Modo Jogo, biblioteca com todos os seus jogos e perfis por jogo."] = "Game Mode, a library with all your games and per-game profiles.",
         ["Diagnóstico, saúde do hardware, dispositivos, BIOS, correções e pontos de restauração."] = "Diagnostics, hardware health, devices, BIOS, fixes and restore points.",
         ["Cada categoria mostra as páginas dela aqui, logo abaixo das abas."] = "Each category shows its pages here, right below the tabs.",
-        ["Configurações, licença, atualizações, tema e o modo compacto ficam neste menu."] = "Settings, license, updates, theme and compact mode are in this menu.", ["Novo visual do Qrztweaks"] = "New Qrztweaks look",
+        ["Novo visual do Qrztweaks"] = "New Qrztweaks look",
         ["O tema Aurora (preto com azul) foi feito para o novo design. Seu tema atual continua disponível em Configurações → Aparência."] = "The Aurora theme (black and blue) was made for the new design. Your current theme is still available in Settings → Appearance.", ["Abrir a pasta do jogo"] = "Open the game folder", ["Tirar da biblioteca"] = "Remove from library",
     };
 }

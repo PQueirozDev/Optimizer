@@ -25,7 +25,7 @@ internal static class V2Tests
         Diagnostics();
         Profiles(root);
         Updates();
-        Demo();
+        TrustedTools();
     }
 
     /// <summary>Estado de mentira para os testes: registro, serviços e apps em memória.</summary>
@@ -115,19 +115,16 @@ internal static class V2Tests
         var s = new FakeState();
         var allSteps = TweakCatalog.All.GroupBy(t => t.Operation).ToDictionary(g => g.Key, g => (IReadOnlyCollection<string>)g.Select(t => t.Step).ToHashSet());
         IReadOnlyCollection<string> Steps(string op) => allSteps.TryGetValue(op, out var x) ? x : Array.Empty<string>();
-        var full = new LicenseInfo("Teste", null, "X", "Standard", LicensePlans.Lifetime);
-        var gaming = SmartOptimizer.Analyze(Machine(), Context(s), OptimizationGoal.CompetitiveGaming, full, Steps);
+        var gaming = SmartOptimizer.Analyze(Machine(), Context(s), OptimizationGoal.CompetitiveGaming, Steps);
         Check(gaming.Items.Count == TweakCatalog.All.Count, "Smart: todo o catálogo é avaliado");
         Check(gaming.Items.First(i => i.Tweak.Id == "game.dvr").Preselected && !gaming.Items.First(i => i.Tweak.Id == "app.onedrive").Preselected, "Smart: gaming pré-seleciona a gravação e nunca a remoção do OneDrive");
-        var dev = SmartOptimizer.Analyze(Machine(wsl: true), Context(s), OptimizationGoal.Development, full, Steps);
+        var dev = SmartOptimizer.Analyze(Machine(wsl: true), Context(s), OptimizationGoal.Development, Steps);
         Check(dev.Items.First(i => i.Tweak.Id == "app.bloat") is { Preselected: false, GoalNote: not null }, "Smart: programação não remove apps (Teams) e explica o motivo");
         Check(dev.Notices.Any(n => n.Title.StartsWith("Virtualização", StringComparison.Ordinal)), "Smart: WSL detectado → aviso de que a virtualização é preservada");
-        var custom = SmartOptimizer.Analyze(Machine(), Context(s), OptimizationGoal.Custom, full, Steps);
+        var custom = SmartOptimizer.Analyze(Machine(), Context(s), OptimizationGoal.Custom, Steps);
         Check(custom.Items.All(i => !i.Preselected), "Smart: personalizado não marca nada");
-        var basePlan = SmartOptimizer.Analyze(Machine(), Context(s), OptimizationGoal.CompetitiveGaming, new LicenseInfo("Teste", null, "X", "Standard", LicensePlans.Base), Steps);
-        Check(basePlan.Items.Where(i => i.Tweak.Operation is "gamer" or "debloat").All(i => i.Locked && !i.Selectable && !i.Preselected) && basePlan.Items.Any(i => i.Tweak.Operation == "padrao" && !i.Locked),
-            "Smart: plano Base bloqueia ajustes da Avançada e do Debloat (sem contornar a licença)");
-        var noSteps = SmartOptimizer.Analyze(Machine(), Context(s), OptimizationGoal.CompetitiveGaming, full, _ => Array.Empty<string>());
+        Check(gaming.Items.Where(i => i.State is TweakState.Recommended or TweakState.NeedsReview).All(i => i.Selectable), "Smart: todo ajuste aplicável pode ser escolhido, sem plano ou chave");
+        var noSteps = SmartOptimizer.Analyze(Machine(), Context(s), OptimizationGoal.CompetitiveGaming, _ => Array.Empty<string>());
         Check(noSteps.Items.All(i => i.State != TweakState.Recommended), "Smart: etapa que o script não oferece neste PC vira não aplicável");
 
         Check(SmartOptimizer.SelectionConflicts(new[] { "privacy.policies", "privacy.diagrequired" }, Machine()).Any(c => c.Blocking), "Conflito: telemetria configurada duas vezes bloqueia a aplicação");
@@ -303,7 +300,7 @@ internal static class V2Tests
             "Atualização: sem assinatura publicada, nada é instalado automaticamente");
     }
 
-    static void Demo()
+    static void TrustedTools()
     {
         // Arquivo criado sem elevação (dono = usuário) não pode ser executado como ferramenta elevada
         var userFile = Path.Combine(Path.GetTempPath(), $"qrz-trust-{Guid.NewGuid():N}.exe");
@@ -312,18 +309,5 @@ internal static class V2Tests
         try { if (!elevated) Check(!RegistryTweakStore.IsTrustedFile(userFile), "Ferramenta: arquivo de outro dono (não Administradores) é recusado"); }
         finally { File.Delete(userFile); }
         Check(!RegistryTweakStore.IsTrustedFile(Path.Combine(Path.GetTempPath(), "nao-existe.exe")), "Ferramenta: arquivo inexistente é recusado");
-        try
-        {
-            PlanAccess.DemoMode = false;
-            Check(!PlanAccess.Allows(null, "smart") && !PlanAccess.Allows(null, "dashboard"), "Licença: sem licença e sem demonstração, nada é liberado");
-            PlanAccess.DemoMode = true;
-            Check(PlanAccess.Allows(null, "smart") && PlanAccess.Allows(null, "diagnostics") && PlanAccess.Allows(null, "perflab"), "Demonstração: páginas de leitura abrem sem licença");
-            Check(!PlanAccess.Allows(null, "optimization") && !PlanAccess.Allows(null, "gaming") && !PlanAccess.Allows(null, "services") && !PlanAccess.Allows(null, PlanAccess.OperationPage("padrao")),
-                "Demonstração: otimizações, Modo Jogo e serviços continuam bloqueados (nada é aplicado)");
-            var s = new FakeState();
-            var analysis = SmartOptimizer.Analyze(Machine(), Context(s), OptimizationGoal.CompetitiveGaming, null, _ => TweakCatalog.All.Select(t => t.Step).ToHashSet());
-            Check(analysis.Items.All(i => i.Locked && !i.Selectable), "Demonstração: a Otimização inteligente mostra as recomendações, mas nenhum ajuste pode ser selecionado");
-        }
-        finally { PlanAccess.DemoMode = false; }
     }
 }

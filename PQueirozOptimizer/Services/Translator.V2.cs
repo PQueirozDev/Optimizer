@@ -2,7 +2,7 @@ using System.Text.RegularExpressions;
 
 namespace PQueirozOptimizer.Services;
 
-/// <summary>Traduções do Qrztweaks 2.0: Smart Optimize, catálogo de ajustes, Performance Lab, diagnóstico, perfis, Command Center e licença.</summary>
+/// <summary>Traduções do Qrztweaks 2.0: Smart Optimize, catálogo de ajustes, Performance Lab, diagnóstico, perfis e Command Center.</summary>
 public static partial class Translator
 {
     private static readonly Dictionary<string, string> V2Exact = new(StringComparer.Ordinal)
@@ -12,6 +12,28 @@ public static partial class Translator
         ["Análise de espaço"] = "Storage analysis",
         ["Descubra pastas gigantes, explore o mapa visual de arquivos e encontre duplicados pelo conteúdo. Limpeza com revisão e envio à Lixeira."] = "Find huge folders, explore a visual file map and detect duplicates by content. Review files before sending them to the Recycle Bin.",
         ["Entenda seu armazenamento. Revise antes de limpar."] = "Understand your storage. Review before cleaning.",
+        ["Protegido"] = "Protected", ["Limpar"] = "Clean", ["Grupo"] = "Group", ["Outros itens"] = "Other items", ["Subir"] = "Up",
+        ["Pasta do Windows, de programas ou unidade sem Lixeira: o DiskLens não limpa este local."] = "Windows folder, program folder or a drive without a Recycle Bin: DiskLens doesn't clean this location.",
+        ["Pasta ou unidade para analisar"] = "Folder or drive to analyze", ["Escolha a pasta ou unidade para analisar"] = "Choose the folder or drive to analyze",
+        ["Escolha uma pasta ou uma unidade para começar."] = "Choose a folder or a drive to start.",
+        ["A análise lê tamanhos; a busca de duplicados compara o conteúdo com SHA-256."] = "The analysis reads sizes; the duplicate search compares content with SHA-256.",
+        ["Clique em uma pasta no mapa para explorar."] = "Click a folder on the map to explore it.",
+        ["Inicie a busca após analisar. Nenhum arquivo é marcado automaticamente."] = "Start the search after the analysis. No file is selected automatically.",
+        ["Analisando armazenamento…"] = "Analyzing storage…", ["Comparando conteúdo…"] = "Comparing content…",
+        ["Nenhuma análise carregada."] = "No analysis loaded.", ["Escolha uma pasta ou uma unidade e clique em Analisar."] = "Choose a folder or a drive and click Analyze.",
+        ["Análise concluída. Duplo clique em um arquivo revela sua localização no Explorer."] = "Analysis finished. Double-click a file to show it in File Explorer.",
+        ["Busca concluída. Revise cada caminho: arquivos iguais podem ser necessários a programas diferentes."] = "Search finished. Review each path: identical files may be needed by different programs.",
+        ["Operação cancelada. Nenhum resultado parcial foi usado para limpeza."] = "Operation cancelled. No partial result was used for cleaning.",
+        ["Esta pasta está vazia ou os arquivos não puderam ser lidos."] = "This folder is empty or its files couldn't be read.",
+        ["Marque os arquivos em Arquivos grandes ou Duplicados antes de revisar."] = "Select files in Large files or Duplicates before reviewing.",
+        ["Aguarde o envio dos arquivos à Lixeira terminar."] = "Wait for the files to finish moving to the Recycle Bin.",
+        ["Enviando arquivos selecionados à Lixeira…"] = "Sending the selected files to the Recycle Bin…", ["Limpeza concluída."] = "Cleanup finished.",
+        ["Você pode restaurá-los pela Lixeira do Windows. O espaço só é liberado ao esvaziá-la. Analise novamente para atualizar os resultados."] = "You can restore them from the Windows Recycle Bin. The space is only freed when you empty it. Analyze again to refresh the results.",
+        ["Arquivos preservados"] = "Files kept", ["Nenhum arquivo marcado."] = "No files selected.",
+        ["A pasta selecionada não existe."] = "The selected folder doesn't exist.", ["Escolha uma pasta real, sem links ou junções no caminho."] = "Choose a real folder, without links or junctions in the path.",
+        ["O arquivo não cabe na Lixeira desta unidade (ou ela está desligada) e foi preservado."] = "The file doesn't fit in this drive's Recycle Bin (or the bin is turned off) and was kept.",
+        ["Arquivo protegido: a limpeza não é permitida neste local."] = "Protected file: cleaning isn't allowed in this location.",
+        ["O arquivo foi alterado desde a análise."] = "The file changed since the analysis.", ["O arquivo está somente na nuvem."] = "The file is only in the cloud.",
         ["Escolher pasta"] = "Choose folder", ["Buscar duplicados"] = "Find duplicates",
         ["Mapa de espaço"] = "Storage map", ["Pastas gigantes"] = "Huge folders", ["Arquivos grandes"] = "Large files", ["Duplicados"] = "Duplicates",
         ["Revisar e enviar à Lixeira"] = "Review and send to Recycle Bin",
@@ -89,7 +111,6 @@ public static partial class Translator
         ["Ação pontual executada (não fica registrada como estado)."] = "One-off action executed (not recorded as a state).",
         ["A execução teve falhas; confira no registro se esta ação pontual foi concluída."] = "The run had failures; check the log to see whether this one-off action finished.",
         ["Escolha o ajuste a testar."] = "Choose the tweak to test.",
-        ["No modo demonstração nenhum ajuste pode ser aplicado, então o Laboratório de otimização fica indisponível. Ative uma licença para usar."] = "In demo mode no tweak can be applied, so the Optimization Lab is unavailable. Activate a license to use it.",
         ["Nenhum ajuste do seu plano pode ser testado aqui."] = "No tweak in your plan can be tested here.",
         ["O ajuste não foi confirmado no Windows. Veja o registro da execução; o experimento continua sem o ajuste."] = "The tweak wasn't confirmed in Windows. See the run log; the experiment continues without the tweak.",
         ["A reversão não foi confirmada. Confira no Histórico."] = "The rollback wasn't confirmed. Check History.",
@@ -445,16 +466,15 @@ public static partial class Translator
         ["Computador"] = "Computer", ["Perfil ativo"] = "Active profile", ["Nenhum objetivo analisado"] = "No goal analyzed", ["nenhum objetivo analisado"] = "no goal analyzed",
         ["OTIMIZAÇÕES ATIVAS"] = "ACTIVE OPTIMIZATIONS", ["ÚLTIMA ANÁLISE"] = "LAST ANALYSIS", ["ÚLTIMO TESTE"] = "LAST TEST", ["ALERTAS"] = "ALERTS", ["TEMPERATURAS"] = "TEMPERATURES",
         ["Analise o PC para ver"] = "Analyze the PC to see", ["Nenhuma ainda"] = "None yet", ["Nenhum teste no Laboratório de desempenho"] = "No test in the Performance Lab", ["Nenhum alerta"] = "No alerts",
-        ["Abrir a Otimização inteligente"] = "Open Smart Optimize", ["Restauração do Modo Jogo pendente"] = "Game Mode restore pending", ["A licença vence hoje"] = "The license expires today",
+        ["Abrir a Otimização inteligente"] = "Open Smart Optimize", ["Restauração do Modo Jogo pendente"] = "Game Mode restore pending",
         ["Ações rápidas"] = "Quick actions", ["Diagnóstico"] = "Diagnostics", ["Modo compacto"] = "Compact mode",
-        ["Analisar o PC e revisar os ajustes recomendados"] = "Analyze the PC and review the recommended tweaks", ["Sessão de jogo temporária, restaurada ao desativar"] = "Temporary game session, restored when turned off",
+        ["Analisar o PC e revisar os ajustes recomendados"] = "Analyze the PC and review the recommended tweaks",
         ["Medir FPS, frametime e sensores"] = "Measure FPS, frametime and sensors", ["Backups, reversão e pontos de restauração"] = "Backups, rollback and restore points",
         ["Diagnóstico inteligente e verificação do Windows"] = "Smart diagnostics and Windows check",
         ["Janela pequena com CPU, GPU, RAM e temperaturas, para um segundo monitor"] = "Small window with CPU, GPU, RAM and temperatures, for a second monitor",
         ["GPU: sensor indisponível"] = "GPU: sensor unavailable", ["CPU: requer driver de kernel"] = "CPU: requires a kernel driver", ["Lendo..."] = "Reading...",
         ["Temperatura da GPU lida pelo driver NVIDIA. A da CPU exige um driver de kernel que o Qrztweaks não instala, por segurança."] = "GPU temperature read by the NVIDIA driver. The CPU's requires a kernel driver that Qrztweaks doesn't install, for safety.",
-        ["Modo demonstração"] = "Demo mode", ["Ativar licença"] = "Activate license",
-        ["Veja o hardware, o monitor, o diagnóstico, o Laboratório de desempenho e as recomendações da Otimização inteligente. Para aplicar qualquer ajuste, ative uma licença."] = "See the hardware, the monitor, diagnostics, the Performance Lab and Smart Optimize recommendations. To apply any tweak, activate a license.",
+        ["Modo demonstração"] = "Demo mode",
 
         // ---------- Aparência ----------
         ["Meia-noite"] = "Midnight", ["Seguir a redução de movimento do Windows"] = "Follow Windows reduced motion",
@@ -474,13 +494,8 @@ public static partial class Translator
 
         // ---------- Licença e ativação ----------
         ["Planos"] = "Plans", ["Ver planos no site"] = "See plans on the website", ["Troquei de PC / reinstalei o Windows"] = "I changed PCs / reinstalled Windows",
-        ["Explorar sem licença"] = "Explore without a license", ["Esta chave pertence a outro computador."] = "This key belongs to another computer.",
         ["Se você trocou de PC ou reinstalou o Windows, o ID mudou. Clique em \"Troquei de PC / reinstalei o Windows\" para copiar o pedido de transferência e envie no Discord."] = "If you changed PCs or reinstalled Windows, the ID changed. Click \"I changed PCs / reinstalled Windows\" to copy the transfer request and send it on Discord.",
-        ["Pedido de transferência copiado. No Discord, abra um ticket, cole o pedido e informe o motivo."] = "Transfer request copied. On Discord, open a ticket, paste the request and give the reason.",
-        ["A compra e a ativação são feitas pelo Discord, com pagamento via Pix."] = "Purchase and activation happen on Discord, with payment via Pix.",
         ["Copia um pedido de transferência com o novo ID deste computador"] = "Copies a transfer request with this computer's new ID",
-        ["Modo demonstração: veja o hardware, o monitor, o diagnóstico e as recomendações. Nada é aplicado sem licença."] = "Demo mode: see the hardware, the monitor, diagnostics and the recommendations. Nothing is applied without a license.",
-        ["Aberto em modo demonstração (sem licença)"] = "Opened in demo mode (no license)",
 
         // ---------- Patch notes 2.0.0 ----------
         ["Otimização inteligente: analisa o PC, lê o estado de cada ajuste e recomenda pelo objetivo (jogos competitivos, notebook, programação, uso diário ou personalizado), com risco, reversão e evidência de cada item."] = "Smart Optimize: analyzes the PC, reads the state of each tweak and recommends by goal (competitive gaming, laptop, development, daily use or custom), with the risk, rollback and evidence of each item.",
@@ -510,6 +525,18 @@ public static partial class Translator
 
     private static readonly (Regex Regex, Func<Match, string> Build)[] V2Patterns =
     {
+        // DiskLens
+        P(@"^([\d.,]+) arquivos · ([\d.,]+ [KMGT]?B)$", m => $"{m.Groups[1].Value} files · {m.Groups[2].Value}"),
+        P(@"^([\d.,]+ [KMGT]?B) · ([\d.,]+) arquivos · ([\d.,]+) pastas$", m => $"{m.Groups[1].Value} · {m.Groups[2].Value} files · {m.Groups[3].Value} folders"),
+        P(@"^([\d.,]+) marcados · (.+)$", m => $"{m.Groups[1].Value} selected · {m.Groups[2].Value}"),
+        P(@"^([\d.,]+) arquivos enviados à Lixeira · (.+)$", m => $"{m.Groups[1].Value} files sent to the Recycle Bin · {m.Groups[2].Value}"),
+        P(@"^Tamanhos lógicos; arquivos compactados e links físicos podem ocupar menos no disco\. ([\d.,]+) caminhos inacessíveis ou links ignorados\. Listas: 1\.500 maiores arquivos e 500 pastas\.(?:\n([\d.,]+) arquivos \((.+)\) estão somente na nuvem: não ocupam este disco e ficaram fora da conta\.)?$",
+            m => $"Logical sizes; compressed files and hard links may use less disk space. {m.Groups[1].Value} inaccessible paths or links skipped. Lists: 1,500 largest files and 500 folders." + (m.Groups[2].Success ? $"\n{m.Groups[2].Value} files ({m.Groups[3].Value}) are only in the cloud: they don't use this disk and weren't counted." : "")),
+        P(@"^Grupos: ([\d.,]+) · Cópias adicionais: ([\d.,]+) · (.+) lógicos\. Uma cópia por grupo fica preservada; nada é marcado automaticamente\.$",
+            m => $"Groups: {m.Groups[1].Value} · Extra copies: {m.Groups[2].Value} · {m.Groups[3].Value} logical. One copy per group is kept; nothing is selected automatically."),
+        P(@"^(\d+) arquivos foram preservados por falha ou proteção\. Detalhes no aviso e ao passar o mouse aqui\.$", m => $"{m.Groups[1].Value} files were kept because of an error or protection. See the notice or hover here."),
+        P(@"^Enviar ([\d.,]+) arquivos \((.+)\) à Lixeira\?\n\nRevise os caminhos\. Arquivos protegidos ou alterados serão preservados\.$",
+            m => $"Send {m.Groups[1].Value} files ({m.Groups[2].Value}) to the Recycle Bin?\n\nReview the paths. Protected or changed files will be kept."),
         P(@"^Análise de (.+)\. Dados lidos do Windows \(WMI e registro\)\.$", m => $"Analysis of {m.Groups[1].Value}. Data read from Windows (WMI and registry)."),
         P(@"^Otimização inteligente: análise concluída \((\d+) recomendados, (\d+) já aplicados\)$", m => $"Smart Optimize: analysis finished ({m.Groups[1].Value} recommended, {m.Groups[2].Value} already applied)"),
         P(@"^Otimização inteligente: (\d+) de (\d+) ajustes confirmados pelo Windows$", m => $"Smart Optimize: {m.Groups[1].Value} of {m.Groups[2].Value} tweaks confirmed by Windows"),
@@ -536,7 +563,6 @@ public static partial class Translator
         P(@"^(.+) · (.+) · (\d+) recomendados$", m => $"{m.Groups[1].Value} · {T(m, 2)} · {m.Groups[3].Value} recommended"),
         P(@"^(\d+) · (.+)$", m => $"{m.Groups[1].Value} · {T(m, 2)}"),
         P(@"^Pouco espaço livre no disco \((\d+)%\)$", m => $"Low free disk space ({m.Groups[1].Value}%)"),
-        P(@"^A licença vence em (\d+) dia\(s\)$", m => $"The license expires in {m.Groups[1].Value} day(s)"),
         P(@"^(.+) °C máx\.$", m => $"{m.Groups[1].Value} °C max"),
         P(@"^(\d+) s com limite$", m => $"{m.Groups[1].Value} s limited"),
         P(@"^Opacidade (\d+)%$", m => $"Opacity {m.Groups[1].Value}%"),

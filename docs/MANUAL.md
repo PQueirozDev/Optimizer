@@ -3,9 +3,7 @@
 ## Primeiros passos
 
 1. Instale com `Qrztweaks-Setup-vX.Y.Z.exe` e abra o app (ele pede permissão de administrador).
-2. Na tela de ativação, cole sua chave. Sem chave, clique em **Explorar sem licença** para ver o app em modo
-   demonstração (nada é aplicado). Para pedir uma chave, use **Copiar pedido** e envie no Discord.
-3. Comece pelo **Início**: o estado do PC com a nota de saúde, o botão para revisar os ajustes recomendados, os
+2. Comece pelo **Início**: o estado do PC com a nota de saúde, o botão para revisar os ajustes recomendados, os
    números ao vivo (processador, memória, placa de vídeo e rede) e os atalhos.
 
 ## Barra lateral
@@ -18,9 +16,9 @@ As páginas ficam em cinco categorias, que recolhem com um clique no nome (a esc
 | Otimização | Otimização inteligente, Otimizações, Serviços, Aplicativos, Inicialização, Drivers, Personalizar Windows |
 | Desempenho | Laboratório (de desempenho), Modo Jogo, Perfis, Rede |
 | Ferramentas | Diagnóstico, Assistente de BIOS, Editor de BIOS, Restauração, Correções, Utilitários, Recursos, Histórico |
-| Sistema | Configurações, Licença, Atualizações, Novidades, Sobre |
+| Sistema | Configurações, Código aberto, Atualizações, Novidades, Sobre |
 
-No rodapé ficam o monitor ao vivo (CPU, GPU, RAM e ping), o cartão da licença, o atalho para as Configurações e o
+No rodapé ficam o monitor ao vivo (CPU, GPU, RAM e ping), o atalho para as Configurações e o
 menu de temas. A barra superior tem o botão **Otimizar**, os alertas (sino), a busca (**Ctrl+K**) e o idioma.
 
 ## Páginas
@@ -41,7 +39,7 @@ menu de temas. A barra superior tem o botão **Otimizar**, os alertas (sino), a 
 | Perfis | Perfis por jogo ou uso; aplicam pela Otimização inteligente e podem ligar o Modo Jogo sozinhos. |
 | Rede | Velocidade, DNS, latência e reparos. |
 | Editor de BIOS e Assistente de BIOS | Editor pelo SCEWIN (com cópia original) e recomendações que nunca são aplicadas sozinhas. |
-| Configurações | Aparência, idioma, seções do Início, licença e atualizações. |
+| Configurações | Aparência, idioma, seções do Início, código aberto e atualizações. |
 
 Sensores que o Windows não informa (por exemplo, a temperatura da CPU, que exigiria um driver de kernel) aparecem
 como **Indisponível**: o app nunca mostra um número estimado.
@@ -81,4 +79,4 @@ e o arquivo de hashes estiver assinado pela chave do Qrztweaks. Configurações 
 
 ## Mais
 
-- [Segurança](guias/SEGURANCA.md) · [Licenças e planos](guias/LICENCAS.md) · [Arquitetura](ARQUITETURA.md) · [Desenvolvimento](DESENVOLVIMENTO.md) · [Redesign](redesign/ETAPA-A.md)
+- [Segurança](guias/SEGURANCA.md) · [Arquitetura](ARQUITETURA.md) · [Desenvolvimento](DESENVOLVIMENTO.md) · [Redesign](redesign/ETAPA-A.md)

@@ -20,10 +20,6 @@ public partial class MainWindow
         if (_snapshot is null) _ = RefreshDriversWhenSnapshotReadyAsync();
 
         var allDrivers = _driverService.GetAllDrivers(_snapshot, _loc.IsEnglish);
-        if (!IsAdminLicense)
-        {
-            allDrivers = allDrivers.Where(driver => !driver.Name.StartsWith("Driver Clean", StringComparison.OrdinalIgnoreCase)).ToList();
-        }
         // Filtros saem das categorias que existem de fato, com a mesma regra da contagem
         var categories = allDrivers.Select(d => d.Category).Distinct().ToList();
         if (_driverCategory != AllDriversCategory && !categories.Contains(_driverCategory)) _driverCategory = AllDriversCategory;

@@ -126,14 +126,14 @@ public partial class MainWindow
     {
         AvatarMenu.Children.Clear();
         var head = new DockPanel { Margin = new Thickness(8, 6, 8, 10) };
-        var avatar = new Border { Width = 38, Height = 38, CornerRadius = new CornerRadius(12), Child = new TextBlock { Text = LicenseAvatarText.Text, FontWeight = FontWeights.Bold, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Tag = Translator.SystemDataTag } };
+        var avatar = new Border { Width = 38, Height = 38, CornerRadius = new CornerRadius(12), Child = new TextBlock { Text = AppAvatarIcon.Text, FontWeight = FontWeights.Bold, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Tag = Translator.SystemDataTag } };
         avatar.SetResourceReference(Border.BackgroundProperty, "AccentGradientBrush");
         ((TextBlock)avatar.Child).SetResourceReference(TextBlock.ForegroundProperty, "OnAccentBrush");
         DockPanel.SetDock(avatar, Dock.Left); head.Children.Add(avatar);
         var names = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var name = new TextBlock { Text = LicenseLabel.Text, FontSize = 13.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Tag = LicenseLabel.Tag };
+        var name = new TextBlock { Text = AccountLabel.Text, FontSize = 13.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Tag = AccountLabel.Tag };
         name.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-        var plan = new TextBlock { Text = LicensePlanText.Text, FontSize = 11, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
+        var plan = new TextBlock { Text = AccountBadgeText.Text, FontSize = 11, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
         plan.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
         names.Children.Add(name); if (plan.Text.Length > 0) names.Children.Add(plan);
         head.Children.Add(names);

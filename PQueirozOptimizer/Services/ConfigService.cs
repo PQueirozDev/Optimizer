@@ -6,8 +6,6 @@ namespace PQueirozOptimizer.Services;
 
 public class ConfigService
 {
-    public const string UserIsoDriveLink = "https://drive.google.com/drive/folders/17FdoBwGHv8tfk_zThO3GXdvLJxVL2Mpf?usp=drive_link";
-
     private static readonly JsonSerializerOptions JsonOpts = new()
     {
         WriteIndented = true,
@@ -197,39 +195,10 @@ public class ConfigService
         if (_config.IsoCatalog == null)
             _config.IsoCatalog = new();
 
-        // Ensure the custom ISO entry is present without depending on a developer machine path.
-        var customIsoPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
-            "Downloads",
-            "Win11-Custom.iso");
-        var existingIso = _config.IsoCatalog.FirstOrDefault(i => 
-            i.LocalPath.Equals(customIsoPath, StringComparison.OrdinalIgnoreCase) ||
-            i.Name.Contains("Win11-Custom", StringComparison.OrdinalIgnoreCase) ||
-            i.Name.Contains("Pedro Queiroz", StringComparison.OrdinalIgnoreCase));
-
-        if (existingIso == null)
-        {
-            _config.IsoCatalog.Insert(0, new IsoEntry
-            {
-                Name = "Windows 11 Custom (Pedro Queiroz)",
-                Version = "24H2 Custom",
-                Architecture = "x64",
-                Description = "ISO personalizada do Windows 11 com ajustes de latência, telemetria desativada e máxima performance para jogos.",
-                LocalPath = File.Exists(customIsoPath) ? customIsoPath : "",
-                DownloadUrl = UserIsoDriveLink,
-                Requirements = "64-bit CPU, 4GB+ RAM, 64GB SSD",
-                Changelog = "Otimizações de registro, debloat de UWP, plano de alto desempenho e Game Mode pré-configurados."
-            });
-        }
-        else
-        {
-            if (string.IsNullOrWhiteSpace(existingIso.LocalPath) || !File.Exists(existingIso.LocalPath))
-                existingIso.LocalPath = File.Exists(customIsoPath) ? customIsoPath : "";
-            // Garante que o link do Google Drive (opção de download) esteja sempre presente
-            existingIso.DownloadUrl = UserIsoDriveLink;
-            if (string.IsNullOrWhiteSpace(existingIso.Name))
-                existingIso.Name = "Windows 11 Custom (Pedro Queiroz)";
-        }
+        // Versões antigas gravavam um link de download para uma imagem modificada do Windows: o app só indica a
+        // imagem oficial. Uma imagem que o usuário já tenha no PC continua no catálogo dele.
+        foreach (var iso in _config.IsoCatalog.Where(i => i.DownloadUrl?.Contains("drive.google.com", StringComparison.OrdinalIgnoreCase) == true)) iso.DownloadUrl = "";
+        _config.IsoCatalog.RemoveAll(i => i.Name.Contains("Pedro Queiroz", StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(i.LocalPath));
     }
 
     private static List<OptimizationProfile> GetDefaultProfiles()

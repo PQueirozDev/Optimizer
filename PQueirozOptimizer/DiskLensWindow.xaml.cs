@@ -22,6 +22,10 @@ public partial class DiskLensWindow : Window
     {
         public DiskLensFile File { get; } = file;
         public bool Selected { get; set; }
+        // Pastas do Windows, de programas e unidades sem Lixeira nunca são limpas: a linha já mostra isso
+        public bool CanSelect { get; } = DiskLensService.CanRecycle(file.Path);
+        public Visibility SelectVisibility => CanSelect ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility ProtectedVisibility => CanSelect ? Visibility.Collapsed : Visibility.Visible;
         public int Group { get; } = group;
         public string KeepPath => Keep?.Path ?? "";
         public DiskLensFile? Keep { get; } = keep;
@@ -77,7 +81,8 @@ public partial class DiskLensWindow : Window
 
     private async Task Analyze()
     {
-        var path = PathBox.Text.Trim();
+        var path = PathBox.Text;
+        if (string.IsNullOrWhiteSpace(path)) { StatusText.Text = "Escolha uma pasta ou uma unidade para começar."; return; }
         await Run(async token =>
         {
             _scan = null; _folder = null; _large.Clear(); _duplicates.Clear();
@@ -95,6 +100,8 @@ public partial class DiskLensWindow : Window
             LoadScan(scan);
             StatusText.Text = "Análise concluída. Duplo clique em um arquivo revela sua localização no Explorer.";
         });
+        // Cancelada ou com erro: o resumo não pode continuar mostrando números parciais
+        if (_scan is null && !_closed) { SummaryText.Text = "Nenhuma análise carregada."; DetailText.Text = "Escolha uma pasta ou uma unidade e clique em Analisar."; }
     }
 
     internal void LoadScan(DiskLensScan scan)
@@ -106,6 +113,7 @@ public partial class DiskLensWindow : Window
         FoldersGrid.ItemsSource = scan.Folders.Where(f => f != scan.Root).OrderByDescending(f => f.Size).Take(500).ToList();
         SummaryText.Text = $"{DiskLensService.FormatSize(scan.Root.Size)} · {scan.Files.Count:N0} arquivos · {scan.Folders.Count:N0} pastas";
         DetailText.Text = $"Tamanhos lógicos; arquivos compactados e links físicos podem ocupar menos no disco. {scan.Skipped:N0} caminhos inacessíveis ou links ignorados. Listas: 1.500 maiores arquivos e 500 pastas.";
+        if (scan.OnlineOnly > 0) DetailText.Text += $"\n{scan.OnlineOnly:N0} arquivos ({DiskLensService.FormatSize(scan.OnlineBytes)}) estão somente na nuvem: não ocupam este disco e ficaram fora da conta.";
         DrawMap(); SetBusy(_operation is not null);
     }
 
@@ -131,7 +139,7 @@ public partial class DiskLensWindow : Window
     {
         _duplicates = groups.SelectMany((g, index) => g.Files.Skip(1).Select(f => new FileRow(f, index + 1, g.Files[0], g.Hash))).ToList();
         DuplicatesGrid.ItemsSource = _duplicates;
-        DuplicatesText.Text = $"{groups.Count:N0} grupos · {_duplicates.Count:N0} cópias adicionais · {DiskLensService.FormatSize(groups.Sum(g => g.RedundantBytes))} lógicos. Uma cópia por grupo fica preservada; nada é marcado automaticamente.";
+        DuplicatesText.Text = $"Grupos: {groups.Count:N0} · Cópias adicionais: {_duplicates.Count:N0} · {DiskLensService.FormatSize(groups.Sum(g => g.RedundantBytes))} lógicos. Uma cópia por grupo fica preservada; nada é marcado automaticamente.";
     }
 
     private sealed class CallbackProgress<T>(Action<T> report) : IProgress<T> { public void Report(T value) => report(value); }
@@ -207,8 +215,6 @@ public partial class DiskLensWindow : Window
 
     private async void Clean_Click(object sender, RoutedEventArgs e)
     {
-        if ((Application.Current as App)?.ActiveLicense is null)
-        { StatusText.Text = "Ative sua licença para limpar arquivos. A análise permanece disponível."; return; }
         FilesGrid.CommitEdit(); DuplicatesGrid.CommitEdit();
         var selected = _large.Concat(_duplicates).Where(r => r.Selected).ToArray();
         if (selected.Length == 0) { StatusText.Text = "Marque os arquivos em Arquivos grandes ou Duplicados antes de revisar."; return; }
@@ -217,20 +223,30 @@ public partial class DiskLensWindow : Window
             .Select(r => new DiskLensRemoval(r.File, r.Keep, r.Hash)).ToArray();
         if (!ConfirmCleanup(removals)) return;
         _cleaning = true;
-        await Run(async token =>
+        try
         {
-            StatusText.Text = "Enviando arquivos selecionados à Lixeira…";
-            var result = await Task.Run(() => DiskLensService.Recycle(removals, token), token);
-            _log.Write("INFO", $"DiskLens: {result.Recycled} arquivos enviados à Lixeira; {result.Errors.Count} falhas.");
-            _scan = null; _folder = null; MapCanvas.Children.Clear(); _large.Clear(); _duplicates.Clear();
-            FilesGrid.ItemsSource = DuplicatesGrid.ItemsSource = FoldersGrid.ItemsSource = null;
-            SummaryText.Text = $"{result.Recycled:N0} arquivos enviados à Lixeira · {DiskLensService.FormatSize(result.Bytes)}";
-            DetailText.Text = "Você pode restaurá-los pela Lixeira do Windows. O espaço só é liberado ao esvaziá-la. Analise novamente para atualizar os resultados.";
-            StatusText.Text = result.Errors.Count == 0 ? "Limpeza concluída." : $"{result.Errors.Count} arquivos foram preservados por falha ou proteção. Detalhes no aviso e ao passar o mouse aqui.";
-            StatusText.ToolTip = string.Join("\n", result.Errors.Take(30));
-            if (result.Errors.Count > 0) MessageBox.Show(this, string.Join("\n", result.Errors.Take(10)), "Arquivos preservados", MessageBoxButton.OK, MessageBoxImage.Information);
-        });
-        _cleaning = false; SetBusy(false);
+            await Run(async token =>
+            {
+                StatusText.Text = "Enviando arquivos selecionados à Lixeira…";
+                var result = await Task.Run(() => DiskLensService.Recycle(removals, token), token);
+                _log.Write("INFO", $"DiskLens: {result.Recycled} arquivos enviados à Lixeira; {result.Errors.Count} falhas.");
+                _scan = null; _folder = null; MapCanvas.Children.Clear(); _large.Clear(); _duplicates.Clear();
+                FilesGrid.ItemsSource = DuplicatesGrid.ItemsSource = FoldersGrid.ItemsSource = null;
+                SummaryText.Text = $"{result.Recycled:N0} arquivos enviados à Lixeira · {DiskLensService.FormatSize(result.Bytes)}";
+                DetailText.Text = "Você pode restaurá-los pela Lixeira do Windows. O espaço só é liberado ao esvaziá-la. Analise novamente para atualizar os resultados.";
+                StatusText.Text = result.Errors.Count == 0 ? "Limpeza concluída." : $"{result.Errors.Count} arquivos foram preservados por falha ou proteção. Detalhes no aviso e ao passar o mouse aqui.";
+                StatusText.ToolTip = string.Join("\n", result.Errors.Take(30));
+                if (result.Errors.Count > 0) MessageBox.Show(this, string.Join("\n", result.Errors.Take(10)), "Arquivos preservados", MessageBoxButton.OK, MessageBoxImage.Information);
+            });
+        }
+        finally { _cleaning = false; if (!_closed) SetBusy(false); }
+    }
+
+    /// <summary>Quanto está marcado para limpar, somado nas duas listas (o mesmo arquivo conta uma vez).</summary>
+    private void Selection_Changed(object sender, RoutedEventArgs e)
+    {
+        var selected = _large.Concat(_duplicates).Where(r => r.Selected).DistinctBy(r => r.File.Path, StringComparer.OrdinalIgnoreCase).ToList();
+        StatusText.Text = selected.Count == 0 ? "Nenhum arquivo marcado." : $"{selected.Count:N0} marcados · {DiskLensService.FormatSize(selected.Sum(r => r.File.Size))}";
     }
 
     private bool ConfirmCleanup(IReadOnlyList<DiskLensRemoval> items)

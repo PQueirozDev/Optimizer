@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 using PQueirozOptimizer;
 using PQueirozOptimizer.Services;
 
-/// <summary>Etapa A: caminhos de ferramentas, licença, Defender, diretórios protegidos, BIOS, risco e operações interrompidas.</summary>
+/// <summary>Etapa A: caminhos de ferramentas, relógio, Defender, diretórios protegidos, BIOS, risco e operações interrompidas.</summary>
 internal static class SafetyTests
 {
     static void Check(bool value, string message)
@@ -22,7 +22,7 @@ internal static class SafetyTests
     {
         Directory.CreateDirectory(root);
         Tools();
-        Clock(root);
+        Clock();
         Defender();
         Journal(root);
         Risk();
@@ -55,13 +55,14 @@ internal static class SafetyTests
         Check(File.Exists(SystemTools.PowerShell), "PowerShell resolvido pelo caminho do Windows");
     }
 
-    static void Clock(string root)
+    static void Clock()
     {
-        var path = Path.Combine(root, "clock-novo.dat");
-        File.Delete(path);
-        var clock = new LicenseClock(path);
         var now = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc);
-        Check(!clock.IsRolledBack(now) && clock.EffectiveNowUtc(now) == now, "Primeira ativação sem relógio salvo não quebra a validação");
+        ClockCheck.Record(now, now.AddMinutes(-10));
+        Check(ClockCheck.IsOff(ClockCheck.Offset) && ClockCheck.Describe(ClockCheck.Offset!.Value) == "10 minutos atrasado", "Relógio atrasado em relação ao servidor é avisado");
+        ClockCheck.Record(now, now.AddSeconds(5));
+        Check(!ClockCheck.IsOff(ClockCheck.Offset), "Diferença de segundos não gera aviso");
+        ClockCheck.Clear();
     }
 
     static void Defender()

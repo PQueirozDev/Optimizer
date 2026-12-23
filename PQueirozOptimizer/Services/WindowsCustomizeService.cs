@@ -27,6 +27,14 @@ public sealed class WindowsCustomizeService
     private const string SystemPolicies = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System";
     private const string GameBar = @"Software\Microsoft\GameBar";
     private const string GameConfigStore = @"System\GameConfigStore";
+    private const string WindowsUpdatePolicy = @"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate";
+    private const string DeviceMetadataPolicy = @"SOFTWARE\Policies\Microsoft\Windows\Device Metadata";
+    private const string CrashControl = @"SYSTEM\CurrentControlSet\Control\CrashControl";
+    private const string SessionManager = @"SYSTEM\CurrentControlSet\Control\Session Manager";
+    private const string MachineDwm = @"SOFTWARE\Microsoft\Windows\Dwm";
+    // Conectividade de rede em espera (Modern Standby), política oficial de energia
+    private const string StandbyNetwork = @"SOFTWARE\Policies\Microsoft\Power\PowerSettings\f15576e8-98b7-4186-b944-eafa664402d9";
+    private const string AllFolders = @"Software\Classes\Local Settings\Software\Microsoft\Windows\Shell\Bags\AllFolders\Shell";
 
     private readonly ActivityLog _log;
     public WindowsCustomizeService(ActivityLog log) => _log = log;
@@ -64,6 +72,14 @@ public sealed class WindowsCustomizeService
         yield return new("Barra de tarefas", "Clique no app abre a última janela", "Com várias janelas do mesmo programa, um clique no ícone volta direto para a que você usou por último.",
             () => Dword(Registry.CurrentUser, Advanced, "LastActiveClick", 0) == 1, on => SetDword(Registry.CurrentUser, Advanced, "LastActiveClick", on ? 1 : 0), NeedsExplorerRestart: true);
 
+        yield return new("Barra de tarefas", "Nunca combinar as janelas", "Cada janela aparece separada na barra, com o título, em vez de agrupada num só ícone do programa.",
+            () => Dword(Registry.CurrentUser, Advanced, "TaskbarGlomLevel", 0) == 2, on => SetDword(Registry.CurrentUser, Advanced, "TaskbarGlomLevel", on ? 2 : 0), NeedsExplorerRestart: true);
+        yield return new("Barra de tarefas", "Dicas e sugestões no menu Iniciar", "Recomendações de aplicativos, sites e dicas na área Recomendações do Iniciar.",
+            () => Dword(Registry.CurrentUser, Advanced, "Start_IrisRecommendations", 1) == 1, on => SetDword(Registry.CurrentUser, Advanced, "Start_IrisRecommendations", on ? 1 : 0), Recommended: false, Requires: "win11");
+        yield return new("Barra de tarefas", "Abas do navegador no Alt + Tab", "O Alt + Tab mistura as abas do Edge com as janelas abertas; desligado, mostra só as janelas.",
+            // 0 = 20 abas, 1 = 5, 2 = 3 (padrão), 3 = só janelas
+            () => Dword(Registry.CurrentUser, Advanced, "MultiTaskingAltTabFilter", 2) != 3, on => SetDword(Registry.CurrentUser, Advanced, "MultiTaskingAltTabFilter", on ? 2 : 3), Recommended: false);
+
         // Explorador de Arquivos
         yield return new("Explorador de Arquivos", "Mostrar extensões dos arquivos", "Exibe o .exe, .pdf, .zip no nome: evita abrir um \"documento.pdf.exe\" por engano.",
             () => Dword(Registry.CurrentUser, Advanced, "HideFileExt", 1) == 0, on => SetDword(Registry.CurrentUser, Advanced, "HideFileExt", on ? 0 : 1), Recommended: true, NeedsExplorerRestart: true);
@@ -82,6 +98,16 @@ public sealed class WindowsCustomizeService
             () => Dword(Registry.CurrentUser, Advanced, "AutoCheckSelect", 0) == 1, on => SetDword(Registry.CurrentUser, Advanced, "AutoCheckSelect", on ? 1 : 0), NeedsExplorerRestart: true);
         yield return new("Explorador de Arquivos", "Modo compacto", "Diminui o espaço entre os itens das pastas, mostrando mais arquivos de uma vez.",
             () => Dword(Registry.CurrentUser, Advanced, "UseCompactMode", 0) == 1, on => SetDword(Registry.CurrentUser, Advanced, "UseCompactMode", on ? 1 : 0), NeedsExplorerRestart: true, Requires: "win11");
+
+        yield return NavigationItem("Início no painel lateral", "Item Início, com arquivos recentes e favoritos, no painel esquerdo do Explorador.", "{f874310e-b6b7-47dc-bc84-b9e6b38f5903}");
+        yield return NavigationItem("Galeria no painel lateral", "Item Galeria, com as fotos do PC e do OneDrive, no painel esquerdo do Explorador.", "{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}");
+        yield return new("Explorador de Arquivos", "Detectar o tipo de cada pasta", "O Explorador lê o conteúdo para escolher o modelo (fotos, músicas, vídeos). Desligado, pastas com milhares de arquivos, como Downloads, abrem mais rápido.",
+            () => { using var key = Registry.CurrentUser.OpenSubKey(AllFolders); return key?.GetValue("FolderType") as string != "NotSpecified"; },
+            on =>
+            {
+                if (on) DeleteValue(Registry.CurrentUser, AllFolders, "FolderType");
+                else { using var key = Registry.CurrentUser.CreateSubKey(AllFolders); key.SetValue("FolderType", "NotSpecified", RegistryValueKind.String); }
+            }, NeedsExplorerRestart: true);
 
         // Área de trabalho (0 = mostrar, 1 = ocultar; sem valor, só a Lixeira aparece)
         yield return new("Área de trabalho", "Mostrar ícones da área de trabalho", "Desligado, a área de trabalho fica limpa (os arquivos continuam lá, só não aparecem).",
@@ -141,6 +167,29 @@ public sealed class WindowsCustomizeService
         yield return new("Sistema", "Porcentagem da bateria na barra", "Mostra o número da carga ao lado do ícone da bateria.",
             () => Dword(Registry.CurrentUser, Advanced, "IsBatteryPercentageEnabled", 0) == 1, on => SetDword(Registry.CurrentUser, Advanced, "IsBatteryPercentageEnabled", on ? 1 : 0),
             NeedsExplorerRestart: true, Requires: "notebook, win11-24h2");
+
+        yield return new("Sistema", "Rede ligada na suspensão, com a bateria", "Em notebooks com suspensão moderna, o Wi-Fi continua ativo com a tampa fechada e gasta bateria. Desligado, mensagens e downloads só chegam ao acordar.",
+            () => Dword(Registry.LocalMachine, StandbyNetwork, "DCSettingIndex", 1) != 0,
+            on => { if (on) DeleteValue(Registry.LocalMachine, StandbyNetwork, "DCSettingIndex"); else SetDword(Registry.LocalMachine, StandbyNetwork, "DCSettingIndex", 0); }, Requires: "notebook");
+        yield return new("Sistema", "Barras de rolagem sempre visíveis", "As barras de rolagem deixam de se esconder nas Configurações e nos aplicativos da Store.",
+            () => Dword(Registry.CurrentUser, @"Control Panel\Accessibility", "DynamicScrollbars", 1) == 0, on => SetDword(Registry.CurrentUser, @"Control Panel\Accessibility", "DynamicScrollbars", on ? 0 : 1));
+        yield return new("Sistema", "Detalhes técnicos na tela azul", "Mostra os códigos do erro na tela azul, úteis para descobrir qual driver ou peça falhou.",
+            () => Dword(Registry.LocalMachine, CrashControl, "DisplayParameters", 0) == 1,
+            on => { if (on) SetDword(Registry.LocalMachine, CrashControl, "DisplayParameters", 1); else DeleteValue(Registry.LocalMachine, CrashControl, "DisplayParameters"); }, Recommended: true);
+
+        // Drivers e dispositivos
+        yield return new("Drivers e dispositivos", "Drivers pelo Windows Update", "Desligue se o Windows Update troca o driver de vídeo que você instalou por um mais antigo. Desligado, você passa a atualizar os drivers por conta própria.",
+            () => Dword(Registry.LocalMachine, WindowsUpdatePolicy, "ExcludeWUDriversInQualityUpdate", 0) != 1,
+            on => { if (on) DeleteValue(Registry.LocalMachine, WindowsUpdatePolicy, "ExcludeWUDriversInQualityUpdate"); else SetDword(Registry.LocalMachine, WindowsUpdatePolicy, "ExcludeWUDriversInQualityUpdate", 1); });
+        yield return new("Drivers e dispositivos", "Aplicativos do fabricante ao conectar aparelhos", "O Windows baixa ícones e aplicativos do fabricante ao conectar mouse, teclado ou monitor. O aparelho funciona sem eles.",
+            () => Dword(Registry.LocalMachine, DeviceMetadataPolicy, "PreventDeviceMetadataFromNetwork", 0) != 1,
+            on => { if (on) DeleteValue(Registry.LocalMachine, DeviceMetadataPolicy, "PreventDeviceMetadataFromNetwork"); else SetDword(Registry.LocalMachine, DeviceMetadataPolicy, "PreventDeviceMetadataFromNetwork", 1); }, Recommended: false);
+        yield return new("Drivers e dispositivos", "Programas instalados pela placa-mãe (WPBT)", "A BIOS pode instalar programas do fabricante a cada inicialização, até depois de formatar. Mantenha ligado se usa rastreamento antifurto. Vale ao reiniciar o PC.",
+            () => Dword(Registry.LocalMachine, SessionManager, "DisableWpbtExecution", 0) != 1,
+            on => { if (on) DeleteValue(Registry.LocalMachine, SessionManager, "DisableWpbtExecution"); else SetDword(Registry.LocalMachine, SessionManager, "DisableWpbtExecution", 1); });
+        yield return new("Drivers e dispositivos", "Sobreposição multiplano (MPO)", "Deixe ligada: ela reduz a latência em janela. Desligue só se a tela pisca, fica preta ou trava com vídeo e jogo abertos juntos. Vale ao reiniciar o PC.",
+            () => Dword(Registry.LocalMachine, MachineDwm, "OverlayTestMode", 0) != 5,
+            on => { if (on) DeleteValue(Registry.LocalMachine, MachineDwm, "OverlayTestMode"); else SetDword(Registry.LocalMachine, MachineDwm, "OverlayTestMode", 5); });
 
         // Teclado e mouse
         yield return new("Teclado e mouse", "Precisão do ponteiro (aceleração do mouse)", "Com ela ligada, o ponteiro anda mais quanto mais rápido você move o mouse; desligada, a mira fica consistente nos jogos.",
@@ -265,6 +314,15 @@ public sealed class WindowsCustomizeService
         SendMessageTimeout((IntPtr)0xFFFF, 0x001A, UIntPtr.Zero, null, 0x0002, 1000, out _);
         _log.Write("SUCCESS", $"Efeitos visuais: {(bestPerformance ? "melhor desempenho" : "melhor aparência")}");
     }
+
+    // Item do painel lateral do Explorador: valor 0 esconde, sem valor vale o padrão (visível)
+    private static WindowsSetting NavigationItem(string title, string description, string clsid) => new("Explorador de Arquivos", title, description,
+        () => Dword(Registry.CurrentUser, @"Software\Classes\CLSID\" + clsid, "System.IsPinnedToNameSpaceTree", 1) != 0,
+        on =>
+        {
+            var path = @"Software\Classes\CLSID\" + clsid;
+            if (on) DeleteValue(Registry.CurrentUser, path, "System.IsPinnedToNameSpaceTree"); else SetDword(Registry.CurrentUser, path, "System.IsPinnedToNameSpaceTree", 0);
+        }, NeedsExplorerRestart: true, Requires: "win11");
 
     private static WindowsSetting DesktopIcon(string title, string clsid, bool shownByDefault) => new("Área de trabalho", title, "Mostra ou esconde o ícone na área de trabalho.",
         () => Dword(Registry.CurrentUser, DesktopIcons, clsid, shownByDefault ? 0 : 1) == 0,

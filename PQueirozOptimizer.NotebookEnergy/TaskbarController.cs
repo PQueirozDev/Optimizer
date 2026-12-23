@@ -35,44 +35,67 @@ internal static class TaskbarController
 		}
 	}
 
-	public static void TakeOver()
+	private const string StartupKey = "Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData\\" + Family + "\\TranslucentTB";
+
+	private const string HideTrayLine = "  \"hide_tray\": true,\r\n";
+
+	/// <summary>
+	/// Decide o que fazer com a inicialização própria do TranslucentTB (2 = ligada, 1 = desligada). Só é desligada
+	/// quando este app passa a abri-lo junto com o Windows, e volta quando deixa de fazer isso.
+	/// </summary>
+	internal static (int? Write, bool Taken) PlanStartup(bool manage, int? state, bool taken) =>
+		manage ? (state == 2 ? (1, true) : (null, taken)) : taken ? (state == 1 ? 2 : null, false) : (null, false);
+
+	/// <summary>Assume ou devolve a inicialização e o ícone do TranslucentTB conforme as opções do painel.</summary>
+	public static void SyncStartup(Config cfg)
 	{
 		if (!Installed)
 		{
 			return;
 		}
-		try
+		lock (Gate)
 		{
-			string path = Path.Combine(PackageDir, "RoamingState", "settings.json");
-			if (File.Exists(path))
+			bool manage = cfg.StartWithWindows && cfg.TransparentTaskbar;
+			bool changed = false;
+			try
 			{
-				string text = File.ReadAllText(path);
-				if (!text.Contains("\"hide_tray\""))
+				using RegistryKey key = Registry.CurrentUser.CreateSubKey(StartupKey);
+				var (write, taken) = PlanStartup(manage, key.GetValue("State") as int?, cfg.TaskbarStartupTaken);
+				if (write is int state) key.SetValue("State", state, RegistryValueKind.DWord);
+				changed = taken != cfg.TaskbarStartupTaken;
+				cfg.TaskbarStartupTaken = taken;
+
+				string path = Path.Combine(PackageDir, "RoamingState", "settings.json");
+				if (manage != cfg.TaskbarTrayHidden && File.Exists(path))
 				{
-					int num = text.IndexOf("\"$schema\"", StringComparison.Ordinal);
-					int num2 = ((num >= 0) ? text.IndexOf('\n', num) : (-1));
-					if (num2 > 0)
+					string text = File.ReadAllText(path);
+					if (manage && !text.Contains("\"hide_tray\""))
 					{
-						File.WriteAllText(path, text.Insert(num2 + 1, "  \"hide_tray\": true,\r\n"));
+						int schema = text.IndexOf("\"$schema\"", StringComparison.Ordinal);
+						int line = schema >= 0 ? text.IndexOf('\n', schema) : -1;
+						if (line > 0)
+						{
+							File.WriteAllText(path, text.Insert(line + 1, HideTrayLine));
+							cfg.TaskbarTrayHidden = changed = true;
+						}
+					}
+					else if (!manage)
+					{
+						if (text.Contains(HideTrayLine)) File.WriteAllText(path, text.Replace(HideTrayLine, ""));
+						cfg.TaskbarTrayHidden = false;
+						changed = true;
 					}
 				}
 			}
-		}
-		catch
-		{
-		}
-		SetOwnStartup(enabled: false);
-	}
-
-	public static void SetOwnStartup(bool enabled)
-	{
-		try
-		{
-			using RegistryKey registryKey = Registry.CurrentUser.CreateSubKey("Software\\Classes\\Local Settings\\Software\\Microsoft\\Windows\\CurrentVersion\\AppModel\\SystemAppData\\28017CharlesMilette.TranslucentTB_v826wp6bftszj\\TranslucentTB");
-			registryKey.SetValue("State", (!enabled) ? 1 : 2, RegistryValueKind.DWord);
-		}
-		catch
-		{
+			catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+			{
+				// Opcional: sem acesso ao TranslucentTB, o modo de energia continua funcionando
+			}
+			if (changed)
+			{
+				try { cfg.Save(); }
+				catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+			}
 		}
 	}
 

@@ -81,12 +81,13 @@ internal class MainForm : Form
 		{
 			if (!_syncing) ChooseMode((Mode)_seg.Selected);
 		};
-		BindOption(_tStart, () => _cfg.StartWithWindows, value => _cfg.StartWithWindows = value, _cfg.ApplyStartup);
+		BindOption(_tStart, () => _cfg.StartWithWindows, value => _cfg.StartWithWindows = value,
+			() => { _cfg.ApplyStartup(); Task.Run(() => TaskbarController.SyncStartup(_cfg)); });
 		BindOption(_tNotify, () => _cfg.Notify, value => _cfg.Notify = value);
 		BindOption(_tWall, () => _cfg.ControlWallpaper, value => _cfg.ControlWallpaper = value, _power.WallpaperOptionChanged);
 		BindOption(_tBright, () => _cfg.LimitBrightness, value => _cfg.LimitBrightness = value, _power.BrightnessOptionChanged);
 		BindOption(_tBar, () => _cfg.TransparentTaskbar, value => _cfg.TransparentTaskbar = value,
-			() => { bool transparent = _cfg.TransparentTaskbar; Task.Run(() => TaskbarController.Enforce(transparent)); });
+			() => { bool transparent = _cfg.TransparentTaskbar; Task.Run(() => { TaskbarController.SyncStartup(_cfg); TaskbarController.Enforce(transparent); }); });
 		if (!TaskbarController.Installed)
 		{
 			_tBar.Text = "Barra transparente (instale o TranslucentTB)";

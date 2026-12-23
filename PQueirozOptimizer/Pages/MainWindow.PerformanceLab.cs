@@ -527,13 +527,7 @@ public partial class MainWindow
         {
             var setup = new StackPanel();
             // Só ajustes reversíveis, que valem sem reiniciar (o experimento fica na memória e não sobrevive a um reinício)
-            var tweaks = TweakCatalog.All.Where(t => !t.OneOff && !t.RequiresReboot && !t.Revert.StartsWith("Não reversível", StringComparison.Ordinal) && !t.Revert.StartsWith("Reinstale", StringComparison.Ordinal) && PlanAccess.Allows(CurrentLicense, PlanAccess.OperationPage(t.Operation))).ToList();
-            if (tweaks.Count == 0)
-            {
-                setup.Children.Add(Label(CurrentLicense is null ? "No modo demonstração nenhum ajuste pode ser aplicado, então o Laboratório de otimização fica indisponível. Ative uma licença para usar." : "Nenhum ajuste do seu plano pode ser testado aqui.", 13, true));
-                body.Children.Add(Surface(setup));
-                return;
-            }
+            var tweaks = TweakCatalog.All.Where(t => !t.OneOff && !t.RequiresReboot && !t.Revert.StartsWith("Não reversível", StringComparison.Ordinal) && !t.Revert.StartsWith("Reinstale", StringComparison.Ordinal)).ToList();
             var tweakBox = new ComboBox { Width = 360, Margin = new Thickness(0, 0, 12, 10) };
             System.Windows.Automation.AutomationProperties.SetName(tweakBox, "Ajuste a testar");
             foreach (var t in tweaks) tweakBox.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t.Id });

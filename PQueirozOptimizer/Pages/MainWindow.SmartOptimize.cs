@@ -135,7 +135,7 @@ public partial class MainWindow
             }
             var reading = _smartReading.Value;
             var steps = SmartOptimizer.OperationOrder.ToDictionary(op => op, op => (IReadOnlyCollection<string>)_powershell.GetSteps(op).Select(s => s.Name).ToHashSet());
-            var analysis = SmartOptimizer.Analyze(reading.Machine, reading.Context, _smartGoal, CurrentLicense, op => steps[op]);
+            var analysis = SmartOptimizer.Analyze(reading.Machine, reading.Context, _smartGoal, op => steps[op]);
             _smartAnalysis = analysis;
             _smartSelection.Clear();
             // Perfil aplicado: os ajustes dele (que ainda fazem sentido neste PC) no lugar da recomendação do objetivo
@@ -300,7 +300,6 @@ public partial class MainWindow
         if (t.RequiresReboot) AddPill("Requer reiniciar", "Info");
         if (t.OneOff) AddPill("Ação pontual", "Info");
         if (t.Revert.StartsWith("Não reversível", StringComparison.Ordinal) || t.Revert.StartsWith("Reinstale", StringComparison.Ordinal)) AddPill("Não reversível", "Warning");
-        if (item.Locked) AddPill("Plano " + LicensePlans.TierName(item.RequiredTier), "Warning");
         body.Children.Add(pills);
         if (item.GoalNote is { } note) { var n = Label("Não recomendado para este objetivo: " + note, 12.5, true); n.Margin = new Thickness(0, 2, 0, 0); body.Children.Add(n); }
         var now = Label("Leitura atual: " + item.Detail, 12, true); now.Margin = new Thickness(0, 2, 0, 0);

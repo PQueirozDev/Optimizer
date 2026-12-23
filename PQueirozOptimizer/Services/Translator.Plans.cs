@@ -1,33 +1,16 @@
 namespace PQueirozOptimizer.Services;
 
-/// <summary>Textos da v1.9.0: planos Base, Intermediário, Avançado e Vitalício e efeitos visuais em Personalizar Windows.</summary>
+/// <summary>Textos da v1.9.0: efeitos visuais em Personalizar Windows e nomes de níveis.</summary>
 public static partial class Translator
 {
     private static readonly Dictionary<string, string> PlansExact = new(StringComparer.Ordinal)
     {
-        // ---------- Planos ----------
+        // ---------- Níveis e páginas ----------
         ["Base"] = "Base",
         ["Intermediário"] = "Intermediate",
         ["Avançado"] = "Advanced",
-        ["R$ 15/mês"] = "R$ 15/month",
-        ["R$ 25/mês"] = "R$ 25/month",
-        ["R$ 29,99/mês"] = "R$ 29.99/month",
-        ["R$ 59,99 único"] = "R$ 59.99 one-time",
-        ["Disponível a partir do plano {0}"] = "Available from the {0} plan",
-        ["Quero o {0}"] = "Get {0}",
-        ["Pedido de upgrade para o plano {0} copiado. No Discord, abra um ticket, cole o pedido e pague via Pix."] = "Upgrade request for the {0} plan copied. On Discord, open a ticket, paste the request and pay via Pix.",
-        ["Seu plano atual é o {0}. Faça o upgrade para liberar esta página; o que você já aplicou continua funcionando e pode ser revertido no Histórico."] = "Your current plan is {0}. Upgrade to unlock this page; what you already applied keeps working and can be reverted in History.",
-        ["Recurso bloqueado"] = "Locked feature",
         ["Central de diagnóstico"] = "Diagnostics center",
         ["Otimização inteligente"] = "Smart optimization",
-        ["Libera"] = "Includes",
-        ["Já tenho a chave nova"] = "I already have the new key",
-        ["Copia o pedido de upgrade e abre o Discord: abra um ticket, cole o pedido e pague via Pix"] = "Copies the upgrade request and opens Discord: open a ticket, paste the request and pay via Pix",
-        ["O app completo, para sempre: pague uma vez, sem renovação."] = "The full app, forever: pay once, no renewals.",
-        ["Otimizações, Inicialização, Correções, Ferramentas e Limpeza rápida."] = "Optimizations, Startup, Fixes, Tools and Quick clean.",
-        ["Tudo do Base + Serviços, Aplicativos, Drivers, Rede, Recursos e Central de diagnóstico."] = "Everything in Base + Services, Apps, Drivers, Network, Resources and Diagnostics center.",
-        ["O app completo: tudo do Intermediário + Modo Jogo, Personalizar Windows, BIOS / UEFI e Modo de energia."] = "The full app: everything in Intermediate + Game Mode, Customize Windows, BIOS / UEFI and Power mode.",
-        ["O Modo de energia está disponível a partir do plano Avançado. Em Configurações → Minha licença você pede o upgrade."] = "Power mode is available from the Advanced plan. Request the upgrade in Settings → My license.",
 
         // ---------- Efeitos visuais (Opções de desempenho) ----------
         ["Efeitos visuais"] = "Visual effects",

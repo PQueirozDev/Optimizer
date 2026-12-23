@@ -9,23 +9,20 @@ using PQueirozOptimizer.Services;
 namespace PQueirozOptimizer;
 public partial class MainWindow
 {
-    private void ActivateAdminLicense()
-    {
-        var service = new LicenseService();
-        var activation = new ActivationWindow(service) { Owner = this };
-        if (activation.ShowDialog() == true && service.TryGetActiveLicense(out var license, out _) && license is not null)
-        {
-            (Application.Current as App)?.SetActiveLicense(license);
-            PlanAccess.DemoMode = false;
-            UpdateLicenseUi();
-            // A mesma tela serve para liberar os recursos de administrador e para renovar a licença
-            Msg(license.IsAdmin ? "Chave ativada. Os recursos de administrador já estão disponíveis." : "Chave ativada. Sua licença foi atualizada.", "Ativação concluída", MessageBoxButton.OK, MessageBoxImage.Information);
-            NavigateTo("dashboard");
-        }
-    }
-
     private static readonly (string Version, string Date, string[] Notes)[] PatchNotes =
     {
+        ("v3.0.0", "23/12/2026", new[]
+        {
+            "O Qrztweaks agora é gratuito e de código aberto (licença MIT): todos os recursos liberados, sem chave, conta ou plano.",
+            "Quem já tinha uma chave não precisa fazer nada: configurações, backups e histórico continuam iguais.",
+            "Personalizar Windows ganhou busca e 13 opções novas, como nunca combinar janelas na barra, abas fora do Alt + Tab, drivers pelo Windows Update e detalhes técnicos na tela azul.",
+            "Novo ajuste reversível: desligar a IA do Bloco de Notas e do Paint.",
+            "DiskLens mais seguro: um arquivo grande demais para a Lixeira é preservado, em vez de apagado de vez, e locais protegidos aparecem marcados antes da limpeza.",
+            "DiskLens não baixa mais arquivos que estão só no OneDrive nem conta links físicos como duplicados, e mostra quanto está marcado para limpar.",
+            "Energia para notebooks: sair em modo economia devolve o brilho e o Wallpaper Engine, o painel abre mesmo com as preferências corrompidas e a inicialização do TranslucentTB só muda quando preciso.",
+            "Drivers abre a página oficial do fabricante da sua placa de vídeo, e Imagens do Windows indica somente a ISO oficial da Microsoft.",
+            "Site novo em qrztwk.pqueirozdev.com.br, com o código, a licença e como contribuir.",
+        }),
         ("v2.7.0", "14/11/2026", new[]
         {
             "DiskLens integrado a Ferramentas → Utilitários e à busca Ctrl+K: descubra o que ocupa espaço no computador.",
@@ -160,7 +157,7 @@ public partial class MainWindow
         }),
         ("v1.9.2", "05/10/2026", new[]
         {
-            "O site oficial agora é qrztwk.vercel.app. Os links de compra e suporte do aplicativo usam o novo endereço.",
+            "O site oficial agora é qrztwk.pqueirozdev.com.br. Os links de compra e suporte do aplicativo usam o novo endereço.",
         }),
         ("v1.9.1", "05/10/2026", new[]
         {
@@ -475,7 +472,7 @@ public partial class MainWindow
     }
 
     #region About Page
-    private const string AuthorSiteUrl = "https://pqueiroz.vercel.app/";
+    private const string AuthorSiteUrl = "https://pqueirozdev.com.br/";
 
     private void ShowAbout()
     {

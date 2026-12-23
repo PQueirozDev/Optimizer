@@ -17,6 +17,9 @@ internal static class DiskLensTests
     {
         try { work(); return false; } catch (IOException) { return true; }
     }
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    private static extern bool CreateHardLink(string name, string existing, IntPtr security);
+
     public static void Run(string output, bool render = false)
     {
         // Pasta exclusiva para este teste; nenhuma limpeza de arquivos do usuário.
@@ -43,6 +46,23 @@ internal static class DiskLensTests
         try { DiskLensService.Scan(root, cancel.Token); } catch (OperationCanceledException) { scanCancelled = true; }
         try { DiskLensService.FindDuplicates(scan, cancel.Token); } catch (OperationCanceledException) { duplicatesCancelled = true; }
         Check(scanCancelled && duplicatesCancelled, "análise e hashes aceitam cancelamento");
+        // Arquivo só na nuvem (OneDrive): fora dos tamanhos e nunca aberto pela busca, o que o baixaria
+        var cloud = Path.Combine(root, "nuvem.zip"); File.WriteAllBytes(cloud, data); File.SetAttributes(cloud, FileAttributes.Offline);
+        var withCloud = DiskLensService.Scan(root, default);
+        Check(withCloud.OnlineOnly == 1 && withCloud.OnlineBytes == data.Length && withCloud.Root.Size == scan.Root.Size && withCloud.Files.All(f => f.Path != cloud),
+            "arquivo só na nuvem não conta como espaço ocupado nem entra nos duplicados");
+        File.SetAttributes(cloud, FileAttributes.Normal); File.Delete(cloud);
+        // Link físico: dois nomes para os mesmos dados, apagar um não libera espaço
+        var link = Path.Combine(root, "link.zip");
+        if (CreateHardLink(link, groups[0].Files[0].Path, IntPtr.Zero))
+        {
+            var linked = DiskLensService.FindDuplicates(DiskLensService.Scan(root, default), default);
+            Check(linked.Count == 1 && linked[0].Files.Count == 2, "link físico não é contado como cópia adicional");
+            File.Delete(link);
+        }
+        Check(DiskLensService.NormalizeRoot(" C: ") == "C:\\" && DiskLensService.NormalizeRoot("\"D:\\Jogos\"") == "D:\\Jogos", "\"C:\" vira a raiz da unidade e aspas são aceitas");
+        Check(DiskLensRecycle.BeforeDelete(0x80) == 0 && DiskLensRecycle.BeforeDelete(0) < 0, "exclusão que não passaria pela Lixeira é cancelada antes de acontecer");
+        Check(!DiskLensService.CanRecycle(Path.Combine(root, "nao-existe.bin")) && DiskLensService.CanRecycle(groups[0].Files[0].Path), "só oferece limpeza para arquivo que existe e não é protegido");
         var group = groups[0]; var keep = group.Files[0]; var remove = group.Files[1];
         var selected = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { remove.Path };
         var removal = new DiskLensRemoval(remove, keep, group.Hash);

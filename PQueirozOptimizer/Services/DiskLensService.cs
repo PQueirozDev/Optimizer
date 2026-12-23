@@ -17,7 +17,7 @@ public sealed class DiskLensFolder(string path)
     public List<DiskLensFolder> Folders { get; } = new();
     public List<DiskLensFile> Files { get; } = new();
 }
-public sealed record DiskLensScan(DiskLensFolder Root, IReadOnlyList<DiskLensFile> Files, IReadOnlyList<DiskLensFolder> Folders, int Skipped);
+public sealed record DiskLensScan(DiskLensFolder Root, IReadOnlyList<DiskLensFile> Files, IReadOnlyList<DiskLensFolder> Folders, int Skipped, int OnlineOnly = 0, long OnlineBytes = 0);
 public sealed record DiskLensProgress(int Files, long Bytes, string Current);
 public sealed record DiskLensDuplicates(string Hash, IReadOnlyList<DiskLensFile> Files)
 {
@@ -29,6 +29,17 @@ public sealed record DiskLensCleanup(int Recycled, long Bytes, IReadOnlyList<str
 /// <summary>Análise somente de leitura. Limpeza explícita, revalidada e sempre pela Lixeira.</summary>
 public static class DiskLensService
 {
+    // Offline, RECALL_ON_OPEN e RECALL_ON_DATA_ACCESS: arquivos do OneDrive e similares que só existem na nuvem.
+    // Não ocupam o disco, e abrir um deles faria o Windows baixá-lo.
+    private const FileAttributes CloudOnly = FileAttributes.Offline | (FileAttributes)0x40000 | (FileAttributes)0x400000;
+
+    /// <summary>Caminho digitado pelo usuário: aceita aspas, variáveis (%USERPROFILE%) e "C:" (que sem a barra seria a pasta atual).</summary>
+    public static string NormalizeRoot(string text)
+    {
+        var path = Environment.ExpandEnvironmentVariables(text.Trim().Trim('"').Trim());
+        return path.Length == 2 && path[1] == ':' ? path + "\\" : path;
+    }
+
     public static string FormatSize(long value)
     {
         string[] units = { "B", "KB", "MB", "GB", "TB" };
@@ -39,14 +50,14 @@ public static class DiskLensService
 
     public static DiskLensScan Scan(string root, CancellationToken token, IProgress<DiskLensProgress>? progress = null)
     {
-        root = System.IO.Path.GetFullPath(root);
+        root = System.IO.Path.GetFullPath(NormalizeRoot(root));
         if (!Directory.Exists(root)) throw new DirectoryNotFoundException("A pasta selecionada não existe.");
         if (HasLinkAncestor(root)) throw new IOException("Escolha uma pasta real, sem links ou junções no caminho.");
         var tree = new DiskLensFolder(root);
         var folders = new List<DiskLensFolder> { tree };
         var files = new List<DiskLensFile>();
         var pending = new Stack<DiskLensFolder>(); pending.Push(tree);
-        int skipped = 0; long bytes = 0;
+        int skipped = 0, online = 0; long bytes = 0, onlineBytes = 0;
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var options = new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false, RecurseSubdirectories = false };
         while (pending.TryPop(out var current))
@@ -67,6 +78,7 @@ public static class DiskLensService
                         }
                         else if (item is FileInfo file)
                         {
+                            if ((file.Attributes & CloudOnly) != 0) { online++; onlineBytes += file.Length; continue; }
                             var entry = new DiskLensFile(file.FullName, file.Length, file.LastWriteTimeUtc);
                             current.Files.Add(entry); files.Add(entry); current.Size += entry.Size; bytes += entry.Size;
                         }
@@ -84,7 +96,7 @@ public static class DiskLensService
         for (int i = folders.Count - 1; i >= 0; i--)
             folders[i].Size += folders[i].Folders.Sum(child => child.Size);
         progress?.Report(new(files.Count, bytes, root));
-        return new(tree, files, folders, skipped);
+        return new(tree, files, folders, skipped, online, onlineBytes);
     }
 
     public static IReadOnlyList<DiskLensDuplicates> FindDuplicates(DiskLensScan scan, CancellationToken token, IProgress<string>? progress = null)
@@ -95,12 +107,15 @@ public static class DiskLensService
         {
             token.ThrowIfCancellationRequested();
             var samples = new Dictionary<string, List<DiskLensFile>>();
+            // Dois nomes (links físicos) do mesmo arquivo: apagar um não libera espaço, então não é duplicado
+            var physical = new HashSet<(uint, ulong)>();
             foreach (var file in sameSize)
             {
                 token.ThrowIfCancellationRequested(); progress?.Report(file.Path);
                 try
                 {
                     using var stream = OpenUnchanged(file);
+                    if (PhysicalId(stream) is { } id && !physical.Add(id)) continue;
                     var buffer = new byte[(int)Math.Min(65536, file.Size)];
                     stream.ReadExactly(buffer);
                     var sample = Convert.ToHexString(SHA256.HashData(buffer));
@@ -123,7 +138,7 @@ public static class DiskLensService
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
                 }
-                result.AddRange(hashes.Where(g => g.Value.Count > 1).Select(g => new DiskLensDuplicates(g.Key, g.Value.OrderBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToArray())));
+                result.AddRange(hashes.Where(g => g.Value.Count > 1).Select(g => new DiskLensDuplicates(g.Key, g.Value.OrderByDescending(f => !CanRecycle(f.Path)).ThenBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToArray())));
             }
         }
         return result.OrderByDescending(g => g.RedundantBytes).ToArray();
@@ -132,6 +147,7 @@ public static class DiskLensService
     private static FileStream OpenUnchanged(DiskLensFile file)
     {
         if (HasLinkAncestor(file.Path)) throw new IOException("O caminho virou um link ou junção.");
+        if ((File.GetAttributes(file.Path) & CloudOnly) != 0) throw new IOException("O arquivo está somente na nuvem.");
         var stream = new FileStream(file.Path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, FileOptions.SequentialScan);
         if (stream.Length != file.Size || File.GetLastWriteTimeUtc(file.Path) != file.ModifiedUtc)
         { stream.Dispose(); throw new IOException("O arquivo foi alterado desde a análise."); }
@@ -152,6 +168,28 @@ public static class DiskLensService
         for (string? current = System.IO.Path.GetFullPath(path); current is not null; current = Directory.GetParent(current)?.FullName)
             if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0) return true;
         return false;
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct FileInformation
+    {
+        public uint Attributes; public System.Runtime.InteropServices.ComTypes.FILETIME Created, Accessed, Written;
+        public uint Volume, SizeHigh, SizeLow, Links, IndexHigh, IndexLow;
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle file, out FileInformation information);
+
+    /// <summary>Identidade no volume, só quando o arquivo tem mais de um nome (link físico).</summary>
+    private static (uint, ulong)? PhysicalId(FileStream stream) =>
+        GetFileInformationByHandle(stream.SafeFileHandle, out var info) && info.Links > 1 ? (info.Volume, ((ulong)info.IndexHigh << 32) | info.IndexLow) : null;
+
+    /// <summary>O arquivo pode ser oferecido para limpeza. Na dúvida (sumiu, sem acesso), não.</summary>
+    public static bool CanRecycle(string path)
+    {
+        try { return !IsProtected(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return false; }
     }
 
     public static bool IsProtected(string path)

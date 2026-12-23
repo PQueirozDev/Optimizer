@@ -89,17 +89,6 @@
   ],
   "isoCatalog": [
     {
-      "name": "Windows 11 Custom (Pedro Queiroz)",
-      "version": "24H2 Custom",
-      "architecture": "x64",
-      "description": "ISO personalizada do Windows 11 com ajustes de latência, telemetria desativada e máxima performance para jogos.",
-      "localPath": "",
-      "downloadUrl": "https://drive.google.com/drive/folders/17FdoBwGHv8tfk_zThO3GXdvLJxVL2Mpf?usp=drive_link",
-      "sha256": "",
-      "changelog": "Otimizações de registro, debloat de UWP, plano de alto desempenho e Game Mode pré-configurados.",
-      "requirements": "64-bit CPU, 4GB+ RAM, 64GB SSD"
-    },
-    {
       "name": "Windows 11 Oficial (Microsoft)",
       "version": "24H2",
       "architecture": "x64",

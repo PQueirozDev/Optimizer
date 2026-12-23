@@ -75,6 +75,25 @@ internal static class NotebookEnergyTests
         try { Config.LoadFrom(malformed); } catch (System.Text.Json.JsonException) { rejected = true; }
         Check(rejected && File.ReadAllText(malformed) == "{invalid", "Notebook: preferências inválidas são preservadas e não geram aplicação de ajustes padrão");
 
+        var recovered = Config.LoadOrRecover(malformed);
+        Check(recovered.Mode == Mode.Auto && !File.Exists(malformed) && File.ReadAllText(malformed + ".corrompido") == "{invalid",
+            "Notebook: preferências ilegíveis ficam guardadas ao lado e o painel volta a abrir");
+        recovered.Save();
+        Check(File.Exists(malformed) && Config.LoadFrom(malformed).Mode == Mode.Auto, "Notebook: depois de recuperar, as novas preferências são salvas no lugar certo");
+
+        // Sair do app em economia: ninguém mais devolveria o brilho nem retomaria o papel de parede
+        nativeResult = 0;
+        config.LimitBrightness = config.ControlWallpaper = true;
+        brightness = 90; onAC = true; power.Apply(force: true);
+        onAC = false; power.Apply();
+        Check(brightness == 70 && paused, "Notebook: economia ativa antes de sair");
+        power.Release();
+        Check(brightness == 90 && !paused && config.SavedBrightness is null, "Notebook: sair em economia devolve o brilho e retoma o wallpaper");
+
+        Check(TaskbarController.PlanStartup(true, 2, false) == (1, true) && TaskbarController.PlanStartup(true, 1, false) == (null, false)
+            && TaskbarController.PlanStartup(false, 2, false) == (null, false) && TaskbarController.PlanStartup(false, 1, true) == (2, false),
+            "Notebook: a inicialização do TranslucentTB só é assumida quando preciso e volta ao desligar a opção");
+
         // O painel é renderizado sem iniciar o controlador nativo ou gravar no Registro deste PC.
         using var form = new MainForm(config, power);
         var chosen = 0;

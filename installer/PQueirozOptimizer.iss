@@ -1,6 +1,6 @@
 #define MyAppName "Qrztweaks"
 #ifndef MyAppVersion
-  #define MyAppVersion "2.6.0"
+  #define MyAppVersion "3.0.0"
 #endif
 #ifndef MyAppPublisher
   #define MyAppPublisher "Pedro Queiroz"
@@ -15,7 +15,7 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-AppPublisherURL=https://qrztwk.vercel.app/
+AppPublisherURL=https://qrztwk.pqueirozdev.com.br/
 AppSupportURL=https://discord.gg/pHJ4Waxft
 AppUpdatesURL=https://github.com/PQueirozDev/Optimizer/releases/latest
 AppCopyright=Copyright (c) {#MyAppPublisher}
@@ -63,7 +63,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 brazilianportuguese.WelcomeLabel1=Bem-vindo ao [name]
 brazilianportuguese.WelcomeLabel2=Este assistente vai instalar o [name/ver] no seu computador.%n%nOtimizações revisadas item por item com reversão, Modo Jogo, plano de energia Qrz, perfil NVIDIA, editor de BIOS, instalação limpa de driver, ferramentas de rede e monitor ao vivo — tudo em um só lugar.%n%nRecomenda-se fechar os outros programas antes de continuar.
 brazilianportuguese.FinishedHeadingLabel=Tudo pronto!
-brazilianportuguese.FinishedLabel=O [name] foi instalado. Na primeira abertura, ative sua chave de acesso pela janela de ativação.
+brazilianportuguese.FinishedLabel=O [name] foi instalado. É gratuito e de código aberto: não precisa de chave nem de conta.
 english.WelcomeLabel1=Welcome to [name]
 english.WelcomeLabel2=This wizard will install [name/ver] on your computer.%n%nOptimizations reviewed item by item with restore, Game Mode, the Qrz power plan, NVIDIA profile, BIOS editor, clean driver install, network tools and a live monitor — all in one place.%n%nIt is recommended that you close all other applications before continuing.
 english.FinishedHeadingLabel=All set!

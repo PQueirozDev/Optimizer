@@ -1,0 +1,30 @@
+name: Problema
+description: Algo não funcionou como deveria
+labels: [bug]
+body:
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do Qrztweaks
+      placeholder: v3.0.0
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Versão do Windows
+      placeholder: Windows 11 25H2
+    validations:
+      required: true
+  - type: textarea
+    id: relato
+    attributes:
+      label: O que aconteceu
+      description: O que você fez, o que esperava e o que apareceu. Capturas de tela ajudam.
+    validations:
+      required: true
+  - type: textarea
+    id: registro
+    attributes:
+      label: Registro de atividade
+      description: Histórico → Atividade → Exportar. O arquivo já sai sem nome de usuário, nome do PC e e-mails.

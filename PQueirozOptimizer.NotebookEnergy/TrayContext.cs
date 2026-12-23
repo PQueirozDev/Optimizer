@@ -90,7 +90,7 @@ internal class TrayContext : ApplicationContext
 		UpdateTray();
 		Task.Run(delegate
 		{
-			TaskbarController.TakeOver();
+			TaskbarController.SyncStartup(_cfg);
 			TaskbarController.Enforce(_cfg.TransparentTaskbar);
 		});
 		SystemEvents.PowerModeChanged += OnPowerModeChanged;
@@ -199,6 +199,7 @@ internal class TrayContext : ApplicationContext
 	private void ExitApp()
 	{
 		_watch.Stop();
+		_power.Release();
 		ExitThread();
 	}
 

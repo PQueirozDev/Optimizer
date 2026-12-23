@@ -5,12 +5,12 @@ Visão de onde cada parte vive e como elas conversam, para quem for evoluir o ap
 ## Visão geral
 
 ```
-App.xaml.cs ── licença (LicenseService) ── ActivationWindow / modo demonstração
+App.xaml.cs ── instância única, idioma, tema e tela de abertura
      │
      └── MainWindow (arquivos parciais por área)
             ├── Pages/MainWindow.*.cs ......... páginas montadas em código
             ├── Engine/ ....................... regras da 2.0 (sem interface)
-            ├── Services/ ..................... acesso ao Windows, licença, atualização, tradução
+            ├── Services/ ..................... acesso ao Windows, atualização, tradução
             ├── BiosAdvisor/ .................. detecção de hardware, sensores, regras de BIOS
             └── Otimizador_de_PC.ps1 .......... otimizações em lote (backup e reversão)
 ```
@@ -20,8 +20,7 @@ App.xaml.cs ── licença (LicenseService) ── ActivationWindow / modo demo
 - **Tradução**: a interface é escrita em português; `Translator` percorre a árvore visual e traduz por dicionário
   exato ou padrão (`Translator.*.cs`). As telas da 2.0 ficam em `Translator.V2.cs`. Textos marcados com
   `Translator.SystemDataTag` (nomes de hardware, processos) não são traduzidos. `--i18n` confere tudo.
-- **Planos**: `PlanAccess` diz o nível exigido por página e por operação do script. Toda operação passa por ele,
-  inclusive na Otimização inteligente e no modo demonstração (licença nula = nada liberado além das páginas de leitura).
+- **Sem licença**: o app é gratuito e de código aberto. Nenhuma página ou operação depende de chave, conta ou plano.
 
 ## Motor de otimização (`Engine/`)
 
@@ -68,7 +67,7 @@ Detalhes em [guias/SEGURANCA.md](guias/SEGURANCA.md).
 |---|---|
 | `%ProgramData%\OtimizadorPC\` | Backups do script, registro, serviços, BIOS e drivers (pasta só de administradores). |
 | `%ProgramData%\PQueirozOptimizer\` | Atualizações baixadas, registro de operação interrompida, PresentMon. |
-| `%LocalAppData%\PQueirozOptimizer\` | Licença, configurações, histórico da Otimização inteligente, testes do Laboratório de desempenho, perfis, modo compacto. |
+| `%LocalAppData%\PQueirozOptimizer\` | Configurações, histórico da Otimização inteligente, testes do Laboratório de desempenho, perfis, modo compacto. |
 
 ## Testes
 

@@ -50,9 +50,8 @@ internal static class Media
 
     static BitmapSource Capture(MainWindow w, int outWidth, int outHeight)
     {
-        // Material do site: sem a última linha do registro de atividade deste PC e sem o titular da licença de teste
+        // Material do site: sem a última linha do registro de atividade deste PC
         if (w.FindName("LastActivityPanel") is UIElement lastActivity) lastActivity.Visibility = Visibility.Collapsed;
-        if (w.FindName("LicenseLabel") is TextBlock license) license.Text = "Vitalício";
         // Tutorial da página (aparece na primeira visita): só some da foto, sem marcar como visto nas configurações
         if (w.FindName("TutorialLayer") is UIElement tutorial) tutorial.Visibility = Visibility.Collapsed;
         w.UpdateLayout();
@@ -76,23 +75,68 @@ internal static class Media
     {
         Directory.CreateDirectory(root);
         var w = OpenWindow(1440, 900);
+        PQueirozOptimizer.Services.AppearanceService.Apply(new PQueirozOptimizer.Models.AppearanceSettings()); // visual padrão, sem salvar
         Wait(6000); // painel lido e monitor com algumas leituras
         var pages = new (string Name, string Page, int? Tab, bool Dark)[]
         {
             ("visao-geral", "dashboard", null, true), ("modo-jogo", "gaming", 0, true), ("jogos", "gaming", 1, true),
             ("nvidia", "gaming", 2, true), ("sistema", "gaming", 3, true), ("rede", "network", null, true),
             ("drivers", "drivers", null, true), ("bios", "bios", null, true), ("otimizacoes", "optimization", null, true), ("personalizar", "customize", null, true),
+            ("inteligente", "smart", null, true), ("laboratorio", "perflab", null, true), ("saude", "health", null, true),
             ("visao-geral-claro", "dashboard", null, false),
         };
         foreach (var (name, page, tab, dark) in pages)
         {
             Theme(w, dark);
+            PQueirozOptimizer.Services.ClockCheck.Clear(); // aviso do relógio deste PC fica fora das fotos
             Navigate(w, page, tab);
-            Wait(page == "gaming" && tab == 3 ? 5000 : 1600); // a cascata termina; o Defender é lido em segundo plano
+            Wait(page is "smart" or "health" || page == "gaming" && tab == 3 ? 6000 : 1600); // a cascata termina; o Defender é lido em segundo plano
             SaveJpeg(Capture(w, 2160, 1350), Path.Combine(root, name + ".jpg"), 90);
             Console.WriteLine("SHOT " + name);
         }
         w.Close();
+        return 0;
+    }
+
+    /// <summary>DiskLens com uma unidade de exemplo montada na memória: a foto não mostra pastas deste PC.</summary>
+    public static int DiskLensShot(string root)
+    {
+        Directory.CreateDirectory(root);
+        Program.CreateTestApp();
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+        PQueirozOptimizer.Services.AppearanceService.Apply(new PQueirozOptimizer.Models.AppearanceSettings());
+        var disk = new PQueirozOptimizer.Services.DiskLensFolder(@"D:\");
+        var files = new List<PQueirozOptimizer.Services.DiskLensFile>();
+        var size = typeof(PQueirozOptimizer.Services.DiskLensFolder).GetProperty("Size")!;
+        foreach (var (folder, file, gb) in new[]
+        {
+            ("Jogos", "pak01_dir.vpk", 68.4), ("Vídeos", "gravacao_final.mkv", 41.7), ("Máquinas virtuais", "ubuntu.vhdx", 33.2),
+            ("Backups", "backup_2025.zip", 21.9), ("Projetos", "render.mov", 14.6), ("Fotos", "viagem.zip", 9.3), ("Instaladores", "win11.iso", 6.1), ("Músicas", "colecao.zip", 3.8),
+        })
+        {
+            var child = new PQueirozOptimizer.Services.DiskLensFolder(@"D:\" + folder);
+            var entry = new PQueirozOptimizer.Services.DiskLensFile(child.Path + "\\" + file, (long)(gb * (1L << 30)), DateTime.UtcNow);
+            child.Files.Add(entry); files.Add(entry); size.SetValue(child, entry.Size); disk.Folders.Add(child);
+        }
+        size.SetValue(disk, files.Sum(f => f.Size));
+        var window = new DiskLensWindow(new PQueirozOptimizer.Services.ActivityLog(Path.Combine(root, "disklens.log")))
+        { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000, Width = 1200, Height = 750, ShowActivated = false, ShowInTaskbar = false };
+        window.Show();
+        window.LoadScan(new(disk, files, disk.Folders, 0));
+        Wait(800);
+        var content = (FrameworkElement)window.Content;
+        var margin = content.Margin;
+        var bitmap = new RenderTargetBitmap(1600, 1000, 96 * 1600 / 1200.0, 96 * 1600 / 1200.0, PixelFormats.Pbgra32);
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(window.Background, null, new Rect(0, 0, 1200, 750));
+            var width = Math.Min(content.ActualWidth, 1200 - margin.Left - margin.Right); var height = Math.Min(content.ActualHeight, 750 - margin.Top - margin.Bottom);
+            dc.DrawRectangle(new VisualBrush(content) { Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top }, null, new Rect(margin.Left, margin.Top, width, height));
+        }
+        bitmap.Render(visual);
+        SaveJpeg(bitmap, Path.Combine(root, "disklens.jpg"), 92);
+        window.Close();
         return 0;
     }
 

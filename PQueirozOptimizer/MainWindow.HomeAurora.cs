@@ -45,8 +45,7 @@ public partial class MainWindow
     private Border AuroraHealthCard(int score, string headline, string tone, bool showChecks)
     {
         var body = new StackPanel();
-        var name = CurrentLicense?.Licensee.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-        var greeting = new TextBlock { Text = Tr(Greeting()) + (name is null ? "" : ", " + name), FontSize = 13, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
+        var greeting = new TextBlock { Text = Tr(Greeting()), FontSize = 13, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
         greeting.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
         body.Children.Add(greeting);
         var title = new TextBlock { Text = Tr(headline), FontSize = 22, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 18), Tag = Translator.SystemDataTag };

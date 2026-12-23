@@ -13,6 +13,12 @@ public partial class MainWindow
     private bool _explorerRestartPending;
     private Action? _refreshCustomizeSwitches;
     private bool _customizeActivationHooked;
+    private string _customizeSearch = "";
+
+    /// <summary>Todas as palavras digitadas aparecem no texto, sem diferenciar maiúsculas nem acentos.</summary>
+    internal static bool MatchesSearch(string text, string query) =>
+        query.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(word => System.Globalization.CultureInfo.InvariantCulture.CompareInfo
+            .IndexOf(text, word, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace) >= 0);
 
     private void ShowCustomize()
     {
@@ -85,8 +91,42 @@ public partial class MainWindow
         root.Children.Add(headCard);
         root.Children.Add(restartCard);
 
+        // Busca: são dezenas de opções, em vez de rolar a página toda
+        var searchField = new Grid { Margin = new Thickness(0, 0, 0, 14) };
+        var searchBox = new TextBox { Text = _customizeSearch, Height = 40, Padding = new Thickness(14, 0, 14, 0), VerticalContentAlignment = VerticalAlignment.Center };
+        System.Windows.Automation.AutomationProperties.SetName(searchBox, Translator.Tr("Buscar uma opção"));
+        var searchHint = new TextBlock { Text = "Buscar uma opção: barra de tarefas, mouse, drivers…", IsHitTestVisible = false, Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5 };
+        searchHint.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        searchField.Children.Add(searchBox); searchField.Children.Add(searchHint);
+        root.Children.Add(searchField);
+        var noResults = Label("Nenhuma opção encontrada. Tente outra palavra.", 13, true);
+        noResults.Margin = new Thickness(4, 6, 0, 14);
+        root.Children.Add(noResults);
+        var groups = new List<(FrameworkElement Card, List<(FrameworkElement Row, string Text)> Rows)>();
+        void Filter()
+        {
+            _customizeSearch = searchBox.Text;
+            searchHint.Visibility = searchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            var any = false;
+            foreach (var (card, rows) in groups)
+            {
+                var visible = false;
+                foreach (var (row, text) in rows)
+                {
+                    var match = MatchesSearch(text, _customizeSearch);
+                    row.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
+                    visible |= match;
+                }
+                card.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+                any |= visible;
+            }
+            noResults.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+        }
+        searchBox.TextChanged += (_, _) => Filter();
+
         foreach (var group in settings.GroupBy(s => s.Category))
         {
+            var rows = new List<(FrameworkElement Row, string Text)>();
             var panel = new StackPanel();
             if (group.Key == WindowsCustomizeService.VisualEffectsCategory) panel.Children.Add(VisualEffectsHeader());
             else panel.Children.Add(SectionHeader(group.Key));
@@ -109,10 +149,17 @@ public partial class MainWindow
                     control.Children.Add(pill);
                 }
                 control.Children.Add(check);
-                panel.Children.Add(SettingRow(setting.Title, setting.Description, control));
+                var row = SettingRow(setting.Title, setting.Description, control);
+                panel.Children.Add(row);
+                // Acha pelo texto em português e pelo traduzido, que é o que aparece na tela em inglês
+                rows.Add((row, string.Join(' ', group.Key, setting.Title, setting.Description, Translator.Tr(group.Key), Translator.Tr(setting.Title), Translator.Tr(setting.Description))));
             }
-            root.Children.Add(Surface(panel));
+            var groupCard = Surface(panel);
+            groups.Add((groupCard, rows));
+            root.Children.Add(groupCard);
         }
+
+        Filter();
 
         // Voltar ao app (depois de mexer nas Configurações do Windows, por exemplo) relê cada interruptor no lugar,
         // sem redesenhar a página nem perder a rolagem; o que está gravando agora fica como está

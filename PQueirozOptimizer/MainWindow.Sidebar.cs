@@ -40,7 +40,7 @@ public partial class MainWindow
         }
     }
 
-    // InitSidebar roda de novo a cada ativação de licença: os eventos são ligados uma vez só
+    // InitSidebar pode rodar de novo: os eventos são ligados uma vez só
     private bool _sidebarHooked;
 
     private void InitSidebar()
@@ -129,10 +129,10 @@ public partial class MainWindow
         SidebarLogoText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         SidebarLogo.Margin = compact ? new Thickness(20, 16, 0, 10) : new Thickness(20, 16, 14, 10);
         HudPanel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        // Rodapé compacto: só o avatar da licença (o resto vai para a dica)
-        LicenseInfoText.Visibility = ThemeButton.Visibility = SidebarSettingsButton.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        LicenseCard.Padding = compact ? new Thickness(7) : new Thickness(10, 9, 10, 9);
-        LicenseCard.ToolTip = compact ? LicenseLabel.Text + (string.IsNullOrEmpty(LicensePlanText.Text) ? "" : " · " + LicensePlanText.Text) : null;
+        // Rodapé compacto: só o ícone (o resto vai para a dica)
+        AccountInfo.Visibility = ThemeButton.Visibility = SidebarSettingsButton.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        AccountCard.Padding = compact ? new Thickness(7) : new Thickness(10, 9, 10, 9);
+        AccountCard.ToolTip = compact ? AccountLabel.Text + (string.IsNullOrEmpty(AccountBadgeText.Text) ? "" : " · " + AccountBadgeText.Text) : null;
         SidebarScroll.Padding = compact ? new Thickness(8, 0, 8, 0) : new Thickness(12, 0, 12, 0);
         foreach (var (header, group) in NavCategories())
         {
@@ -204,9 +204,6 @@ public partial class MainWindow
         {
             var name = Translator.Tr(NavName(nav));
             System.Windows.Automation.AutomationProperties.SetName(nav, name);
-            var page = nav.Tag?.ToString() ?? "";
-            var locked = PlanAccess.Required(page) > (CurrentLicense?.Tier ?? PlanTier.Base) && page is not ("dashboard" or "mypc" or "history" or "restore" or "settings" or "about" or "patchnotes" or "admin" or "updates" or "isos");
-            if (locked) continue; // a dica de plano bloqueado continua (UpdateNavLocks)
             nav.ToolTip = compact ? name : null;
         }
     }

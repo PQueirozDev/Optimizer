@@ -33,7 +33,7 @@ public partial class MainWindow
         if (reset.Count > 0 || scriptReset.Count > 0) slot.Children.Add(ResetTweaksBanner(store, reset, scriptReset, slot));
         if (display is { BelowMax: true }) slot.Children.Add(RefreshRateBanner(display, slot));
 
-        // A hora do servidor chega com a conferência da licença, logo depois de abrir: espera um pouco por ela
+        // A hora do servidor chega com a consulta de atualização, logo depois de abrir: espera um pouco por ela
         var reading = ClockCheck.FirstReadingAsync;
         if (await Task.WhenAny(reading, Task.Delay(12000)) != reading) return;
         if (ClockCheck.IsOff(ClockCheck.Offset) && _currentPage == "dashboard" && slot.Parent is Panel again && ContentHost.Children.Contains(again))

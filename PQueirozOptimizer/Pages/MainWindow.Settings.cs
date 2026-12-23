@@ -19,7 +19,7 @@ public partial class MainWindow
         PageTitle.Text = "Configurações";
         PageBadge.Visibility = Visibility.Collapsed;
         var root = new StackPanel { MaxWidth = 980, HorizontalAlignment = HorizontalAlignment.Left };
-        if ((Application.Current as App)?.ActiveLicense is { } license) root.Children.Add(LicenseSection(license));
+        root.Children.Add(ProjectSection());
 
         // 1. Profile Manager Header
         var profileSection = Surface(new StackPanel());
@@ -364,86 +364,39 @@ public partial class MainWindow
         return section;
     }
 
-    /// <summary>
-    /// Minha licença: plano, validade e o que o cliente pode fazer a partir dele (renovar o Mensal,
-    /// pedir o upgrade para o Vitalício, ativar outra chave ou chamar o suporte).
-    /// </summary>
-    private Border LicenseSection(LicenseInfo license)
+    /// <summary>Código aberto: onde ver o código, relatar um problema, contribuir e falar com a comunidade.</summary>
+    private Border ProjectSection()
     {
-        var tone = license.IsLifetime ? "Success" : license.IsExpiringSoon ? "Warning" : "Info";
         var stack = new StackPanel();
-
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 16) };
-        var plan = Pill(license.IsAdmin ? $"{license.PlanName} · Admin" : license.PlanName, tone);
-        plan.Margin = new Thickness(12, 0, 0, 0);
-        DockPanel.SetDock(plan, Dock.Right); header.Children.Add(plan);
-        var chip = IconChip(Glyphs.Key, "Accent", 40); DockPanel.SetDock(chip, Dock.Left); header.Children.Add(chip);
+        var badge = Pill("Licença MIT", "Success"); badge.Margin = new Thickness(12, 0, 0, 0);
+        DockPanel.SetDock(badge, Dock.Right); header.Children.Add(badge);
+        var chip = IconChip(Glyphs.Document, "Accent", 40); DockPanel.SetDock(chip, Dock.Left); header.Children.Add(chip);
         var titles = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var title = Label("Minha licença", 17.5); title.FontWeight = FontWeights.Bold; title.Margin = new Thickness(0);
+        var title = Label("Gratuito e de código aberto", 17.5); title.FontWeight = FontWeights.Bold; title.Margin = new Thickness(0);
         titles.Children.Add(title);
-        var subtitle = Label(license.IsLifetime
-            ? "Plano Vitalício: sem data de vencimento, com reemissão da chave após formatar e suporte prioritário."
-            : "Plano com validade: quando estiver perto de vencer, abra um ticket de renovação no Discord e pague via Pix.", 12.5, true);
+        var subtitle = Label("Todos os recursos liberados, sem chave, conta ou plano. Você pode ler, modificar e compartilhar o código.", 12.5, true);
         subtitle.Margin = new Thickness(0, 3, 0, 0);
         titles.Children.Add(subtitle);
         header.Children.Add(titles);
         stack.Children.Add(header);
 
-        var info = new Grid { Margin = new Thickness(0, 0, 0, 18) };
-        info.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        info.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var validity = license.ExpiresAtUtc is { } expires
-            ? license.DaysLeft switch { 0 => $"Até {expires.ToLocalTime():dd/MM/yyyy} (vence hoje)", 1 => $"Até {expires.ToLocalTime():dd/MM/yyyy} (vence amanhã)", var d => $"Até {expires.ToLocalTime():dd/MM/yyyy} ({d} dias)" }
-            : "Vitalícia";
-        var rows = new (string Label, string Value, bool Mono)[]
-        {
-            ("Titular", license.Licensee, false),
-            ("Plano", license.PlanName, false),
-            ("Libera", TierFeatures(license.Tier), false),
-            ("Validade", validity, false),
-            ("Tipo", license.IsAdmin ? "Admin" : "Standard", false),
-            ("ID do computador", new LicenseService().DisplayMachineId, true),
-        };
-        for (var i = 0; i < rows.Length; i++)
-        {
-            info.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            var name = Label(rows[i].Label, 12.5, true); name.Margin = new Thickness(0, 3, 24, 3);
-            var value = Label(rows[i].Value, 12.5); value.FontWeight = FontWeights.SemiBold; value.Margin = new Thickness(0, 3, 0, 3);
-            // Nome e ID vêm da chave, não do app: não passam pelo tradutor
-            if (i is 0 or 5) value.Tag = Translator.SystemDataTag;
-            if (rows[i].Mono) value.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
-            Grid.SetRow(name, i); Grid.SetRow(value, i); Grid.SetColumn(value, 1);
-            info.Children.Add(name); info.Children.Add(value);
-        }
-        stack.Children.Add(info);
-
         var actions = new WrapPanel();
-        if (!license.IsLifetime)
+        void Add(string glyph, string text, string url, bool primary = false)
         {
-            var renew = IconButton(Glyphs.OpenInNew, "Renovar pelo Discord", primary: true);
-            renew.ToolTip = "Copia o pedido de renovação e abre o Discord: abra um ticket de renovação, cole o pedido e pague via Pix";
-            renew.Click += (_, _) => RenewViaDiscord(license);
-            actions.Children.Add(renew);
+            var button = IconButton(glyph, text, primary: primary);
+            button.Click += (_, _) => OpenUrl(url);
+            actions.Children.Add(button);
         }
-        // Um botão por plano acima do atual (o Vitalício aparece para todo plano com validade)
-        foreach (var (name, _, price) in license.Upgrades)
-        {
-            var upgrade = IconButton(Glyphs.Lightning, $"{string.Format(Translator.Tr("Quero o {0}"), Translator.Tr(name))} · {Translator.Tr(price)}");
-            upgrade.ToolTip = name == LicensePlans.Lifetime ? "Copia um pedido de upgrade: pague uma vez e não precisa mais renovar" : "Copia o pedido de upgrade e abre o Discord: abra um ticket, cole o pedido e pague via Pix";
-            upgrade.Click += (_, _) => RequestUpgrade(name);
-            actions.Children.Add(upgrade);
-        }
-        var activate = IconButton(Glyphs.Key, "Ativar outra chave");
-        activate.Click += (_, _) => ActivateAdminLicense();
-        var support = IconButton(Glyphs.OpenInNew, license.IsLifetime ? "Suporte prioritário (Discord)" : "Suporte (Discord)");
-        support.Click += (_, _) => OpenUrl(LicensePlans.DiscordUrl);
-        actions.Children.Add(activate); actions.Children.Add(support);
+        Add(Glyphs.OpenInNew, "Ver o código no GitHub", ProjectLinks.Repository, primary: true);
+        Add(Glyphs.Warning, "Relatar problema ou sugerir", ProjectLinks.Issues);
+        Add(Glyphs.Repair, "Como contribuir", ProjectLinks.Contributing);
+        Add(Glyphs.OpenInNew, "Comunidade no Discord", ProjectLinks.Discord);
         stack.Children.Add(actions);
 
         var card = Surface(stack);
         card.Margin = new Thickness(0, 0, 0, 24);
-        card.SetResourceReference(Border.BorderBrushProperty, tone + "SoftBrush");
-        card.Tag = "section:license";
+        card.Tag = "section:project";
         return card;
     }
     #endregion

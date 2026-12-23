@@ -57,7 +57,7 @@ public partial class MainWindow
         new(() => Marked("perflab.tabs"), "Monitoramento e FPS", "Grave uma partida para medir FPS médio, 1% low e frametime, e compare antes e depois de um ajuste. Sem dados confiáveis, a comparação avisa em vez de dar um veredito.", "perflab"),
         new(() => Marked("history.backup"), "Desfazer alterações", "Tudo o que o app altera tem backup. Aqui você desfaz um ajuste específico ou restaura tudo de uma vez. Pontos de restauração ficam em Ferramentas.", "history"),
         new(() => SearchHost, "Busca rápida", "Pressione Ctrl+K e digite o que procura para abrir qualquer página ou recurso.", "dashboard"),
-        new(() => AvatarButton, "Sua conta e configurações", "Configurações, tema, licença e atualizações ficam neste menu. O tutorial pode ser refeito em Configurações → Tutoriais.", "dashboard"),
+        new(() => AvatarButton, "Sua conta e configurações", "Configurações, tema, código-fonte e atualizações ficam neste menu. O tutorial pode ser refeito em Configurações → Tutoriais.", "dashboard"),
         new(() => null, "Tudo pronto!", "Comece pelo painel inicial ou pela Otimização inteligente. Bom jogo!", "dashboard"),
     };
 
@@ -177,7 +177,7 @@ public partial class MainWindow
         if (_tutorialSteps is null) return;
         var step = _tutorialSteps[_tutorialIndex];
         FrameworkElement? target;
-        // Um alvo que não existe (página bloqueada pelo plano, seção desligada) não pode travar o tour
+        // Um alvo que não existe (seção desligada) não pode travar o tour
         try { target = step.Target(); }
         catch (Exception ex) { _log.Write("WARN", "Tutorial: alvo indisponível: " + ex.Message); target = null; }
         // Garante que o alvo esteja visível na barra lateral ou no conteúdo antes de medir

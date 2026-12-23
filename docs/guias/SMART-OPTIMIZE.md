@@ -31,12 +31,6 @@ Combinações que se desfazem são bloqueadas até você escolher uma delas, por
 
 Avisos do PC (não bloqueiam): Ryzen X3D com dois CCDs, virtualização em uso, objetivo Notebook num desktop.
 
-## Planos
-
-A Otimização inteligente abre em todos os planos, mas cada ajuste respeita o nível da operação que o aplica: itens do
-Debloat exigem o Intermediário e os da Versão Avançada, o Avançado/Vitalício. No modo demonstração a análise
-aparece, mas nada pode ser selecionado.
-
 ## Desfazer
 
 Tudo que tem backup aparece em **Histórico**, com **Desfazer** por ajuste. Remoções de apps

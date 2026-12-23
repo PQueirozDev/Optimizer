@@ -524,6 +524,14 @@ public static class TweakCatalog
             SideEffects = "Sem o Click To Do.", Verification = "DisableClickToDo = 1.", Revert = "A reversão remove a política.", Evidence = "Política oficial do Windows 11 24H2.", Goals = GoalSet.All,
             Read = c => Dword(c, HKLM, @"SOFTWARE\Policies\Microsoft\Windows\WindowsAI", "DisableClickToDo") == 1 ? Applied("Já desligado.") : Pending("Ligado."),
         },
+        new()
+        {
+            Id = "ai.apps", Operation = "debloat", Step = "IA do Bloco de Notas e do Paint desativada", Name = "Desligar a IA do Bloco de Notas e do Paint",
+            Description = "Tira a reescrita por IA do Bloco de Notas e o Cocriador, o preenchimento e a borracha generativos do Paint.", Category = "IA do Windows", Risk = StepRisk.Safe,
+            SideEffects = "Os botões de IA somem dos dois apps. O resto deles, inclusive remover o fundo no Paint, continua igual.", Verification = "DisableAIFeatures = 1 no Bloco de Notas e DisableCocreator = 1 no Paint.",
+            Revert = "A reversão remove a política.", Evidence = "Políticas oficiais do Windows 11 para os dois aplicativos.", Goals = GoalSet.Daily | GoalSet.Gaming,
+            Read = AllDword("Já desligada.", "Ligada.", (HKLM, @"SOFTWARE\Policies\WindowsNotepad", "DisableAIFeatures", 1), (HKLM, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint", "DisableCocreator", 1)),
+        },
 
         // ================= Apps =================
         new()

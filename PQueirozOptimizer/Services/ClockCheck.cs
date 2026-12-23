@@ -1,7 +1,7 @@
 namespace PQueirozOptimizer.Services;
 
 /// <summary>
-/// Diferença entre o relógio do Windows e a hora de um servidor (o cabeçalho Date da conferência da licença).
+/// Diferença entre o relógio do Windows e a hora de um servidor (o cabeçalho Date da consulta de atualização).
 /// Relógio errado derruba logins de jogos e launchers, certificados HTTPS e o Windows Update.
 /// </summary>
 public static class ClockCheck

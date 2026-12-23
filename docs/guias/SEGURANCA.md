@@ -42,7 +42,6 @@ o Windows ainda pode mostrar o aviso do SmartScreen no primeiro download manual.
 
 ## Limitações conhecidas
 
-- A trava contra atrasar o relógio e a lista de revogação ficam realmente fortes só com um servidor de licenças.
 - Desinstaladores de entradas HKCU continuam rodando elevados (o app inteiro é elevado), mas sem shell.
 - Temperatura da CPU indisponível sem driver de kernel (decisão de segurança).
 

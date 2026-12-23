@@ -1,33 +1,22 @@
-# Qrztweaks site
+# Site do Qrztweaks
 
-Site estático do Qrztweaks, com tema escuro e página inicial compacta. Não exige build: publique a pasta `site/` em Vercel, Netlify ou GitHub Pages.
+Site estático publicado em [qrztwk.pqueirozdev.com.br](https://qrztwk.pqueirozdev.com.br/). Não tem build: a pasta `site/` vai ao ar como está.
 
-Publicado em [qrztwk.pqueirozdev.com.br](https://qrztwk.pqueirozdev.com.br/). Os links de download apontam para a release mais recente do repositório `PQueirozDev/Optimizer` (`releases/latest`), então não precisam mudar a cada versão.
+| Arquivo | Conteúdo |
+|---|---|
+| `index.html` | Apresentação, leitor de ajustes com trechos reais do script, passos, contribuição e dúvidas |
+| `recursos.html` | Cada tela do app e as notas das últimas versões |
+| `termos.html` | Licença MIT, privacidade e direitos de quem comprou antes da versão 3 |
+| `404.html` | Página não encontrada |
+| `site.css`, `site.js` | Estilo e interações de todas as páginas, sem bibliotecas |
 
-## Conteúdo dinâmico
+`site.js` lê as versões na API do GitHub e aponta os botões para o instalador oficial. O resultado fica em cache na aba por dez minutos. Sem resposta, os botões abrem a página da versão mais recente. As notas entram como texto, nunca como HTML.
 
-`landing.js` consulta a release mais recente do GitHub e preenche a versão e os links diretos do instalador oficial. O resultado fica em cache na sessão por até dez minutos. Sem resposta, os botões levam à página de download oficial.
+## Ao editar
 
-Em `recursos.html`, `script.js` também preenche as notas das versões a partir das releases. O texto é inserido como texto, nunca como HTML.
+- Os trechos de código da página inicial vêm de `Otimizador_de_PC.ps1`. Se o script mudar, atualize os dois.
+- Não publique ganho de FPS sem hardware, jogo, configurações, método e variação entre as gravações.
+- O texto de Compras anteriores trata de direitos do consumidor: só mude com revisão do responsável.
+- As capturas saem de `dotnet run --project .\tests\Optimizer.Verification -- <pasta> --shots` (e `--disklens-shot`), convertidas para WebP com 1600 px de largura. Confira se nenhuma mostra nome de usuário ou pasta pessoal.
 
-## Organização
-
-- `index.html`: apresentação, três benefícios, download, quatro planos e dúvidas frequentes.
-- `recursos.html`: recursos completos, galeria, comparações e novidades.
-- `termos.html`: orientações de compra, reembolso e garantia, preservados da versão anterior.
-- `theme.css`: tema escuro compartilhado. As páginas de apoio também usam `styles.css` e `showcase.css`.
-- A compra e a emissão da chave continuam pelo Discord. Nenhum checkout Stripe está ativo nesta versão.
-
-## Regras de conteúdo
-
-- **Resultados de desempenho**: a tabela da seção Performance Lab só recebe resultados verificáveis, com hardware,
-  jogo, configurações, resolução, metodologia, FPS médio, 1% low e variação. Nunca publique números estimados.
-- **Preços e planos**: os mesmos de `LicensePlans.ForSale` no app e do JSON-LD no `<head>`; mude os três juntos.
-- **Política de reembolso**: texto jurídico; só altere com revisão do responsável.
-
-## Acessibilidade e SEO
-
-Link "Pular para o conteúdo", `aria-*` nos controles, imagens com `alt`, `prefers-reduced-motion` respeitado,
-metadados Open Graph/Twitter, `canonical` e dados estruturados `SoftwareApplication`.
-
-Publicar o site (Vercel) é uma ação do dono do projeto.
+Fonte: [Geist](https://vercel.com/font) (OFL 1.1). Ícones: [Phosphor](https://phosphoricons.com) (MIT).

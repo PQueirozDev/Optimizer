@@ -13,15 +13,13 @@ internal static class Program
 {
     static void Assert(bool condition, string name) { if (!condition) throw new Exception(name); Console.WriteLine("PASS " + name); }
 
-    // App com recursos e estilos, mas sem a inicialização real (licença, idioma salvo, janela principal)
+    // App com recursos e estilos, mas sem a inicialização real (idioma salvo, janela principal)
     internal static App CreateTestApp()
     {
         var app = new App(); app.InitializeComponent();
         var key = typeof(Application).GetField("EVENT_STARTUP", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
         var events = (System.ComponentModel.EventHandlerList)typeof(Application).GetProperty("Events", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(app)!;
         events[key] = null;
-        // Plano completo: as telas renderizadas e a checagem --i18n mostram as páginas de verdade, não a tela de upgrade
-        app.SetActiveLicense(new LicenseInfo("Teste", null, "TESTE", "Standard", LicensePlans.Lifetime));
         return app;
     }
 
@@ -582,6 +580,7 @@ internal static class Program
             if (args.Contains("--disklens-recycle")) { DiskLensTests.RecycleProbe(Path.Combine(root, "disklens-recycle")); return 0; }
             // Fotos e vídeo do site (não rodam os testes)
             if (args.Contains("--shots")) return Media.Shots(root);
+            if (args.Contains("--disklens-shot")) return Media.DiskLensShot(root);
             if (args.Contains("--tour")) return Media.Tour(root);
             if (args.Contains("--switches")) return Switches();
             if (args.Contains("--videoshots")) return Media.VideoShots(root);
@@ -615,13 +614,7 @@ internal static class Program
             Assert(keepServices.SequenceEqual(bridge.GetSteps("gamer")), "Plano sem parar serviços não muda etapas sem ações de serviço");
             Assert(UpdateService.ReleaseNotes("## Novidades\n\n- Um\n* Dois\nTexto solto\n**Full Changelog**: x\n- Full Changelog: y").SequenceEqual(new[] { "Um", "Dois" }), "Novidades da release lidas só dos itens de lista");
             Assert(!UpdateService.CanAutoInstall(new UpdateInfo(true, "1.0.0", "1.1.0", null, "https://github.com/PQueirozDev/Optimizer/releases/download/v1.1.0/Setup.exe", "Setup.exe", null)), "Atualização sem hash publicado não é instalada automaticamente");
-            Assert(new LicenseService().MachineId.Length == 20, "ID do computador gerado");
-            Assert(new LicenseService().DisplayMachineId.Replace("-", "") == new LicenseService().MachineId, "ID exibido em blocos equivale ao ID real");
-            var sampleKey = "PQO1-eyJQcm9kdWN0IjoiUFEifQ." + new string('A', 342);
-            Assert(LicenseService.ExtractKey($"Sua chave:\n{sampleKey[..60]}\n{sampleKey[60..]}\nObrigado!") == sampleKey, "Chave extraída de mensagem com quebras de linha");
-            Assert(LicenseService.ExtractKey("sem chave aqui") is null, "Texto sem chave é ignorado");
-            Assert(!new LicenseService().TryActivate(sampleKey, out _, out _), "Chave com assinatura falsa é recusada");
-            Assert(bridge.GetSteps("debloat").Count == 21 + If("win10") + If("win11") + 2 * If("win11-24h2") + If("win11-pre24h2"), "Plano debloat contém as etapas atuais e condições do Windows");
+            Assert(bridge.GetSteps("debloat").Count == 21 + If("win10") + 2 * If("win11") + 2 * If("win11-24h2") + If("win11-pre24h2"), "Plano debloat contém as etapas atuais e condições do Windows");
             // O aviso da tela de revisão vem do código da etapa, não de palavras do nome
             StepEffect Effect(string operation, string step) => bridge.GetSteps(operation).First(s => s.Name == step).Effect;
             Assert(Effect("debloat", "Pesquisa na web removida do menu Iniciar") == StepEffect.Backup, "Ajuste de registro com backup não é marcado como irreversível pelo nome");
@@ -654,8 +647,9 @@ internal static class Program
             Assert(health.Score == 100 && health.Tone == "Success", "Disco grande e saudável mantém a nota máxima");
             var fullDisk = bigDisk with { FreeGb = 90 };
             Assert(((int Score, string, string))typeof(MainWindow).GetMethod("HealthScore", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, new object[] { fullDisk })! is { Score: 65 }, "Disco quase cheio reduz a nota");
-            Assert(!driver.GetAllDrivers(Snapshot("AMD Radeon"))[0].IsRecommendedForCurrentHardware, "NVIDIA não recomendado para AMD");
-            Assert(driver.GetAllDrivers(Snapshot("NVIDIA GeForce"))[0].IsRecommendedForCurrentHardware, "NVIDIA recomendado para GPU compatível");
+            Assert(!driver.GetAllDrivers(Snapshot("AMD Radeon")).First(d => d.Id == "nvcleanstall").IsRecommendedForCurrentHardware, "NVIDIA não recomendado para AMD");
+            Assert(driver.GetAllDrivers(Snapshot("AMD Radeon"))[0] is { Vendor: "AMD", IsRecommendedForCurrentHardware: true } amd && amd.OfficialDownloadUrl!.Contains("amd.com"), "Placa AMD abre a página oficial da AMD");
+            Assert(driver.GetAllDrivers(Snapshot("NVIDIA GeForce")).First(d => d.Id == "nvcleanstall").IsRecommendedForCurrentHardware, "NVIDIA recomendado para GPU compatível");
 
             var cleanRoot = Path.Combine(root, "clean-fixtures");
             Directory.CreateDirectory(cleanRoot);
@@ -701,84 +695,11 @@ internal static class Program
             Assert(StartupService.ExecutablePath("\"C:\\Program Files\\App\\a.exe\" --min") == @"C:\Program Files\App\a.exe", "Caminho entre aspas extraído");
             Assert(StartupService.ExecutablePath(@"C:\Tools\b.exe -silent") == @"C:\Tools\b.exe", "Caminho sem aspas extraído");
 
-            // Licença: aviso de vencimento (mesma janela de 7 dias do License Manager) e pedido de renovação
-            var endOfDay = DateTime.Today.AddDays(1).AddSeconds(-1);
-            Assert(new LicenseInfo("A", null, "X", "Standard") is { DaysLeft: null, IsExpiringSoon: false }, "Licença vitalícia não avisa vencimento");
-            Assert(new LicenseInfo("A", endOfDay.ToUniversalTime(), "X", "Standard") is { DaysLeft: 0, IsExpiringSoon: true }, "Vence hoje avisa");
-            Assert(new LicenseInfo("A", endOfDay.AddDays(7).ToUniversalTime(), "X", "Standard") is { DaysLeft: 7, IsExpiringSoon: true }, "Vence em 7 dias avisa");
-            Assert(!new LicenseInfo("A", endOfDay.AddDays(8).ToUniversalTime(), "X", "Standard").IsExpiringSoon, "Vence em 8 dias ainda não avisa");
-            var licenseService = new LicenseService();
-            var renewal = licenseService.BuildActivationRequest("Maria Souza");
-            // Mesmas expressões que o License Manager usa para ler o pedido colado
-            var requestId = System.Text.RegularExpressions.Regex.Match(renewal, @"(?<![0-9A-Fa-f])[0-9A-Fa-f]{5}(?:[\s-]?[0-9A-Fa-f]{5}){3}(?![0-9A-Fa-f])");
-            var requestPc = System.Text.RegularExpressions.Regex.Match(renewal, @"Computador:[ \t]*(.+)");
-            Assert(renewal.StartsWith("Pedido de renovação") && renewal.Contains("Titular: Maria Souza") && requestId.Value == licenseService.DisplayMachineId && requestPc.Groups[1].Value.Trim() == Environment.MachineName, "Pedido de renovação legível pelo License Manager");
-            Assert(licenseService.BuildActivationRequest().StartsWith("Pedido de ativação") && !licenseService.BuildActivationRequest().Contains("Titular"), "Pedido de ativação continua igual");
-            var upgrade = licenseService.BuildActivationRequest("Maria Souza", LicensePlans.Lifetime);
-            Assert(upgrade.StartsWith("Pedido de upgrade") && upgrade.Contains("Plano desejado: Vitalício") && upgrade.Contains(licenseService.DisplayMachineId), "Pedido de upgrade leva o plano desejado");
-            // Planos: o da chave vale; chaves antigas (sem o campo) são deduzidas pela validade
-            Assert(new LicenseInfo("A", DateTime.UtcNow.AddDays(30), "X", "Standard", "Mensal").PlanName == "Mensal"
-                && new LicenseInfo("A", null, "X", "Standard").PlanName == "Vitalício"
-                && new LicenseInfo("A", DateTime.UtcNow.AddDays(30), "X", "Standard").PlanName == "Personalizado"
-                && new LicenseInfo("A", null, "X", "Standard", "Inventado").PlanName == "Vitalício", "Nome do plano da licença");
-            // Níveis: Base < Intermediário < completo; Mensal, Personalizado e chaves sem plano continuam com tudo
-            LicenseInfo Plan(string? plan, string role = "Standard") => new("A", plan == "Vitalício" ? null : DateTime.UtcNow.AddDays(30), "X", role, plan);
-            Assert(Plan("Base").Tier == PlanTier.Base && Plan("Intermediário").Tier == PlanTier.Intermediate && Plan("Avançado").Tier == PlanTier.Full
-                && Plan("Vitalício").Tier == PlanTier.Full && Plan("Mensal").Tier == PlanTier.Full && Plan("Personalizado").Tier == PlanTier.Full
-                && Plan(null).Tier == PlanTier.Full && Plan("Inventado").Tier == PlanTier.Base && Plan("Base", "Admin").Tier == PlanTier.Full, "Nível liberado por plano");
-            Assert(PlanAccess.Allows(Plan("Base"), "optimization") && !PlanAccess.Allows(Plan("Base"), "services") && !PlanAccess.Allows(Plan("Base"), "gaming")
-                && PlanAccess.Allows(Plan("Intermediário"), "services") && !PlanAccess.Allows(Plan("Intermediário"), "customize")
-                && PlanAccess.Allows(Plan("Avançado"), "bios") && PlanAccess.Allows(Plan("Avançado"), PlanAccess.PowerMode) && !PlanAccess.Allows(Plan("Intermediário"), PlanAccess.PowerMode)
-                && new[] { "dashboard", "history", "restore", "settings", "patchnotes", "about" }.All(p => PlanAccess.Allows(Plan("Base"), p))
-                && !PlanAccess.Allows(null, "dashboard"), "Páginas liberadas por plano (reversão sempre disponível)");
-            Assert(PlanAccess.Allows(Plan("Base"), PlanAccess.OperationPage("padrao")) && PlanAccess.Allows(Plan("Base"), PlanAccess.OperationPage("quickclean"))
-                && !PlanAccess.Allows(Plan("Base"), PlanAccess.OperationPage("debloat")) && PlanAccess.Allows(Plan("Intermediário"), PlanAccess.OperationPage("debloat"))
-                && !PlanAccess.Allows(Plan("Intermediário"), PlanAccess.OperationPage("gamer")) && !PlanAccess.Allows(Plan("Intermediário"), PlanAccess.OperationPage("inteligente"))
-                && !PlanAccess.Allows(Plan("Base"), PlanAccess.OperationPage("gamerservicos"))
-                && PlanAccess.Allows(Plan("Avançado"), PlanAccess.OperationPage("gamer")), "Operações em lote seguem o plano dos ajustes que aplicam");
-            Assert(Plan("Base").Upgrades.Select(u => u.Name).SequenceEqual(new[] { "Intermediário", "Avançado", "Vitalício" })
-                && Plan("Avançado").Upgrades.Select(u => u.Name).SequenceEqual(new[] { "Vitalício" })
-                && Plan("Mensal").Upgrades.Select(u => u.Name).SequenceEqual(new[] { "Vitalício" }) && !Plan("Vitalício").Upgrades.Any(), "Upgrades oferecidos por plano");
-            Translator.IsEnglish = true;
-            Assert(Translator.Tr("Sua licença expirou em 12/09/2026.") == "Your license expired on 12/09/2026." && Translator.Tr("Sua licença vence em 5 dias") == "Your license expires in 5 days"
-                && Translator.Tr("A chave atual vale até 03/10/2026. Para renovar, abra um ticket de renovação no Discord e pague via Pix.").StartsWith("The current key is valid until 03/10/2026."), "Avisos de licença traduzidos");
-            Translator.IsEnglish = false;
-
-            // Revogação: lista assinada (aqui por uma chave só do teste), mais nova que a guardada, cache offline
-            using (var testSigner = new System.Security.Cryptography.RSACryptoServiceProvider(2048))
-            {
-                var testPublic = Convert.ToBase64String(testSigner.ExportCspBlob(false));
-                static string B64Url(byte[] bytes) => Convert.ToBase64String(bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-                string SignedList(DateTime issuedAtUtc, string[] ids, string kind = "revocations")
-                {
-                    var payload = JsonSerializer.SerializeToUtf8Bytes(new { Product = "PQueirozOptimizer", Kind = kind, IssuedAtUtc = issuedAtUtc, Revoked = ids });
-                    return JsonSerializer.Serialize(new { Payload = B64Url(payload), Signature = B64Url(testSigner.SignData(payload, System.Security.Cryptography.CryptoConfig.MapNameToOID("SHA256")!)) });
-                }
-                var cache = Path.Combine(root, "revocations.json");
-                File.Delete(cache);
-                var revocations = new RevocationService(cache, testPublic);
-                var revokedId = RevocationService.KeyId("chave-revogada"u8.ToArray());
-                Assert(!revocations.IsRevoked(revokedId), "Sem lista, nada revogado");
-                Assert(revocations.TryApply(SignedList(new DateTime(2026, 9, 1, 0, 0, 0, DateTimeKind.Utc), [revokedId])) && revocations.IsRevoked(revokedId), "Lista assinada revoga a chave");
-                Assert(!revocations.TryApply(SignedList(new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc), [])) && revocations.IsRevoked(revokedId), "Lista mais antiga não desfaz a revogação");
-                var tampered = SignedList(new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc), []).Replace("\"Signature\":\"", "\"Signature\":\"A");
-                Assert(!revocations.TryApply(tampered) && !revocations.TryApply(SignedList(new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc), [], kind: "license")), "Lista adulterada ou de outro tipo é recusada");
-                Assert(new RevocationService(cache, testPublic).IsRevoked(revokedId), "Revogação vale offline (cache)");
-                Assert(!new RevocationService(cache).IsRevoked(revokedId), "Lista assinada por outra chave não vale para o emissor real");
-            }
-
-            // Trava do relógio: atrasar o Windows não estica a validade; a hora do servidor corrige para baixo
-            File.Delete(Path.Combine(root, "clock.dat"));
-            var clock = new LicenseClock(Path.Combine(root, "clock.dat"));
-            var clockNow = new DateTime(2026, 9, 29, 12, 0, 0, DateTimeKind.Utc);
-            clock.Observe(clockNow);
-            Assert(!clock.IsRolledBack(clockNow.AddHours(-20)), "Pequeno acerto do relógio é tolerado");
-            Assert(clock.IsRolledBack(clockNow.AddDays(-3)), "Relógio atrasado dias é detectado");
-            Assert(clock.EffectiveNowUtc(clockNow.AddHours(-20)) == clockNow, "Validade usa a última data vista");
-            clock.Observe(clockNow.AddDays(-5));
-            Assert(clock.LastSeenUtc == clockNow, "Data mais antiga não substitui a última vista");
-            clock.SetTrusted(clockNow.AddDays(-2));
-            Assert(!clock.IsRolledBack(clockNow.AddDays(-2)), "Hora do servidor corrige relógio que estava adiantado");
+            // Código aberto: não existe mais tela de ativação, licença nem plano que bloqueie uma página
+            var appTypes = typeof(MainWindow).Assembly.GetTypes().Select(t => t.Name).ToHashSet();
+            Assert(!new[] { "ActivationWindow", "LicenseService", "LicenseInfo", "PlanAccess", "RevocationService" }.Any(appTypes.Contains), "Sem chave: nenhum tipo de licença ou plano no aplicativo");
+            CustomizeTests.Run();
+            Assert(ProjectLinks.Repository == "https://github.com/PQueirozDev/Optimizer" && ProjectLinks.Site.StartsWith("https://qrztwk.pqueirozdev.com.br", StringComparison.Ordinal), "Links do projeto apontam para o repositório e o site atuais");
             TestStartupPage(log);
             TestPowerMode();
             TestGamingFeatures(root);
@@ -912,8 +833,6 @@ internal static class Program
                 Wait(600); Collect(window); Snap("en-isos");
                 var picker = new PowerModeWindow(log, closeAfterChoice: false) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000, ShowActivated = false };
                 picker.Show(); Wait(800); Collect(picker); picker.Close();
-                var activation = new ActivationWindow(new LicenseService()) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000, ShowActivated = false };
-                activation.Show(); Wait(800); Collect(activation); activation.Close();
                 foreach (var op in new[] { "padrao", "gamer", "debloat", "quickclean" })
                 {
                     ((Task)typeof(MainWindow).GetMethod("PrepareOperationAsync", flags)!.Invoke(window, new object[] { op })!).ContinueWith(_ => { });
@@ -929,7 +848,7 @@ internal static class Program
 
             if (args.Contains("--site-shots"))
             {
-                // Fotos para o site (qrztwk.vercel.app): mesmas telas, na proporção 1.6 e em 2x (nítidas). Aparência de
+                // Fotos para o site (qrztwk.pqueirozdev.com.br): mesmas telas, na proporção 1.6 e em 2x (nítidas). Aparência de
                 // fábrica, opaca. Os PNGs saem em 2700x1688 e são reduzidos para 2160x1350 JPG fora daqui (ffmpeg).
                 var app = CreateTestApp();
                 SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
@@ -1111,14 +1030,9 @@ internal static class Program
                 typeof(MainWindow).GetMethod("ShowAdvisorGuide", flags)!.Invoke(window, new object[] { advisorReport, memProfile, false });
                 Render("biosadvisor-guide", 1320, 860);
                 typeof(MainWindow).GetMethod("CloseAdvisorGuide", flags)!.Invoke(window, null);
-                // Efeitos visuais (fim de Personalizar Windows) e a tela de upgrade de um plano Base
+                // Efeitos visuais (fim de Personalizar Windows)
                 typeof(MainWindow).GetMethod("NavigateTo", flags)!.Invoke(window, new object[] { "customize" });
                 Render("customize-tall", 1320, 3600);
-                ((App)Application.Current!).SetActiveLicense(new LicenseInfo("Teste", DateTime.UtcNow.AddDays(30), "TESTE", "Standard", LicensePlans.Base));
-                typeof(MainWindow).GetMethod("NavigateTo", flags)!.Invoke(window, new object[] { "gaming" });
-                Render("locked-gaming-dark", 1320, 860);
-                ((App)Application.Current!).SetActiveLicense(new LicenseInfo("Teste", null, "TESTE", "Standard", LicensePlans.Lifetime));
-                // Página exclusiva de licença admin: chamada direto, sem a checagem da navegação
                 typeof(MainWindow).GetMethod("ShowIsos", flags)!.Invoke(window, null);
                 Render("isos-dark", 1320, 860);
                 // Variações de aparência em resoluções menores (aplicadas só na memória, sem salvar)

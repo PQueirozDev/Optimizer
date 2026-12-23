@@ -109,6 +109,14 @@ public class PowerController
 		return true;
 	}
 
+	/// <summary>Ao sair: devolve o brilho e retoma o papel de parede, que ninguém mais vai restaurar.</summary>
+	public void Release()
+	{
+		if (Current != Effective.Economy) return;
+		if (_cfg.LimitBrightness) TryOption(() => ApplyBrightness(Effective.Performance));
+		if (_cfg.ControlWallpaper) TryOption(() => _setWallpaperPaused(false));
+	}
+
 	private void TryOption(Action apply)
 	{
 		try { apply(); }

@@ -32,7 +32,6 @@ public partial class MainWindow : Window
     private string _driverSearch = "";
     private readonly Dictionary<string, int> _fixUse = new(StringComparer.OrdinalIgnoreCase);
     internal bool IsOperationRunning => _operationRunning;
-    private bool IsAdminLicense =>(Application.Current as App)?.ActiveLicense?.IsAdmin == true;
 
     public MainWindow() : this("dashboard") { _promptForUpdates = true; }
 
@@ -54,7 +53,7 @@ public partial class MainWindow : Window
         Closed += (_, _) => _log.EntryAdded -= onEntry;
         if (_configService.LastLoadError is { } loadError) _log.Write("WARN", loadError);
         if (_configService.LastSaveError is { } saveError) _log.Write("WARN", "Preferências não foram salvas: " + saveError);
-        VersionLabel.Text = "v" + AppVersion;
+        VersionLabel.Text = AppVersion;
         VersionLabel.ToolTip = "Versão " + AppVersion;
         Closing += (_, e) =>
         {
@@ -99,7 +98,7 @@ public partial class MainWindow : Window
         UpdatePageHeader(_currentPage);
         _loc.SetLanguage(_configService.Config.Language ?? "pt");
         UpdateLanguageUi();
-        UpdateLicenseUi();
+        UpdateAccountUi();
         UpdateNavBadges();
         UpdateActiveNavButton(_currentPage);
         HardwareMonitorService.Shared.IntervalSeconds = _configService.Config.MonitorIntervalSeconds;
@@ -107,31 +106,16 @@ public partial class MainWindow : Window
         StartHud();
     }
 
-    private void UpdateLicenseUi()
+    private void UpdateAccountUi()
     {
-        var license = (Application.Current as App)?.ActiveLicense;
-        NavIsos.Visibility = IsAdminLicense ? Visibility.Visible : Visibility.Collapsed;
-        // Cartão da licença no rodapé da barra lateral: iniciais, titular e plano
-        LicenseLabel.Text = license is null ? (PlanAccess.DemoMode ? "Modo demonstração" : "Sem licença ativa") : license.Licensee;
-        LicenseLabel.Tag = license is null ? null : Translator.SystemDataTag;
-        LicensePlanText.Text = license is null ? (PlanAccess.DemoMode ? "DEMO" : "") : (license.IsAdmin ? "ADMIN" : Translator.Tr(license.PlanName).ToUpperInvariant());
-        LicensePlanBadge.Visibility = string.IsNullOrEmpty(LicensePlanText.Text) ? Visibility.Collapsed : Visibility.Visible;
-        LicenseAvatarText.Text = Initials(license?.Licensee);
-        LicenseCard.ToolTip = license?.ExpiresAtUtc is { } expires ? $"Válida até {expires.ToLocalTime():dd/MM/yyyy}" : license is null ? null : "Licença sem data de expiração";
-        UpdateNavLocks();
+        // Cabeçalho do menu do app: não há conta nem licença, só o nome e o que ele é
+        AccountLabel.Text = "Qrztweaks";
+        AccountLabel.Tag = Translator.SystemDataTag;
+        AppAvatarIcon.Text = "Q";
+        AccountBadgeText.Text = Translator.Tr("Código aberto · MIT");
         InitSidebar();
         if (Engine.ProfileStore.Default.WatchGames) StartGameWatcher();
-        if (!_licenseUiHooked) Closed += (_, _) => StopGameWatcher();
-        _licenseUiHooked = true;
-    }
-
-    private bool _licenseUiHooked;
-
-    /// <summary>Iniciais do titular para o avatar (duas letras; "Q" sem licença).</summary>
-    private static string Initials(string? name)
-    {
-        var parts = (name ?? "").Split(new[] { ' ', '.', '_', '-' }, StringSplitOptions.RemoveEmptyEntries).Where(p => char.IsLetterOrDigit(p[0])).ToArray();
-        return parts.Length switch { 0 => "Q", 1 => parts[0][..Math.Min(2, parts[0].Length)].ToUpperInvariant(), _ => $"{char.ToUpperInvariant(parts[0][0])}{char.ToUpperInvariant(parts[^1][0])}" };
+        Closed += (_, _) => StopGameWatcher();
     }
 
     #region Window & Language Controls
@@ -306,19 +290,11 @@ public partial class MainWindow : Window
 
     private void NavigateTo(string page)
     {
-        if (page == "isos" && !IsAdminLicense)
-        {
-            Msg("As imagens personalizadas do Windows estão disponíveis somente para licenças de administrador.", "Acesso restrito", MessageBoxButton.OK, MessageBoxImage.Information);
-            UpdateActiveNavButton(_currentPage);
-            return;
-        }
         if (page == "admin")
         {
-            // Licença: com chave ativa abre a seção Minha licença; sem chave (demonstração), a janela de ativação
-            if (CurrentLicense is null) { UpdateActiveNavButton(_currentPage); ActivateAdminLicense(); return; }
             NavigateTo("settings");
             UpdateActiveNavButton("admin");
-            ScrollToSection("license");
+            ScrollToSection("project");
             return;
         }
         if (page == "updates")
@@ -336,15 +312,13 @@ public partial class MainWindow : Window
         ContentScroll.ScrollToTop();
         RenderPage(page);
         AnimatePageIn();
-        if (PageAllowed(page)) MaybeShowPageTutorial(page);
+        MaybeShowPageTutorial(page);
     }
 
     /// <summary>Monta o conteúdo de uma página, sem rolar ao topo nem animar a entrada.</summary>
     private void RenderPage(string page)
     {
         _tutorialMarks.Clear();
-        // Página fora do plano: mostra o que falta e como fazer o upgrade, sem montar a página
-        if (!PageAllowed(page)) { ShowLockedPage(page); return; }
         switch (page)
         {
             case "dashboard": _ = ShowDashboardAsync(); break;
@@ -385,7 +359,7 @@ public partial class MainWindow : Window
         RefreshTopNav(page);
     }
 
-    /// <summary>Rola até uma seção marcada com Tag "section:nome" (Configurações: licença, atualizações) e a destaca.</summary>
+    /// <summary>Rola até uma seção marcada com Tag "section:nome" (Configurações: código aberto, atualizações) e a destaca.</summary>
     private void ScrollToSection(string name)
     {
         Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>

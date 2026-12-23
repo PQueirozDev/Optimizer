@@ -2,6 +2,19 @@
 
 As notas completas de cada versão aparecem no app (Novidades) e nas releases do GitHub.
 
+## 3.0.0 (23/12/2026): código aberto
+
+- O Qrztweaks agora é gratuito e de código aberto (licença MIT): todos os recursos liberados, sem chave, conta ou plano.
+- Quem já tinha uma chave não precisa fazer nada: configurações, backups e histórico continuam iguais.
+- Personalizar Windows ganhou busca e 13 opções novas, como nunca combinar janelas na barra, abas fora do Alt + Tab, drivers pelo Windows Update e detalhes técnicos na tela azul.
+- Novo ajuste reversível: desligar a IA do Bloco de Notas e do Paint.
+- DiskLens mais seguro: um arquivo grande demais para a Lixeira é preservado, em vez de apagado de vez, e locais protegidos aparecem marcados antes da limpeza.
+- DiskLens não baixa mais arquivos que estão só no OneDrive nem conta links físicos como duplicados, e mostra quanto está marcado para limpar.
+- Energia para notebooks: sair em modo economia devolve o brilho e o Wallpaper Engine, o painel abre mesmo com as preferências corrompidas e a inicialização do TranslucentTB só muda quando preciso.
+- Drivers abre a página oficial do fabricante da sua placa de vídeo, e Imagens do Windows indica somente a ISO oficial da Microsoft.
+- Site novo em qrztwk.pqueirozdev.com.br, com o código, a licença e como contribuir.
+- Removidos: janela de ativação, planos, modo demonstração, lista de revogação e o gerador de chaves.
+
 ## 2.7.0 (14/11/2026): DiskLens
 
 - DiskLens integrado a Ferramentas → Utilitários e à busca Ctrl+K: análise de armazenamento, mapa navegável, pastas gigantes e arquivos grandes.

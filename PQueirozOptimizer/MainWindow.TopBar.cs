@@ -8,7 +8,7 @@ namespace PQueirozOptimizer;
 
 /// <summary>
 /// Barra superior: sino de alertas (os mesmos avisos reais do Início: restauração pendente do Modo Jogo, disco
-/// cheio, licença vencendo, atualização, Modo Jogo ativo) e as ações de cada página no cabeçalho.
+/// cheio, atualização, Modo Jogo ativo) e as ações de cada página no cabeçalho.
 /// </summary>
 public partial class MainWindow
 {

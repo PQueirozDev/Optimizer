@@ -16,11 +16,11 @@ public sealed record MachineSummary(
     public string? SystemDiskType { get; init; }
 }
 
-/// <summary>Avaliação de um ajuste: estado lido, bloqueio de plano e se entra pré-selecionado para o objetivo.</summary>
-public sealed record TweakAssessment(TweakDefinition Tweak, TweakState State, string Detail, bool Locked, PlanTier RequiredTier, string? GoalNote, bool Preselected)
+/// <summary>Avaliação de um ajuste: estado lido e se entra pré-selecionado para o objetivo.</summary>
+public sealed record TweakAssessment(TweakDefinition Tweak, TweakState State, string Detail, string? GoalNote, bool Preselected)
 {
-    /// <summary>Pode ser escolhido: há algo a aplicar, o plano libera e o PC suporta.</summary>
-    public bool Selectable => !Locked && State is TweakState.Recommended or TweakState.NeedsReview;
+    /// <summary>Pode ser escolhido: há algo a aplicar e o PC suporta.</summary>
+    public bool Selectable => State is TweakState.Recommended or TweakState.NeedsReview;
 }
 
 public sealed record ConflictNotice(string Title, string Detail, IReadOnlyList<string> TweakIds, bool Blocking);
@@ -41,7 +41,7 @@ public static class SmartOptimizer
     public static bool IsDualCcdX3d(string cpuName) => Regex.IsMatch(cpuName ?? "", @"Ryzen\s+\d+\s+(7900|7950|9900|9950)X3D", RegexOptions.IgnoreCase);
 
     /// <param name="availableSteps">Etapas que o script oferece neste PC, por operação (já filtradas pelas condições do script).</param>
-    public static SmartAnalysis Analyze(MachineSummary machine, TweakContext context, OptimizationGoal goal, LicenseInfo? license, Func<string, IReadOnlyCollection<string>> availableSteps)
+    public static SmartAnalysis Analyze(MachineSummary machine, TweakContext context, OptimizationGoal goal, Func<string, IReadOnlyCollection<string>> availableSteps)
     {
         var steps = OperationOrder.ToDictionary(op => op, op => availableSteps(op));
         var items = new List<TweakAssessment>();
@@ -53,12 +53,10 @@ public static class SmartOptimizer
             // A condição do script (Windows, GPU, desktop) vale mais que a leitura: o script pularia a etapa
             if (reading.State is TweakState.Recommended or TweakState.NeedsReview && !steps[tweak.Operation].Contains(tweak.Step))
                 reading = new(TweakState.NotApplicable, "Não se aplica a este PC (versão do Windows, placa de vídeo ou tipo de PC).");
-            var page = PlanAccess.OperationPage(tweak.Operation);
-            var locked = !PlanAccess.Allows(license, page);
             string? goalNote = tweak.AvoidFor.TryGetValue(goal, out var avoid) ? avoid : null;
-            var preselect = goal != OptimizationGoal.Custom && !locked && reading.State == TweakState.Recommended && goalNote is null
+            var preselect = goal != OptimizationGoal.Custom && reading.State == TweakState.Recommended && goalNote is null
                 && tweak.RecommendedFor(goal) && tweak.Risk != StepRisk.High;
-            items.Add(new TweakAssessment(tweak, reading.State, reading.Detail, locked, PlanAccess.Required(page), goalNote, preselect));
+            items.Add(new TweakAssessment(tweak, reading.State, reading.Detail, goalNote, preselect));
         }
         return new SmartAnalysis(machine, goal, items, Notices(machine, goal), DateTime.Now);
     }

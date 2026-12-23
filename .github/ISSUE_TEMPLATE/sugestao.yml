@@ -1,0 +1,16 @@
+name: Sugestão
+description: Um ajuste, recurso ou melhoria
+labels: [enhancement]
+body:
+  - type: textarea
+    id: ideia
+    attributes:
+      label: O que você gostaria de ver
+      description: Qual problema isso resolve no seu PC?
+    validations:
+      required: true
+  - type: textarea
+    id: fonte
+    attributes:
+      label: Fonte ou medição
+      description: Para um ajuste do Windows, cite a documentação ou como medir o efeito.

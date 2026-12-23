@@ -27,8 +27,25 @@ public sealed class Config
     public bool LimitBrightness { get; set; }
     public bool TransparentTaskbar { get; set; } = true;
     public int? SavedBrightness { get; set; }
+    /// <summary>O app desligou a inicialização própria do TranslucentTB (era ligada) e deve devolvê-la.</summary>
+    public bool TaskbarStartupTaken { get; set; }
+    /// <summary>O app escondeu o ícone do TranslucentTB na bandeja e deve desfazer.</summary>
+    public bool TaskbarTrayHidden { get; set; }
 
-    public static Config Load() => LoadFrom(DefaultPath, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ModoEnergia", "config.json"));
+    public static Config Load() => LoadOrRecover(DefaultPath, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ModoEnergia", "config.json"));
+
+    /// <summary>
+    /// Com o arquivo ilegível, o painel nunca mais abriria. Guarda uma cópia dele ao lado e começa com as opções padrão.
+    /// </summary>
+    internal static Config LoadOrRecover(string path, string? legacyPath = null)
+    {
+        try { return LoadFrom(path, legacyPath); }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException)
+        {
+            if (File.Exists(path)) File.Move(path, path + ".corrompido", true);
+            return new Config { _path = path };
+        }
+    }
 
     internal static Config LoadFrom(string path, string? legacyPath = null)
     {
@@ -43,6 +60,7 @@ public sealed class Config
             // Importa escolhas, sem assumir a inicialização ou uma alteração de brilho feita pelo programa anterior.
             config.StartWithWindows = false;
             config.SavedBrightness = null;
+            config.TaskbarStartupTaken = config.TaskbarTrayHidden = false;
         }
         config._path = path;
         return config;

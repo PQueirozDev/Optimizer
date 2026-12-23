@@ -1,147 +1,100 @@
 <!doctype html>
-<html lang="pt-BR" data-motion="calm">
+<html lang="pt-BR">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Qrztweaks: Modo Jogo, perfil NVIDIA, plano de energia de baixa latência, editor de BIOS e otimizações do Windows com backup e reversão. Planos Base, Intermediário, Avançado e Vitalício, e, em breve, edições personalizadas do Windows 11.">
-  <meta name="theme-color" content="#0b1017">
-  <meta property="og:title" content="Qrztweaks · Mais FPS com controle total">
-  <meta property="og:description" content="Otimização do Windows com backup e reversão. Planos a partir de R$ 15 por mês, ou o app completo para sempre por R$ 59,99.">
-  <meta property="og:image" content="https://qrztwk.pqueirozdev.com.br/assets/shots/visao-geral.jpg">
-  <meta property="og:url" content="https://qrztwk.pqueirozdev.com.br/">
-  <meta property="og:type" content="website">
-  <meta property="og:locale" content="pt_BR">
-  <meta name="twitter:card" content="summary_large_image">
-  <link rel="canonical" href="https://qrztwk.pqueirozdev.com.br/">
-  <title>Qrztweaks · Seu PC. Mais leve. Mais seu.</title>
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "Qrztweaks",
-    "applicationCategory": "UtilitiesApplication",
-    "operatingSystem": "Windows 10, Windows 11 (x64)",
-    "url": "https://qrztwk.pqueirozdev.com.br/",
-    "downloadUrl": "https://github.com/PQueirozDev/Optimizer/releases/latest",
-    "description": "Otimização do Windows com análise do PC, recomendações por objetivo, backup, reversão e medição real de FPS e frametime.",
-    "offers": [
-      { "@type": "Offer", "name": "Base (30 dias)", "price": "15.00", "priceCurrency": "BRL" },
-      { "@type": "Offer", "name": "Intermediário (30 dias)", "price": "25.00", "priceCurrency": "BRL" },
-      { "@type": "Offer", "name": "Avançado (30 dias)", "price": "29.99", "priceCurrency": "BRL" },
-      { "@type": "Offer", "name": "Vitalício", "price": "59.99", "priceCurrency": "BRL" }
-    ]
-  }
-  </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="theme.css">
-  <!-- Mesmo ícone do Qrztweaks (PQueirozOptimizer/Assets/app.ico e app.png) -->
-  <link rel="icon" href="favicon.ico" sizes="any">
-  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <script>document.documentElement.classList.add("js");</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qrztweaks: otimizador de Windows gratuito e de código aberto</title>
+<meta name="description" content="Deixe o Windows 10 e 11 mais leve com ajustes revisáveis, backup e reversão. Gratuito, sem chave e com o código aberto sob a licença MIT.">
+<meta name="theme-color" content="#000000">
+<link rel="canonical" href="https://qrztwk.pqueirozdev.com.br/">
+<meta property="og:title" content="Qrztweaks: otimizador de Windows gratuito e de código aberto">
+<meta property="og:description" content="Deixe o Windows 10 e 11 mais leve com ajustes revisáveis, backup e reversão. Gratuito, sem chave e com o código aberto sob a licença MIT.">
+<meta property="og:image" content="https://qrztwk.pqueirozdev.com.br/assets/shots/visao-geral.jpg">
+<meta property="og:url" content="https://qrztwk.pqueirozdev.com.br/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<script>document.documentElement.classList.add("js")</script>
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Qrztweaks", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Windows 10, Windows 11 (x64)", "url": "https://qrztwk.pqueirozdev.com.br/", "downloadUrl": "https://github.com/PQueirozDev/Optimizer/releases/latest", "license": "https://opensource.org/license/mit", "isAccessibleForFree": true, "image": "https://qrztwk.pqueirozdev.com.br/assets/shots/visao-geral.jpg", "description": "Otimizador de Windows gratuito e de código aberto, com backup, reversão e medição de FPS.", "author": {"@type": "Person", "name": "Pedro Queiroz", "url": "https://pqueirozdev.com.br"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "BRL"}}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "É grátis mesmo?", "acceptedAnswer": {"@type": "Answer", "text": "Sim. O app inteiro é gratuito, sem conta, chave, anúncio ou versão paga. O código está sob a licença MIT, que permite usar, modificar e redistribuir."}}, {"@type": "Question", "name": "Eu já tinha comprado. O que muda?", "acceptedAnswer": {"@type": "Answer", "text": "Atualize e continue usando: a versão 3 abre sem pedir chave e mantém suas configurações, backups e histórico. Os direitos da sua compra continuam em Compras anteriores."}}, {"@type": "Question", "name": "Vai aumentar meu FPS?", "acceptedAnswer": {"@type": "Answer", "text": "Depende do seu PC e do que já está rodando nele. Por isso o app não promete um número: o Laboratório de desempenho mede antes e depois com o PresentMon e diz quando não há diferença comprovada."}}, {"@type": "Question", "name": "E se algo der errado?", "acceptedAnswer": {"@type": "Answer", "text": "O app cria um ponto de restauração e guarda o valor original antes de mudar. No Histórico você desfaz cada ajuste. O que não tem volta automática, como remover um aplicativo, é avisado antes."}}, {"@type": "Question", "name": "Por que o Windows mostra um aviso ao instalar?", "acceptedAnswer": {"@type": "Answer", "text": "O instalador ainda não tem um certificado pago da Microsoft, então o SmartScreen pode avisar no primeiro download. Baixe somente das versões oficiais, que trazem o SHA256 de cada arquivo."}}, {"@type": "Question", "name": "Ele desliga o Defender?", "acceptedAnswer": {"@type": "Answer", "text": "A Otimização inteligente nunca mexe nas proteções do Windows. No Modo Jogo existem controles do Defender, separados e com aviso, para quem decidir usar."}}, {"@type": "Question", "name": "Funciona em qual Windows?", "acceptedAnswer": {"@type": "Answer", "text": "Windows 10 e 11 de 64 bits. O instalador já traz tudo o que o app precisa."}}, {"@type": "Question", "name": "Posso contribuir sem programar?", "acceptedAnswer": {"@type": "Answer", "text": "Pode. Relatar um problema, sugerir um ajuste com a fonte ou revisar a tradução para o inglês já ajuda. Comece por abrir uma issue."}}]}]</script>
 </head>
-<body class="compact"><a class="skip-link" href="#conteudo">Pular para o conteúdo</a>  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-    <defs>
-      <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></symbol>
-      <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></symbol>
-      <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10Z"/></symbol>
-      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
-      <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
-      <symbol id="i-broom" viewBox="0 0 24 24"><path d="M19 3 11 11"/><path d="M11 11c-3 0-6 2-7 6l3 3c4-1 6-4 6-7l-2-2Z"/><path d="m7 14 3 3"/></symbol>
-      <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
-      <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></symbol>
-      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
-      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
-      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
-      <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
-      <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/></symbol>
-      <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.3-9.3M17 6l3 3M14 9l2 2"/></symbol>
-      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></symbol>
-      <symbol id="i-infinity" viewBox="0 0 24 24"><path d="M12 12c-2-2.7-4-4-6-4a4 4 0 0 0 0 8c2 0 4-1.3 6-4Zm0 0c2 2.7 4 4 6 4a4 4 0 0 0 0-8c-2 0-4 1.3-6 4Z"/></symbol>
-      <symbol id="i-pix" viewBox="0 0 24 24"><path d="m12 3 4 4-4 4-4-4 4-4Z"/><path d="m12 13 4 4-4 4-4-4 4-4Z"/><path d="m3 12 4-4 4 4-4 4-4-4Z"/><path d="m13 12 4-4 4 4-4 4-4-4Z"/></symbol>
-      <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></symbol>
-      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
-    </defs>
-  </svg>
-
-<header class="topbar"><div class="container topbar-inner"><a class="brand" href="index.html" aria-label="Qrztweaks, início"><span class="brand-mark"><img src="assets/logo.png" width="26" height="26" alt=""></span><span>Qrztweaks</span></a><nav class="nav" id="nav" aria-label="Principal"><a href="index.html#recursos">O aplicativo</a><a href="index.html#comprar">Planos</a><a href="recursos.html">Todos os recursos <span aria-hidden="true">↗</span></a></nav><div class="topbar-actions"><a class="btn btn-primary btn-sm" href="https://github.com/PQueirozDev/Optimizer/releases/latest" data-download-link><svg class="icon"><use href="#i-download"/></svg>Baixar</a><button class="menu-toggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="nav"><svg class="icon"><use href="#i-menu"/></svg></button></div></div></header>
+<body>
+<a class="skip" href="#conteudo">Pular para o conteúdo</a>
+<header class="nav">
+<a class="brand" href="index.html" aria-label="Qrztweaks, início"><img src="assets/logo.png" width="24" height="24" alt="">Qrztweaks</a>
+<nav class="nav-links" id="menu" aria-label="Principal"><a style="--i:1" href="recursos.html">Recursos</a><a style="--i:2" href="#codigo">Código aberto</a><a style="--i:3" href="#duvidas">Dúvidas</a><a style="--i:4" href="https://github.com/PQueirozDev/Optimizer">GitHub</a></nav>
+<a class="btn btn-main btn-sm" href="https://github.com/PQueirozDev/Optimizer/releases/latest" data-download><svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z"/></svg>Baixar</a>
+<button class="menu" type="button" aria-label="Abrir menu" aria-expanded="false" aria-controls="menu"></button>
+</header>
 <main id="conteudo">
-  <section class="hero" id="inicio"><div class="container hero-inner">
-    <div class="hero-copy"><p class="eyebrow"><span class="status-dot"></span>WINDOWS, DO SEU JEITO.</p><h1>Seu PC.<br>Mais <span>leve.</span><br>Mais <span>seu.</span></h1><p class="lead">Entenda seu computador, ajuste o que importa e acompanhe o resultado. Tudo em um só lugar, com você no controle.</p><div class="hero-actions"><a class="btn btn-primary" href="https://github.com/PQueirozDev/Optimizer/releases/latest" data-download-link><svg class="icon"><use href="#i-download"/></svg>Baixar para Windows</a><a class="btn btn-quiet" href="#comprar">Ver planos <span aria-hidden="true">→</span></a></div><p class="download-hint">Windows 10 e 11 · 64 bits · Ativação com chave</p><div class="hero-trust"><span><svg class="icon"><use href="#i-shield"/></svg>Ajustes revisáveis</span><span><svg class="icon"><use href="#i-undo"/></svg>Backup e reversão</span></div></div>
-    <figure class="product-view"><div class="product-caption"><span>SEU COMPUTADOR, EM PERSPECTIVA.</span><span class="version" data-version></span></div><img src="assets/shots/visao-geral-atual.png" width="1366" height="850" alt="Interface real do Qrztweaks com dados de CPU, GPU, memória e saúde do sistema" fetchpriority="high"><figcaption><span><i class="status-dot"></i>Painel real do aplicativo</span><a href="recursos.html#galeria">Explorar as telas ↗</a></figcaption></figure>
-  </div></section>
-  <section id="recursos" class="feature-section"><div class="container"><div class="section-head"><div><p class="eyebrow">MENOS COMPLICAÇÃO. MAIS CONTROLE.</p><h2>O essencial, bem feito.</h2></div><a class="text-link" href="recursos.html">Conhecer todos os recursos ↗</a></div><div class="feature-grid">
-    <article class="feature"><span class="feature-number">01</span><svg class="icon feature-icon"><use href="#i-zap"/></svg><h3>Ajuste com critério.</h3><p>Recomendações para seu hardware, com risco e efeito de cada ajuste antes de aplicar.</p></article>
-    <article class="feature"><span class="feature-number">02</span><svg class="icon feature-icon"><use href="#i-chart"/></svg><h3>Veja o que mudou.</h3><p>Monitoramento ao vivo e comparação de desempenho com dados reais do seu PC.</p></article>
-    <article class="feature"><span class="feature-number">03</span><svg class="icon feature-icon"><use href="#i-undo"/></svg><h3>Tenha como voltar.</h3><p>Backups e histórico para revisar alterações e restaurar os ajustes reversíveis.</p></article>
-  </div></div></section>
-  <section class="download-section" id="baixar"><div class="container download-strip"><div class="download-intro"><span class="download-symbol"><svg class="icon"><use href="#i-download"/></svg></span><div><h2>Seu próximo ajuste começa aqui.</h2><p>Baixe o instalador. Escolha seu plano quando estiver pronto.</p></div></div><a class="btn btn-primary" href="https://github.com/PQueirozDev/Optimizer/releases/latest" data-download-link>Baixar Qrztweaks <svg class="icon"><use href="#i-arrow"/></svg></a></div></section>
-  <section class="pricing-section" id="comprar"><div class="container"><div class="section-head"><div><p class="eyebrow">UM PLANO PARA CADA PC.</p><h2>Escolha o seu.</h2></div><p class="section-note">Mesmos cuidados. Diferentes possibilidades.<br>Os planos de 30 dias não renovam automaticamente.</p></div><div class="container plans plans-4">
-          <article class="plan">
-            <span class="plan-icon"><svg class="icon"><use href="#i-broom"/></svg></span>
-            <p class="plan-tag">30 dias de acesso</p>
-            <h3>Base</h3>
-            <p class="price"><small>R$</small>15<span>/mês</span></p>
-            <p class="price-note">O essencial para deixar o PC leve</p>
-
-            <ul class="checks">
-              <li><svg class="icon"><use href="#i-check"/></svg>Otimizações revisadas item por item (Versão Padrão)</li>
-              <li><svg class="icon"><use href="#i-check"/></svg>Inicialização, Correções e Ferramentas</li>
-              <li><svg class="icon"><use href="#i-check"/></svg>Limpeza rápida e monitor ao vivo</li>
-              <li><svg class="icon"><use href="#i-check"/></svg>Backup, pontos de restauração e reversão</li>
-            </ul>
-            <a class="btn btn-outline btn-block" href="https://discord.gg/pHJ4Waxft" target="_blank" rel="noreferrer">Comprar Base</a>
-          </article>
-          <article class="plan">
-            <span class="plan-icon"><svg class="icon"><use href="#i-layers"/></svg></span>
-            <p class="plan-tag">30 dias de acesso</p>
-            <h3>Intermediário</h3>
-            <p class="price"><small>R$</small>25<span>/mês</span></p>
-            <p class="price-note">Tudo do Base, mais o segundo plano</p>
-
-            <ul class="checks">
-              <li><svg class="icon"><use href="#i-check"/></svg>Tudo do Base</li>
-              <li><svg class="icon"><use href="#i-check"/></svg>Serviços, Apps e Debloat e privacidade</li>
-              <li><svg class="icon"><use href="#i-check"/></svg>Drivers com instalação limpa (DDU)</li>
-              <li><svg class="icon"><use href="#i-check"/></svg>Rede, Recursos e Central de diagnóstico</li>
-            </ul>
-            <a class="btn btn-outline btn-block" href="https://discord.gg/pHJ4Waxft" target="_blank" rel="noreferrer">Comprar Intermediário</a>
-          </article>
-          <article class="plan">
-            <span class="plan-badge plan-badge-alt">App completo</span>
-            <span class="plan-icon"><svg class="icon"><use href="#i-zap"/></svg></span>
-            <p class="plan-tag">30 dias de acesso</p>
-            <h3>Avançado</h3>
-            <p class="price"><small>R$</small>29,99<span>/mês</span></p>
-            <p class="price-note">Todo o app de otimização</p>
-
-            <ul class="checks">
-              <li><svg class="icon"><use href="#i-check"/></svg>Tudo do Intermediário</li>
-              <li><svg class="icon"><use href="#i-check"/></svg><span><b>Modo Jogo</b>, perfil NVIDIA e presets dos jogos</span></li>
-              <li><svg class="icon"><use href="#i-check"/></svg>Editor de BIOS / UEFI e Personalizar Windows</li>
-              <li><svg class="icon"><use href="#i-check"/></svg>Versão Avançada (jogos) e Modo de energia</li>
-            </ul>
-            <a class="btn btn-outline btn-block" href="https://discord.gg/pHJ4Waxft" target="_blank" rel="noreferrer">Comprar Avançado</a>
-          </article>
-          <article class="plan featured tilt reveal">
-            <span class="plan-badge">Pague uma vez</span>
-            <span class="plan-icon"><svg class="icon"><use href="#i-infinity"/></svg></span>
-            <p class="plan-tag">Para sempre</p>
-            <h3>Vitalício</h3>
-            <p class="price"><small>R$</small>59,99<span>único</span></p>
-            <p class="price-note">App completo, sem vencimento · o preço de 2 meses do Avançado</p>
-
-            <ul class="checks">
-              <li><svg class="icon"><use href="#i-check"/></svg>Tudo do Avançado, sem data de vencimento</li>
-              <li><svg class="icon"><use href="#i-check"/></svg>Todas as atualizações futuras</li>
-              <li><svg class="icon"><use href="#i-check"/></svg><span><b>Reemissão da chave</b> se você formatar o PC</span></li>
-              <li><svg class="icon"><use href="#i-check"/></svg><span><b>Suporte prioritário</b> no Discord</span></li>
-            </ul>
-            <a class="btn btn-primary btn-block btn-shine" href="https://discord.gg/pHJ4Waxft" target="_blank" rel="noreferrer">Quero o Vitalício</a>
-          </article>
-        </div><p class="payment-note">Pagamento e ativação pelo Discord. <a href="termos.html#diretrizes">Veja como funciona ↗</a></p></div></section>
-  <section class="faq-section" id="faq"><div class="container faq-layout"><div><p class="eyebrow">ANTES DE COMEÇAR.</p><h2>Alguma dúvida?</h2><a class="text-link" href="https://discord.gg/pHJ4Waxft" target="_blank" rel="noreferrer">Fale com a gente ↗</a></div><div class="faq"><details><summary>O download é gratuito?<span aria-hidden="true">+</span></summary><p>Sim. Você pode baixar o instalador sem pagar. Para aplicar os recursos do seu plano, é necessária uma chave de acesso vinculada ao computador.</p></details><details><summary>Funciona no meu Windows?<span aria-hidden="true">+</span></summary><p>O Qrztweaks é compatível com Windows 10 e 11, de 64 bits. Não é preciso instalar o .NET separadamente. Alguns ajustes exigem permissão de administrador.</p></details><details><summary>Como recebo a minha chave?<span aria-hidden="true">+</span></summary><p>Abra o app e clique em Copiar pedido na ativação. Envie esse pedido à equipe no Discord. Após a confirmação do pagamento, você recebe a chave vinculada ao seu PC.</p></details><details><summary>E se eu quiser desfazer um ajuste?<span aria-hidden="true">+</span></summary><p>O histórico reúne os ajustes e backups disponíveis. As operações reversíveis podem ser restauradas. Riscos e limitações são mostrados antes de aplicar.</p></details></div></div></section>
-</main><footer class="footer"><div class="container footer-inner"><a class="brand" href="index.html" aria-label="Qrztweaks, início"><span class="brand-mark"><img src="assets/logo.png" width="26" height="26" alt=""></span><span>Qrztweaks</span></a><span class="footer-note">Feito para o seu Windows.</span><div class="footer-links"><a href="recursos.html">Recursos</a><a href="termos.html#reembolso">Reembolso e garantia</a><a href="https://discord.gg/pHJ4Waxft" target="_blank" rel="noreferrer">Suporte ↗</a><a href="https://github.com/PQueirozDev/Optimizer" target="_blank" rel="noreferrer">GitHub ↗</a></div></div></footer><script src="landing.js"></script></body></html>
+<section class="hero"><div class="wrap">
+<div class="hero-grid">
+<h1>Deixe o Windows leve.<br>Veja o que muda.</h1>
+<div class="hero-side"><p class="lead">O Qrztweaks analisa seu PC, sugere ajustes e guarda o valor original antes de mexer. É gratuito, e qualquer pessoa pode ler o código que roda na sua máquina.</p>
+<div class="actions"><a class="btn btn-main btn-lg" href="https://github.com/PQueirozDev/Optimizer/releases/latest" data-download><svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z"/></svg>Baixar para Windows</a><a class="link" href="#codigo">Ler o código <svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"/></svg></a></div>
+<ul class="facts"><li><svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg>Sem conta, chave ou anúncio</li><li><svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg>Licença MIT</li><li><svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"/></svg>Windows 10 e 11, 64 bits</li><li class="num" data-version></li></ul></div>
+</div>
+<div class="stage"><figure class="shot"><img src="assets/shots/visao-geral.webp" width="1600" height="1000" alt="Tela inicial do Qrztweaks com a nota de saúde do PC e o uso de processador, placa de vídeo e memória ao vivo" fetchpriority="high"></figure>
+<aside class="receipt" aria-label="Exemplo de ajuste"><h2>Cada ajuste vem com a ficha completa</h2><dl><dt>Ajuste</dt><dd>Upload das atualizações</dd><dt>Risco</dt><dd>Seguro</dd><dt>Valor novo</dt><dd class="num">DODownloadMode = 1</dd><dt>Valor original</dt><dd>Guardado no backup</dd><dt>Desfazer</dt><dd>Um clique no Histórico</dd></dl></aside></div>
+</div></section>
+<section class="section" id="recursos"><div class="wrap">
+<div class="head rise"><h2>Menos coisa rodando, mais PC para você</h2><p class="lead">Escolha por onde começar. Nada é aplicado sem a sua revisão.</p></div>
+<div class="bento">
+<article class="cell wide rise"><div class="cell-copy"><svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z"/></svg><h3>Ajustes para o seu uso</h3><p>Jogos, notebook, programação ou dia a dia: o app lê o hardware e separa o que falta, o que já está aplicado e o que não serve para o seu PC.</p></div><div class="cell-pic"><img src="assets/shots/inteligente.webp" width="1600" height="1000" alt="Otimização inteligente com os objetivos Jogos competitivos, Notebook, Programação, Uso diário e Personalizado" loading="lazy"></div></article>
+<article class="cell  rise"><div class="cell-copy"><svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M176,112H152a8,8,0,0,1,0-16h24a8,8,0,0,1,0,16ZM104,96H96V88a8,8,0,0,0-16,0v8H72a8,8,0,0,0,0,16h8v8a8,8,0,0,0,16,0v-8h8a8,8,0,0,0,0-16ZM241.48,200.65a36,36,0,0,1-54.94,4.81c-.12-.12-.24-.24-.35-.37L146.48,160h-37L69.81,205.09l-.35.37A36.08,36.08,0,0,1,44,216,36,36,0,0,1,8.56,173.75a.68.68,0,0,1,0-.14L24.93,89.52A59.88,59.88,0,0,1,83.89,40H172a60.08,60.08,0,0,1,59,49.25c0,.06,0,.12,0,.18l16.37,84.17a.68.68,0,0,1,0,.14A35.74,35.74,0,0,1,241.48,200.65ZM172,144a44,44,0,0,0,0-88H83.89A43.9,43.9,0,0,0,40.68,92.37l0,.13L24.3,176.59A20,20,0,0,0,58,194.3l41.92-47.59a8,8,0,0,1,6-2.71Zm59.7,32.59-8.74-45A60,60,0,0,1,172,160h-4.2L198,194.31a20.09,20.09,0,0,0,17.46,5.39,20,20,0,0,0,16.23-23.11Z"/></svg><h3>Uma pausa para jogar</h3><p>O Modo Jogo fecha o que você marcar e pausa serviços. Quando você sai, tudo volta como estava.</p></div><div class="cell-pic"><img src="assets/shots/modo-jogo.webp" width="1600" height="1000" alt="Modo Jogo com a lista de programas para fechar" loading="lazy"></div></article>
+<article class="cell  rise"><div class="cell-copy"><svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M208,136H48a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V152A16,16,0,0,0,208,136Zm0,64H48V152H208v48Zm0-160H48A16,16,0,0,0,32,56v48a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V56A16,16,0,0,0,208,40Zm0,64H48V56H208v48ZM192,80a12,12,0,1,1-12-12A12,12,0,0,1,192,80Zm0,96a12,12,0,1,1-12-12A12,12,0,0,1,192,176Z"/></svg><h3>Ache o que lota o disco</h3><p>O DiskLens mostra pastas gigantes e cópias idênticas. O que você limpar vai para a Lixeira.</p></div><div class="cell-pic"><img src="assets/shots/disklens.webp" width="1600" height="1000" alt="DiskLens com o mapa de espaço de uma unidade de exemplo" loading="lazy"></div></article>
+<article class="cell wide rise"><div class="cell-copy"><svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M232,32a8,8,0,0,0-8-8c-44.08,0-89.31,49.71-114.43,82.63A60,60,0,0,0,32,164c0,30.88-19.54,44.73-20.47,45.37A8,8,0,0,0,16,224H92a60,60,0,0,0,57.37-77.57C182.3,121.31,232,76.08,232,32ZM92,208H34.63C41.38,198.41,48,183.92,48,164a44,44,0,1,1,44,44Zm32.42-94.45q5.14-6.66,10.09-12.55A76.23,76.23,0,0,1,155,121.49q-5.9,4.94-12.55,10.09A60.54,60.54,0,0,0,124.42,113.55Zm42.7-2.68a92.57,92.57,0,0,0-22-22c31.78-34.53,55.75-45,69.9-47.91C212.17,55.12,201.65,79.09,167.12,110.87Z"/></svg><h3>O Windows do seu jeito</h3><p>São 42 opções de barra de tarefas, Explorador, mouse e drivers, com busca. Ligou, valeu; desligou, voltou.</p></div><div class="cell-pic"><img src="assets/shots/personalizar.webp" width="1600" height="1000" alt="Personalizar Windows com busca e interruptores da barra de tarefas" loading="lazy"></div></article>
+<article class="cell full rise"><div class="cell-copy"><svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M232,208a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V48a8,8,0,0,1,16,0V156.69l50.34-50.35a8,8,0,0,1,11.32,0L128,132.69,180.69,80H160a8,8,0,0,1,0-16h40a8,8,0,0,1,8,8v40a8,8,0,0,1-16,0V91.31l-58.34,58.35a8,8,0,0,1-11.32,0L96,123.31l-56,56V200H224A8,8,0,0,1,232,208Z"/></svg><h3>Medir em vez de achar</h3><p>O Laboratório grava FPS, 1% low e tempo de quadro com o PresentMon, compara antes e depois e avisa quando a diferença não é comprovada.</p></div><div class="cell-pic"><img src="assets/shots/laboratorio.webp" width="1600" height="1000" alt="Laboratório de desempenho pronto para gravar um jogo" loading="lazy"></div></article>
+</div>
+<p class="after"><a class="link" href="recursos.html">Ver todos os recursos <svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"/></svg></a></p>
+</div></section>
+<section class="section" id="codigo"><div class="wrap">
+<div class="head rise"><h2>Leia antes de confiar</h2><p class="lead">Um otimizador roda como administrador. Você merece saber exatamente o que ele faz. Estes trechos são do script que o app executa.</p></div>
+<div class="reader rise"><div class="tabs" role="tablist" aria-label="Trechos do código" aria-orientation="vertical"><button class="tab" type="button" role="tab" id="t-ia" aria-controls="p-ia" aria-selected="true" tabindex="0"><b>IA do Bloco de Notas e do Paint</b><span>Desliga os recursos de IA dos dois apps</span></button><button class="tab" type="button" role="tab" id="t-entrega" aria-controls="p-entrega" aria-selected="false" tabindex="-1"><b>Upload das atualizações</b><span>Seu PC para de enviar atualizações pela internet</span></button><button class="tab" type="button" role="tab" id="t-backup" aria-controls="p-backup" aria-selected="false" tabindex="-1"><b>O backup antes de cada valor</b><span>A função por onde os ajustes acima passam</span></button></div><div><div class="panel" role="tabpanel" id="p-ia" aria-labelledby="t-ia"><pre tabindex="0"><code><i># risco: seguro</i>
+<i># requer: win11</i>
+<b>Set-PoliticaDword</b> <u>"HKLM:\SOFTWARE\Policies\WindowsNotepad"</u> <u>"DisableAIFeatures"</u> 1
+$paint = <u>"HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint"</u>
+<b>foreach</b> ($recurso in <u>"DisableCocreator"</u>, <u>"DisableGenerativeFill"</u>,
+                     <u>"DisableImageCreator"</u>, <u>"DisableGenerativeErase"</u>) {
+    <b>Set-PoliticaDword</b> $paint $recurso 1
+}</code></pre><dl><div><dt>Risco</dt><dd>Seguro</dd></div><div><dt>Vale para</dt><dd>Windows 11</dd></div><div><dt>Como voltar</dt><dd>Pelo Histórico, item por item</dd></div></dl></div><div class="panel" role="tabpanel" id="p-entrega" aria-labelledby="t-entrega" hidden><pre tabindex="0"><code><i># 1 = compartilha atualizacoes somente com PCs</i>
+<i># da mesma rede, nunca com a internet</i>
+<b>Set-PoliticaDword</b> `
+    <u>"HKLM:\SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization"</u> `
+    <u>"DODownloadMode"</u> 1</code></pre><dl><div><dt>Risco</dt><dd>Seguro</dd></div><div><dt>Vale para</dt><dd>Windows 10 e 11</dd></div><div><dt>Como voltar</dt><dd>Pelo Histórico, item por item</dd></div></dl></div><div class="panel" role="tabpanel" id="p-backup" aria-labelledby="t-backup" hidden><pre tabindex="0"><code><b>function</b> <b>Set-PoliticaDword</b>($caminho, $nome, $valor) {
+    <b>Garantir-Chave</b> $caminho
+    <b>Capturar-Registro</b> $caminho $nome
+    <b>Set-ItemProperty</b> -Path $caminho -Name $nome `
+        -Value $valor -Type DWord -Force -ErrorAction Stop
+}</code></pre><dl><div><dt>Risco</dt><dd>Guarda antes de mudar</dd></div><div><dt>Vale para</dt><dd>Windows 10 e 11</dd></div><div><dt>Como voltar</dt><dd>É ela que torna a volta possível</dd></div></dl></div></div></div>
+<p class="after"><a class="link" href="https://github.com/PQueirozDev/Optimizer/blob/main/Otimizador_de_PC.ps1">Abrir o script completo no GitHub <svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M200,64V168a8,8,0,0,1-16,0V83.31L69.66,197.66a8,8,0,0,1-11.32-11.32L172.69,72H88a8,8,0,0,1,0-16H192A8,8,0,0,1,200,64Z"/></svg></a></p>
+</div></section>
+<section class="tagline"><div class="wrap"><p data-words>Um PC mais rápido não deveria custar a sua confiança. Você vê o ajuste, entende o risco e volta atrás quando quiser.</p></div></section>
+<section class="section"><div class="wrap">
+<div class="head rise"><h2>Do download ao primeiro ajuste</h2></div>
+<ol class="steps rise"><li><span class="num">1</span><h3>Instale e abra</h3><p>O app lê o hardware e o estado do Windows. Essa análise não altera nada.</p></li><li><span class="num">2</span><h3>Revise a lista</h3><p>Cada item mostra risco, efeitos e se precisa reiniciar. Desmarque o que não quiser.</p></li><li><span class="num">3</span><h3>Aplique e confira</h3><p>O app cria o backup, aplica e lê o Windows de novo. Só marca como concluído o que mudou de verdade.</p></li></ol>
+</div></section>
+<section class="section" id="contribuir"><div class="wrap split">
+<div class="stack rise"><h2>Faça parte do projeto</h2><p class="lead">Encontrou um problema, conhece um ajuste que funciona ou quer melhorar a interface? O projeto aceita ajuda, e cada versão só sai depois de mais de 460 verificações automáticas.</p><div class="actions"><a class="btn btn-side" href="https://github.com/PQueirozDev/Optimizer"><svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M208.31,75.68A59.78,59.78,0,0,0,202.93,28,8,8,0,0,0,196,24a59.75,59.75,0,0,0-48,24H124A59.75,59.75,0,0,0,76,24a8,8,0,0,0-6.93,4,59.78,59.78,0,0,0-5.38,47.68A58.14,58.14,0,0,0,56,104v8a56.06,56.06,0,0,0,48.44,55.47A39.8,39.8,0,0,0,96,192v8H72a24,24,0,0,1-24-24A40,40,0,0,0,8,136a8,8,0,0,0,0,16,24,24,0,0,1,24,24,40,40,0,0,0,40,40H96v16a8,8,0,0,0,16,0V192a24,24,0,0,1,48,0v40a8,8,0,0,0,16,0V192a39.8,39.8,0,0,0-8.44-24.53A56.06,56.06,0,0,0,216,112v-8A58.14,58.14,0,0,0,208.31,75.68ZM200,112a40,40,0,0,1-40,40H112a40,40,0,0,1-40-40v-8a41.74,41.74,0,0,1,6.9-22.48A8,8,0,0,0,80,73.83a43.81,43.81,0,0,1,.79-33.58,43.88,43.88,0,0,1,32.32,20.06A8,8,0,0,0,119.82,64h32.35a8,8,0,0,0,6.74-3.69,43.87,43.87,0,0,1,32.32-20.06A43.81,43.81,0,0,1,192,73.83a8.09,8.09,0,0,0,1,7.65A41.72,41.72,0,0,1,200,104Z"/></svg>Abrir no GitHub</a><a class="link" href="https://github.com/PQueirozDev/Optimizer/blob/main/CONTRIBUTING.md">Como contribuir <svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z"/></svg></a></div></div>
+<div class="terminal rise"><header><span>PowerShell, com o .NET 8 SDK</span><button class="btn btn-side btn-sm" type="button" data-copy="comandos"><span aria-live="polite">Copiar</span></button></header><pre tabindex="0"><code id="comandos">git clone https://github.com/PQueirozDev/Optimizer.git
+cd Optimizer
+dotnet run --project PQueirozOptimizer</code></pre></div>
+</div></section>
+<section class="section" id="duvidas"><div class="wrap">
+<div class="head rise"><h2>Antes de instalar</h2></div>
+<dl class="faq rise"><div><dt>É grátis mesmo?</dt><dd>Sim. O app inteiro é gratuito, sem conta, chave, anúncio ou versão paga. O código está sob a licença MIT, que permite usar, modificar e redistribuir.</dd></div><div><dt>Eu já tinha comprado. O que muda?</dt><dd>Atualize e continue usando: a versão 3 abre sem pedir chave e mantém suas configurações, backups e histórico. Os direitos da sua compra continuam em <a href="termos.html#reembolso">Compras anteriores</a>.</dd></div><div><dt>Vai aumentar meu FPS?</dt><dd>Depende do seu PC e do que já está rodando nele. Por isso o app não promete um número: o Laboratório de desempenho mede antes e depois com o PresentMon e diz quando não há diferença comprovada.</dd></div><div><dt>E se algo der errado?</dt><dd>O app cria um ponto de restauração e guarda o valor original antes de mudar. No Histórico você desfaz cada ajuste. O que não tem volta automática, como remover um aplicativo, é avisado antes.</dd></div><div><dt>Por que o Windows mostra um aviso ao instalar?</dt><dd>O instalador ainda não tem um certificado pago da Microsoft, então o SmartScreen pode avisar no primeiro download. Baixe somente das <a href="https://github.com/PQueirozDev/Optimizer/releases">versões oficiais</a>, que trazem o SHA256 de cada arquivo.</dd></div><div><dt>Ele desliga o Defender?</dt><dd>A Otimização inteligente nunca mexe nas proteções do Windows. No Modo Jogo existem controles do Defender, separados e com aviso, para quem decidir usar.</dd></div><div><dt>Funciona em qual Windows?</dt><dd>Windows 10 e 11 de 64 bits. O instalador já traz tudo o que o app precisa.</dd></div><div><dt>Posso contribuir sem programar?</dt><dd>Pode. Relatar um problema, sugerir um ajuste com a fonte ou revisar a tradução para o inglês já ajuda. Comece por <a href="https://github.com/PQueirozDev/Optimizer/issues/new/choose">abrir uma issue</a>.</dd></div></dl>
+</div></section>
+<section class="wrap final rise"><h2>Seu PC, com tudo às claras</h2><p class="lead">Baixe, analise e decida. Se não gostar, desfaça pelo Histórico.</p><a class="btn btn-main btn-lg" href="https://github.com/PQueirozDev/Optimizer/releases/latest" data-download><svg class="icon" viewBox="0 0 256 256" aria-hidden="true"><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z"/></svg>Baixar para Windows</a><img class="mark" src="assets/logo.png" width="192" height="192" alt="" loading="lazy"></section>
+</main>
+<footer class="wrap foot">
+<a class="brand" href="index.html"><img src="assets/logo.png" width="24" height="24" alt="">Qrztweaks</a>
+<p>Feito por <a href="https://pqueirozdev.com.br">Pedro Queiroz</a> e aberto para todos.</p>
+<nav aria-label="Rodapé"><a href="recursos.html">Recursos</a><a href="termos.html">Licença e privacidade</a><a href="termos.html#reembolso">Compras anteriores</a><a href="https://github.com/PQueirozDev/Optimizer">GitHub</a><a href="https://discord.gg/pHJ4Waxft">Discord</a></nav>
+</footer>
+<script src="site.js" defer></script>
+</body>
+</html>

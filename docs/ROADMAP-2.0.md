@@ -55,7 +55,7 @@ Muitas fases do plano 2.0 já têm uma base no app. A regra é **evoluir o que e
 - **E: Perfis** (fase 15): concluída. Perfis só com dados, importação validada, ativação por jogo.
 - **F: Produto** (fases 16 a 20): concluída no que não exige infraestrutura paga. Tela de ativação com planos e
   transferência, modo demonstração, atualizações assinadas, site 2.0. Checkout e painel administrativo planejados
-  em [guias/LICENCAS.md](guias/LICENCAS.md).
+  (abandonados na 3.0, quando o app virou código aberto).
 - **G: Qualidade** (fases 21 e 22): testes `--safety` e `--v2`, i18n das telas novas e a documentação em `docs/`.
 - **Revisão independente** (Codex) das etapas B–F: 9 problemas confirmados e corrigidos.
 

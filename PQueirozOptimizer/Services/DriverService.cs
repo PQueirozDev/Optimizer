@@ -11,7 +11,6 @@ public class DriverService
 
     private static readonly HttpClient httpClient = new();
 
-    public const string UserDriverCleanLink = "https://drive.google.com/drive/folders/1aSDFpulseBvYAPQNjqc_ORAUZ6FDkgjc?usp=drive_link";
     public const string NvCleanInstallLink = "https://www.techpowerup.com/download/techpowerup-nvcleanstall/";
     public const string NvProfileInspectorLink = "https://github.com/Orbmu2k/nvidiaProfileInspector/releases";
 
@@ -25,20 +24,17 @@ public class DriverService
         {
             new DriverInfo
             {
-                Id = "pedro-driver-clean",
-                Name = "Driver Clean (Pedro Queiroz)",
-                Vendor = isEnglish ? "Custom Clean Driver" : "Driver Clean Otimizado",
+                Id = "gpu-official",
+                Name = isEnglish ? "Official graphics driver" : "Driver oficial da placa de vídeo",
+                Vendor = isNvidia ? "NVIDIA" : gpu.Contains("AMD", StringComparison.OrdinalIgnoreCase) || gpu.Contains("Radeon", StringComparison.OrdinalIgnoreCase) ? "AMD" : gpu.Contains("Intel", StringComparison.OrdinalIgnoreCase) ? "Intel" : "Microsoft Update Catalog",
                 Category = isEnglish ? "GPU / Video" : "Vídeo / GPU",
-                Version = "Clean Edition (Google Drive)",
+                Version = isEnglish ? "Latest" : "Mais recente",
                 Description = isEnglish
-                    ? "Official clean driver package provided by Pedro Queiroz. Stripped down for minimum input lag, zero telemetry, and maximum gaming FPS."
-                    : "Pacote oficial de driver limpo fornecido por Pedro Queiroz. Configurado sem telemetria, com foco em menor latência de quadros e máximo FPS em jogos.",
+                    ? "Opens the official download page of your graphics card's manufacturer. It is the safest source and the first choice for new games."
+                    : "Abre a página oficial de download do fabricante da sua placa de vídeo. É a fonte mais segura e a primeira opção para jogos novos.",
                 OfficialDownloadUrl = GetOfficialVendorPage(snapshot),
-                SecondaryDownloadUrl = UserDriverCleanLink,
-                SecondaryDownloadLabel = "Baixar via Google Drive (Driver Clean)",
-                AlternateLocalPath = Path.Combine(DownloadsFolder, "Driver clean NVIDIA.exe"),
-                ExpectedFileName = "Driver clean NVIDIA.exe",
-                IsRecommendedForCurrentHardware = isNvidia
+                ExpectedFileName = "",
+                IsRecommendedForCurrentHardware = gpu.Length > 0
             },
             new DriverInfo
             {
@@ -73,7 +69,7 @@ public class DriverService
 
     /// <summary>
     /// Detecta a GPU atual e retorna a página oficial de download do fabricante.
-    /// Usada como opção primária; o link do Google Drive (Driver Clean) fica como secundário.
+    /// Sem placa reconhecida, vai para o catálogo oficial de drivers da Microsoft.
     /// </summary>
     private static string GetOfficialVendorPage(SystemSnapshot? snapshot)
     {
@@ -99,8 +95,7 @@ public class DriverService
             return "https://www.intel.com/content/www/us/en/download-center/home.html";
         }
 
-        // Fallback: página de driver limpo no Google Drive
-        return UserDriverCleanLink;
+        return "https://www.catalog.update.microsoft.com/";
     }
 
     public async Task<string> DownloadDirectAsync(

@@ -181,7 +181,7 @@ public partial class MainWindow
     // ---------- Ativação automática por jogo ----------
     private void StartGameWatcher()
     {
-        if (_gameWatcher is not null || !PageAllowed("gaming")) return;
+        if (_gameWatcher is not null) return;
         _gameWatcher = new GameWatcher();
         _gameWatcher.GameStarted += profile => { GameSessionLog.Default.Started(profile, DateTime.Now); Dispatcher.BeginInvoke(async () => await OnProfileGameStarted(profile)); };
         _gameWatcher.GameExited += id => { GameSessionLog.Default.Ended(id, DateTime.Now); Dispatcher.BeginInvoke(async () => await OnProfileGameExited(id)); };

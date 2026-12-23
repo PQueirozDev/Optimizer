@@ -11,7 +11,7 @@ namespace PQueirozOptimizer;
 /// <summary>
 /// Início: visão geral do desempenho e da saúde do PC, no layout da referência — cards de processador, memória
 /// e placa de vídeo com número grande e atividade ao vivo, o card Meu PC com os indicadores, armazenamento,
-/// rede, atividade, acesso rápido, configurações rápidas e os jogos. Avisos de licença e atualização no topo.
+/// rede, atividade, acesso rápido, configurações rápidas e os jogos. Avisos e atualização no topo.
 /// </summary>
 public partial class MainWindow
 {
@@ -100,8 +100,6 @@ public partial class MainWindow
             _updateSlot = new StackPanel();
             root.Children.Add(_updateSlot);
             ShowUpdateBanner();
-            if ((Application.Current as App)?.ActiveLicense is { IsExpiringSoon: true } expiring) root.Children.Add(LicenseRenewalBanner(expiring));
-            if (PlanAccess.DemoMode && CurrentLicense is null) root.Children.Add(DemoBanner());
             if (NewLookBanner() is { } offer) root.Children.Add(offer);
             var notices = new StackPanel();
             root.Children.Add(notices);
@@ -220,42 +218,5 @@ public partial class MainWindow
         button.Content = row;
         button.Click += (_, _) => { if (fixId != null) OpenFixById(fixId); else NavigateTo(page); };
         panel.Children.Add(button);
-    }
-
-    /// <summary>
-    /// A renovação é feita por ticket no Discord, com pagamento via Pix: copia o pedido (titular + ID)
-    /// para o cliente colar no ticket e abre o servidor.
-    /// </summary>
-    private void RenewViaDiscord(LicenseInfo license)
-    {
-        try { Clipboard.SetText(new LicenseService().BuildActivationRequest(license.Licensee)); }
-        catch (System.Runtime.InteropServices.COMException) { OperationStatus.Text = "A área de transferência está ocupada. Tente novamente."; return; }
-        OperationStatus.Text = "Pedido de renovação copiado. No Discord, abra um ticket de renovação, cole o pedido e pague via Pix.";
-        OpenUrl(LicensePlans.DiscordUrl);
-    }
-
-    /// <summary>Aviso de vencimento próximo: o cliente já copia o pedido de renovação e ativa a chave nova daqui.</summary>
-    private Border LicenseRenewalBanner(LicenseInfo license)
-    {
-        var copy = IconButton(Glyphs.OpenInNew, "Renovar pelo Discord", primary: true);
-        copy.Click += (_, _) => RenewViaDiscord(license);
-        var activate = IconButton(Glyphs.Key, "Ativar nova chave");
-        activate.Click += (_, _) => ActivateAdminLicense();
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), Children = { activate, copy } };
-
-        var banner = new DockPanel();
-        DockPanel.SetDock(buttons, Dock.Right); banner.Children.Add(buttons);
-        var chip = IconChip(Glyphs.Warning, "Warning", 40); DockPanel.SetDock(chip, Dock.Left); banner.Children.Add(chip);
-        var text = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var title = Label(license.DaysLeft switch { 0 => "Sua licença vence hoje", 1 => "Sua licença vence amanhã", var d => $"Sua licença vence em {d} dias" }, 14);
-        title.FontWeight = FontWeights.SemiBold; title.Margin = new Thickness(0);
-        text.Children.Add(title);
-        var sub = Label($"A chave atual vale até {license.ExpiresAtUtc!.Value.ToLocalTime():dd/MM/yyyy}. Para renovar, abra um ticket de renovação no Discord e pague via Pix.", 12, true);
-        sub.Margin = new Thickness(0, 2, 0, 0);
-        text.Children.Add(sub);
-        banner.Children.Add(text);
-        var card = Surface(banner); card.Padding = new Thickness(18, 14, 18, 14);
-        card.SetResourceReference(Border.BorderBrushProperty, "WarningBrush");
-        return card;
     }
 }

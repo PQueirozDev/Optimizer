@@ -113,14 +113,6 @@ public partial class MainWindow
         var pmPlans = IconButton(Glyphs.Power, "Seletor rápido de planos");
         pmPlans.Click += (_, _) => new PowerModeWindow(_log, closeAfterChoice: false) { Owner = this }.ShowDialog();
         pmButtons.Children.Add(pmOpen); pmButtons.Children.Add(pmShortcut); pmButtons.Children.Add(pmPlans);
-        // Modo de energia é dos planos completos: no Base e no Intermediário o cartão vira o pedido de upgrade
-        if (!PageAllowed(PlanAccess.PowerMode))
-        {
-            pmButtons.Children.Clear();
-            var pmUpgrade = IconButton(Glyphs.Lock, string.Format(Translator.Tr("Disponível a partir do plano {0}"), Translator.Tr(LicensePlans.Advanced)), primary: true);
-            pmUpgrade.Click += (_, _) => RequestUpgrade(LicensePlans.Advanced);
-            pmButtons.Children.Add(pmUpgrade);
-        }
         DockPanel.SetDock(pmButtons, Dock.Bottom); power.Children.Add(pmButtons);
         var (pmStatus, pmTone) = powerShortcut ? ("Atalho criado", "Success") : powerSource.HasBattery ? ("Recomendado para este PC", "Accent") : ("Recomendado para notebooks", "Info");
         power.Children.Add(FeatureHeader(Glyphs.Battery, "Success", "Modo de energia para notebooks",
@@ -184,7 +176,6 @@ public partial class MainWindow
 
     private void OpenNotebookEnergy()
     {
-        if (!PageAllowed(PlanAccess.PowerMode)) { RequestUpgrade(LicensePlans.Advanced); return; }
         try
         {
             NotebookEnergyService.Open();

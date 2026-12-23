@@ -29,8 +29,6 @@ public static partial class Translator
         ["Tudo o que o app altera tem backup. Aqui você desfaz um ajuste específico ou restaura tudo de uma vez. Pontos de restauração ficam em Ferramentas."] =
             "Everything the app changes is backed up. Here you undo a specific tweak or restore everything at once. Restore points are under Tools.",
         ["Sua conta e configurações"] = "Your account and settings",
-        ["Configurações, tema, licença e atualizações ficam neste menu. O tutorial pode ser refeito em Configurações → Tutoriais."] =
-            "Settings, theme, license and updates are in this menu. You can take the tutorial again in Settings → Tutorials.",
         ["Comece pelo painel inicial ou pela Otimização inteligente. Bom jogo!"] = "Start with the home dashboard or Smart Optimize. Have a good game!",
 
         // ---------- Início: Este PC e Otimizações ----------

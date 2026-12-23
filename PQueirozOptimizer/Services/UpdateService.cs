@@ -41,7 +41,7 @@ public sealed class UpdateService
     public const string SignatureAssetName = "SHA256SUMS.txt.sig";
 
     /// <summary>
-    /// Chave pública de atualização (RSA 3072, só para releases; diferente da chave das licenças e do banco da BIOS).
+    /// Chave pública de atualização (RSA 3072, só para releases; diferente da chave do banco da BIOS).
     /// O SHA-256 prova que o instalador chegou inteiro; a assinatura do SHA256SUMS.txt prova quem o publicou.
     /// A chave privada fica fora do Git (tools/Sign-ReleaseChecksums.ps1) e no secret UPDATE_SIGNING_KEY do GitHub.
     /// </summary>
@@ -75,6 +75,8 @@ public sealed class UpdateService
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(8));
         using var response = await Client.GetAsync("https://api.github.com/repos/PQueirozDev/Optimizer/releases/latest", timeout.Token);
+        // A mesma resposta serve para avisar quando o relógio do Windows está errado
+        if (response.Headers.Date is { } serverTime) ClockCheck.Record(serverTime.UtcDateTime, DateTime.UtcNow);
         if (!response.IsSuccessStatusCode)
             return await CheckFeedAsync(current, timeout.Token);
         await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
