@@ -14,7 +14,7 @@ public partial class MainWindow
         ("v3.0.0", "23/12/2026", new[]
         {
             "O Qrztweaks agora é gratuito e de código aberto (licença MIT): todos os recursos liberados, sem chave, conta ou plano.",
-            "Quem já tinha uma chave não precisa fazer nada: configurações, backups e histórico continuam iguais.",
+            "Quem já tinha chave não precisa fazer nada: configurações, backups e histórico continuam iguais.",
             "Personalizar Windows ganhou busca e 13 opções novas, como nunca combinar janelas na barra, abas fora do Alt + Tab, drivers pelo Windows Update e detalhes técnicos na tela azul.",
             "Novo ajuste reversível: desligar a IA do Bloco de Notas e do Paint.",
             "DiskLens mais seguro: um arquivo grande demais para a Lixeira é preservado, em vez de apagado de vez, e locais protegidos aparecem marcados antes da limpeza.",

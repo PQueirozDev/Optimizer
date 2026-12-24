@@ -13,7 +13,7 @@ public static partial class Translator
         ["Energia, registro e serviços têm backup: use a reversão no Histórico."] = "Power, registry and services are backed up: use Revert in History.",
         ["O que não volta"] = "What cannot be undone",
         ["Aplicativos e arquivos removidos não são desfeitos pelo backup. Eles têm o selo Não reversível."] = "Removed apps and files are not restored by the backup. They carry the Not reversible badge.",
-        ["Alguns ajustes só valem depois de reiniciar o Windows. Os que não se aplicam a este PC ficam ocultos."] = "Some tweaks only take effect after restarting Windows. Those that do not apply to this PC are hidden.",
+        ["Alguns ajustes só valem depois de reiniciar o Windows. Os que não se aplicam a este PC ficam ocultos."] = "Some tweaks only take effect after restarting Windows. Tweaks that don't apply to this PC are hidden.",
         ["Seguros"] = "Safe",
         ["Mudanças pequenas, com pouca chance de efeito colateral."] = "Small changes, unlikely to have side effects.",
         ["Moderados"] = "Moderate",

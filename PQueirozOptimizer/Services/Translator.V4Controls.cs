@@ -83,5 +83,6 @@ public static partial class Translator
         ["Planos de energia"] = "Power plans",
         ["Nenhum plano de energia encontrado"] = "No power plan found",
         ["O Windows não informou os planos deste PC. Tente de novo ou abra Opções de energia no Painel de Controle."] = "Windows did not report this PC's plans. Try again or open Power Options in Control Panel.",
+        ["Quem já tinha chave não precisa fazer nada: configurações, backups e histórico continuam iguais."] = "Already had a key? Nothing changes: settings, backups and history stay the same.",
     };
 }
