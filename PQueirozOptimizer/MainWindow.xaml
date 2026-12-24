@@ -136,6 +136,9 @@
           <TextBlock Text="Modo Jogo" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
          </DockPanel>
         </RadioButton>
+        <RadioButton x:Name="NavTurbo" Tag="turbo" Style="{StaticResource NavButtonStyle}" Click="Navigate_Click">
+         <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE1BE;" Style="{StaticResource NavIcon}"/><TextBlock Text="Modo Turbo" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/></StackPanel>
+        </RadioButton>
         <RadioButton x:Name="NavLibrary" Tag="library" Style="{StaticResource NavButtonStyle}" Click="Navigate_Click">
          <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE105;" Style="{StaticResource NavIcon}"/><TextBlock Text="Biblioteca" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/></StackPanel>
         </RadioButton>

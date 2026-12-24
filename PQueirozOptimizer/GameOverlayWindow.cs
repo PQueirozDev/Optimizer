@@ -1,55 +1,33 @@
-using System.IO;
 using System.Runtime.InteropServices;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Threading;
 using PQueirozOptimizer.Services;
 
 namespace PQueirozOptimizer;
 
-/// <summary>Preferências do overlay: canto da tela, tamanho do texto e quais linhas aparecem.</summary>
-public sealed class OverlaySettings
-{
-    public string Corner { get; set; } = "TopLeft";
-    public double Scale { get; set; } = 1.0;
-    public bool ShowFrameTime { get; set; } = true;
-    public bool ShowLow { get; set; } = true;
-    public bool ShowCpu { get; set; } = true;
-    public bool ShowGpu { get; set; } = true;
-    public bool ShowRam { get; set; } = true;
-    public bool ShowClock { get; set; }
-
-    private static string PathFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PQueirozOptimizer", "overlay.json");
-
-    public static OverlaySettings Load()
-    {
-        try { return File.Exists(PathFile) ? JsonSerializer.Deserialize<OverlaySettings>(File.ReadAllText(PathFile)) ?? new() : new(); }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return new(); }
-    }
-
-    public void Save()
-    {
-        try { Directory.CreateDirectory(System.IO.Path.GetDirectoryName(PathFile)!); File.WriteAllText(PathFile, JsonSerializer.Serialize(this)); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-    }
-}
-
 /// <summary>
-/// Overlay de FPS por cima do jogo: janela transparente, sempre no topo, que não recebe clique nem foco (o mouse
-/// passa direto para o jogo). Não injeta nada no processo do jogo, então é seguro com anti-cheat; por isso só
-/// aparece em tela cheia sem bordas ou janela (a tela cheia exclusiva fica por cima de qualquer janela).
-/// O FPS vem do <see cref="FrameMonitor"/> (ETW) e o resto do monitor ao vivo.
+/// Overlay por cima do jogo: janela transparente, sempre no topo, que não recebe clique nem foco (o mouse passa direto
+/// para o jogo). Não injeta nada no processo do jogo; por isso só aparece em tela cheia sem bordas ou em janela.
+/// No modo de edição ela passa a receber o mouse, para ser arrastada. Quem lê os dados é o <see cref="OverlayController"/>.
 /// </summary>
 public sealed class GameOverlayWindow : Window
 {
-    private readonly OverlaySettings _settings;
-    private readonly TextBlock _fps = Line(22, bold: true), _detail = Line(12), _system = Line(12);
-    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(500) };
-    private HardwareSample? _sample;
+    private OverlaySettings _settings;
+    private OverlayView _view;
+    private readonly Grid _host = new();
+    private readonly Border _editFrame;
     private IntPtr _monitor;
+    private (int X, int Y)? _placed;
+    private int _oledShift;
+    private bool _dragging;
+
+    /// <summary>O usuário arrastou e soltou: nova posição, como fração do espaço livre do monitor.</summary>
+    public event Action<double, double>? Dragged;
+    public event Action? EditFinished;
+    public bool Editing { get; private set; }
 
     public GameOverlayWindow(OverlaySettings settings)
     {
@@ -58,96 +36,160 @@ public sealed class GameOverlayWindow : Window
         WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; ShowActivated = false;
         AllowsTransparency = true; Background = Brushes.Transparent; Topmost = true; Focusable = false;
         SizeToContent = SizeToContent.WidthAndHeight;
+        WindowStartupLocation = WindowStartupLocation.Manual; Left = Top = -10000;
 
-        var stack = new StackPanel();
-        stack.Children.Add(_fps); stack.Children.Add(_detail); stack.Children.Add(_system);
-        // Preto translúcido e texto branco em qualquer tema: precisa ser legível sobre o jogo, não seguir o app
-        var card = new Border
+        _view = new OverlayView(settings);
+        _host.Children.Add(_view);
+        var hint = new TextBlock { Text = Translator.Tr("Arraste para posicionar · clique duplo conclui"), FontSize = 12, Foreground = Brushes.White, Margin = new Thickness(10, 5, 10, 5), Tag = Translator.SystemDataTag };
+        _editFrame = new Border
         {
-            Child = stack, CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 8, 14, 9),
-            Background = new SolidColorBrush(Color.FromArgb(0xB8, 0, 0, 0)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1),
-            LayoutTransform = new ScaleTransform(Math.Clamp(settings.Scale, 0.7, 2), Math.Clamp(settings.Scale, 0.7, 2)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0x3B, 0x82, 0xF6)), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(6),
+            Child = new Border { Child = hint, Background = new SolidColorBrush(Color.FromRgb(0x1D, 0x4E, 0xD8)), VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Stretch },
+            Visibility = Visibility.Collapsed, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), Cursor = Cursors.SizeAll,
         };
-        Content = card;
-        FontFamily = new FontFamily("Cascadia Mono, Consolas");
+        _host.Children.Add(_editFrame);
+        Content = _host;
 
-        Action<HardwareSample> onSample = s => _sample = s;
-        HardwareMonitorService.Shared.Sampled += onSample;
-        FrameMonitor.Shared.Start();
-        _timer.Tick += (_, _) => Refresh();
-        Loaded += (_, _) => { MakeClickThrough(); Refresh(); _timer.Start(); };
-        SizeChanged += (_, _) => Place();
-        Closed += (_, _) => { _timer.Stop(); HardwareMonitorService.Shared.Sampled -= onSample; FrameMonitor.Shared.Stop(); };
+        Loaded += (_, _) => { SetClickThrough(true); Place(false); };
+        SizeChanged += (_, _) => { _placed = null; Place(false); };
+        MouseLeftButtonDown += OnMouseDown;
     }
 
-    private static TextBlock Line(double size, bool bold = false) => new()
+    private void OnMouseDown(object sender, MouseButtonEventArgs e)
     {
-        FontSize = size, FontWeight = bold ? FontWeights.Bold : FontWeights.Normal, Tag = Translator.SystemDataTag,
-        Foreground = new SolidColorBrush(bold ? Colors.White : Color.FromRgb(0xD0, 0xD0, 0xD0)),
-    };
+        if (!Editing) return;
+        if (e.ClickCount == 2) { EditFinished?.Invoke(); return; }
+        _dragging = true;
+        try { DragMove(); }
+        catch (InvalidOperationException) { } // o botão já foi solto
+        finally { _dragging = false; }
+        var hwnd = new WindowInteropHelper(this).Handle;
+        if (!GetWindowRect(hwnd, out var own)) return;
+        // Pode ter sido arrastado para outro monitor
+        _monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
+        if (MonitorArea(_monitor) is not { } area) return;
+        var (x, y) = OverlayPlacement.ToFraction(own.Left, own.Top, area, ViewSize(own).Width, ViewSize(own).Height);
+        Dragged?.Invoke(x, y);
+    }
 
-    private void Refresh()
+    /// <summary>Troca aparência e posição sem fechar a janela (nem reiniciar a contagem de quadros).</summary>
+    public void Apply(OverlaySettings settings)
     {
-        var frames = FrameMonitor.Shared.GetForegroundStats();
-        _fps.Text = frames is { } f ? $"{f.Fps:0} FPS" : "— FPS";
-        var detail = new List<string>();
-        if (frames is { } fr)
-        {
-            if (_settings.ShowFrameTime) detail.Add($"{fr.FrameTimeMs:0.0} ms");
-            if (_settings.ShowLow) detail.Add($"1% {fr.Low1Fps:0}");
-            detail.Add(fr.ProcessName);
-        }
-        else detail.Add(FrameMonitor.Shared.Error is { } error ? error : Translator.IsEnglish ? "waiting for a DirectX game" : "aguardando um jogo DirectX");
-        _detail.Text = string.Join("  ·  ", detail);
-        var system = new List<string>();
-        if (_sample is { } s)
-        {
-            if (_settings.ShowCpu) system.Add($"CPU {s.Cpu:0}%" + (_settings.ShowClock && s.CpuMhz is { } mhz ? $" {mhz / 1000:0.0}GHz" : ""));
-            if (_settings.ShowGpu && s.Gpu is { } gpu) system.Add($"GPU {gpu:0}%" + (s.GpuTempC is { } t ? $" {t:0}°C" : ""));
-            if (_settings.ShowRam) system.Add($"RAM {s.Ram:0}%");
-        }
-        _system.Text = string.Join("  ·  ", system);
-        _system.Visibility = system.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        // A cada tick volta para o topo e para a tela do jogo: o jogo em tela cheia pode ter passado na frente,
-        // trocado a resolução ou estar em outro monitor
-        Place(followForeground: frames is not null);
+        if (ReferenceEquals(settings, _settings)) return;
+        _settings = settings;
+        _host.Children.Remove(_view);
+        _view = new OverlayView(settings);
+        _host.Children.Insert(0, _view);
+        _placed = null;
+        if (settings.Monitor != "game") _monitor = IntPtr.Zero;
+        UpdateLayout();
+        Place(false);
+    }
+
+    public void Render(OverlayReading reading, bool followForeground, int oledShift)
+    {
+        _view.Update(reading);
+        // Sem jogo e com "ocultar" ligado: some, mas continua pronto. Na edição aparece sempre
+        var visibility = _settings.HideWithoutGame && reading.Frames is null && !Editing ? Visibility.Hidden : Visibility.Visible;
+        if (_view.Visibility != visibility) _view.Visibility = visibility;
+        if (_oledShift != oledShift) { _oledShift = oledShift; _placed = null; }
+        // A cada leitura volta para o topo e para a tela do jogo: ele pode ter passado na frente ou trocado a resolução
+        if (!_dragging) Place(followForeground);
+    }
+
+    public void SetEditing(bool editing)
+    {
+        Editing = editing;
+        _editFrame.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
+        _host.MinHeight = editing ? 60 : 0; _host.MinWidth = editing ? 280 : 0;
+        _view.VerticalAlignment = editing ? VerticalAlignment.Top : VerticalAlignment.Stretch;
+        _view.HorizontalAlignment = editing ? HorizontalAlignment.Left : HorizontalAlignment.Stretch;
+        _view.Margin = new Thickness(0, 0, 0, editing ? 30 : 0);
+        SetClickThrough(!editing);
     }
 
     /// <summary>Jogo em tela cheia exclusiva (Direct3D): nenhuma janela aparece por cima, só overlays injetados.</summary>
     public static bool IsExclusiveFullscreen() => SHQueryUserNotificationState(out var state) == 0 && state == QunsRunningD3DFullScreen;
 
-    private void Place(bool followForeground = false)
+    /// <summary>A janela em primeiro plano cobre o monitor inteiro (jogo sem bordas ou exclusivo).</summary>
+    public static bool ForegroundCoversMonitor()
+    {
+        var window = GetForegroundWindow();
+        return window != IntPtr.Zero && GetWindowRect(window, out var r) && MonitorArea(MonitorFromWindow(window, MonitorDefaultToPrimary)) is { } area
+            && r.Left <= area.Left && r.Top <= area.Top && r.Right >= area.Right && r.Bottom >= area.Bottom;
+    }
+
+    /// <summary>Monitores ligados: nome do Windows, tamanho e se é o principal.</summary>
+    public static IReadOnlyList<(string Device, int Width, int Height, bool Primary)> Monitors()
+    {
+        var list = new List<(string, int, int, bool)>();
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (monitor, _, _, _) =>
+        {
+            var info = NewInfo();
+            if (GetMonitorInfo(monitor, ref info)) list.Add((info.Device, info.Monitor.Right - info.Monitor.Left, info.Monitor.Bottom - info.Monitor.Top, (info.Flags & 1) != 0));
+            return true;
+        }, IntPtr.Zero);
+        return list;
+    }
+
+    private static MonitorInfo NewInfo() => new() { Size = Marshal.SizeOf<MonitorInfo>(), Device = "" };
+
+    private static OverlayPlacement.Area? MonitorArea(IntPtr monitor)
+    {
+        var info = NewInfo();
+        return GetMonitorInfo(monitor, ref info) ? new(info.Monitor.Left, info.Monitor.Top, info.Monitor.Right, info.Monitor.Bottom) : null;
+    }
+
+    private static IntPtr FindMonitor(string device)
+    {
+        var found = IntPtr.Zero;
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (monitor, _, _, _) =>
+        {
+            var info = NewInfo();
+            if (GetMonitorInfo(monitor, ref info) && (device == "primary" ? (info.Flags & 1) != 0 : info.Device == device)) found = monitor;
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    /// <summary>Tamanho do overlay em pixels. Na edição a janela é maior (moldura e dica), e a moldura não conta para a posição.</summary>
+    private (int Width, int Height) ViewSize(Rect own)
+    {
+        if (!Editing) return (own.Right - own.Left, own.Bottom - own.Top);
+        var dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        return ((int)Math.Round(_view.DesiredSize.Width * dpi), (int)Math.Round(Math.Max(1, _view.DesiredSize.Height - 30) * dpi));
+    }
+
+    private void Place(bool followForeground)
     {
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero || !GetWindowRect(hwnd, out var own)) return;
-        // Segue o monitor do jogo em primeiro plano (só quando ele está desenhando quadros): clicar no navegador
-        // em outro monitor não leva o overlay junto
-        var foreground = followForeground ? GetForegroundWindow() : IntPtr.Zero;
-        if (foreground != IntPtr.Zero && GetWindowThreadProcessId(foreground, out var pid) != 0 && pid != Environment.ProcessId)
-            _monitor = MonitorFromWindow(foreground, MonitorDefaultToPrimary);
-        if (_monitor == IntPtr.Zero) _monitor = MonitorFromWindow(hwnd, MonitorDefaultToPrimary);
-        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
-        if (!GetMonitorInfo(_monitor, ref info)) { _monitor = IntPtr.Zero; return; }
-
-        // Tela cheia sem bordas cobre a barra de tarefas: usa o monitor inteiro, não só a área de trabalho.
-        // Tudo em pixels do monitor, lido na hora: o jogo pode trocar a resolução ao abrir
-        var margin = (int)Math.Round(16 * VisualTreeHelper.GetDpi(this).DpiScaleX);
-        int width = own.Right - own.Left, height = own.Bottom - own.Top;
-        var right = _settings.Corner.EndsWith("Right", StringComparison.Ordinal);
-        var bottom = _settings.Corner.StartsWith("Bottom", StringComparison.Ordinal);
-        var x = right ? info.Monitor.Right - width - margin : info.Monitor.Left + margin;
-        var y = bottom ? info.Monitor.Bottom - height - margin : info.Monitor.Top + margin;
-        SetWindowPos(hwnd, HwndTopmost, x, y, 0, 0, SwpNoSize | SwpNoActivate | SwpShowWindow);
+        if (_settings.Monitor == "game")
+        {
+            // Segue o monitor do jogo só enquanto ele desenha quadros: clicar no navegador em outro monitor não leva o overlay
+            var foreground = followForeground && !Editing ? GetForegroundWindow() : IntPtr.Zero;
+            if (foreground != IntPtr.Zero && GetWindowThreadProcessId(foreground, out var pid) != 0 && pid != Environment.ProcessId)
+                _monitor = MonitorFromWindow(foreground, MonitorDefaultToPrimary);
+        }
+        else if (_monitor == IntPtr.Zero) _monitor = FindMonitor(_settings.Monitor);
+        if (_monitor == IntPtr.Zero) _monitor = FindMonitor("primary"); // o monitor escolhido foi desligado
+        // Tela cheia sem bordas cobre a barra de tarefas: usa o monitor inteiro. Lido na hora, em pixels
+        if (MonitorArea(_monitor) is not { } area) { _monitor = IntPtr.Zero; return; }
+        var (x, y) = OverlayPlacement.Compute(_settings, area, ViewSize(own).Width, ViewSize(own).Height, VisualTreeHelper.GetDpi(this).DpiScaleX, _oledShift);
+        var flags = SwpNoSize | SwpNoActivate | SwpShowWindow;
+        if (_placed == (x, y) && own.Left == x && own.Top == y) flags |= SwpNoMove;
+        _placed = (x, y);
+        SetWindowPos(hwnd, HwndTopmost, x, y, 0, 0, flags);
     }
 
-    private void MakeClickThrough()
+    private void SetClickThrough(bool on)
     {
         var hwnd = new WindowInteropHelper(this).Handle;
-        var style = GetWindowLongPtr(hwnd, GwlExStyle).ToInt64();
-        // Transparente ao mouse, sem foco, fora do Alt+Tab
-        style |= WsExTransparent | WsExLayered | WsExToolWindow | WsExNoActivate;
+        if (hwnd == IntPtr.Zero) return;
+        var style = GetWindowLongPtr(hwnd, GwlExStyle).ToInt64() | WsExLayered | WsExToolWindow | WsExNoActivate;
+        // Transparente ao mouse, sem foco e fora do Alt+Tab; na edição, só deixa de ser transparente ao mouse
+        style = on ? style | WsExTransparent : style & ~WsExTransparent;
         SetWindowLongPtr(hwnd, GwlExStyle, new IntPtr(style));
-        Place();
     }
 
     private const int GwlExStyle = -20;
@@ -158,22 +200,29 @@ public sealed class GameOverlayWindow : Window
     private static extern IntPtr SetWindowLongPtr(IntPtr hwnd, int index, IntPtr value);
 
     private static readonly IntPtr HwndTopmost = new(-1);
-    private const uint SwpNoSize = 0x0001, SwpNoActivate = 0x0010, SwpShowWindow = 0x0040, MonitorDefaultToPrimary = 1;
+    private const uint SwpNoSize = 0x0001, SwpNoMove = 0x0002, SwpNoActivate = 0x0010, SwpShowWindow = 0x0040, MonitorDefaultToPrimary = 1, MonitorDefaultToNearest = 2;
     private const int QunsRunningD3DFullScreen = 3;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct Rect { public int Left, Top, Right, Bottom; }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MonitorInfo { public int Size; public Rect Monitor, Work; public uint Flags; }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct MonitorInfo
+    {
+        public int Size; public Rect Monitor, Work; public uint Flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Device;
+    }
 
+    private delegate bool MonitorCallback(IntPtr monitor, IntPtr dc, IntPtr rect, IntPtr data);
+    [DllImport("user32.dll")]
+    private static extern bool EnumDisplayMonitors(IntPtr dc, IntPtr clip, MonitorCallback callback, IntPtr data);
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out int processId);
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
-    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW", CharSet = CharSet.Unicode)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
     [DllImport("user32.dll")]

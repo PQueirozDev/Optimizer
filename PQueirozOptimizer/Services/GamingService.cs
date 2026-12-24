@@ -124,6 +124,8 @@ public sealed class GamingService
     public async Task<GameSession> StartSessionAsync(IReadOnlyCollection<string> appsToClose, IReadOnlyCollection<string> servicesToPause, bool highPerformancePlan, bool purgeStandby, IProgress<string>? progress = null)
     {
         if (ActiveSession() != null) throw new InvalidOperationException("O Modo Jogo já está ativo. Desative-o antes de iniciar outra sessão.");
+        // Os dois mexem no plano de energia e nos serviços: um restauraria por cima do outro
+        if (TurboService.IsActive) throw new InvalidOperationException("O Modo Turbo está ligado e já controla o plano de energia e os serviços. Desligue-o antes de ativar o Modo Jogo.");
         var session = new GameSession { StartedAtUtc = DateTime.UtcNow };
         // A sessão é salva antes de mexer em qualquer coisa e a cada serviço pausado: se o PC travar, dá para restaurar
         SaveSession(session);
@@ -132,20 +134,7 @@ public sealed class GamingService
         {
             foreach (var app in BackgroundApps.Where(a => appsToClose.Contains(a.Name)))
             {
-                var closed = 0;
-                foreach (var name in app.Processes.Where(n => !NeverClose.Contains(n)))
-                    foreach (var process in Process.GetProcessesByName(name))
-                        using (process)
-                        {
-                            try
-                            {
-                                // Pede para fechar como o usuário faria; só força se o programa não responder
-                                if (!process.CloseMainWindow() || !process.WaitForExit(3000)) process.Kill(entireProcessTree: true);
-                                closed++;
-                            }
-                            catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException) { }
-                        }
-                if (closed > 0) { session.ClosedApps.Add(app.Name); progress?.Report($"Fechado: {app.Name}"); }
+                if (CloseApp(app, progress)) { session.ClosedApps.Add(app.Name); progress?.Report($"Fechado: {app.Name}"); }
             }
 
             foreach (var service in PausableServices.Where(s => servicesToPause.Contains(s.Name)))
@@ -191,6 +180,37 @@ public sealed class GamingService
         });
         _log.Write("SUCCESS", $"Modo Jogo ativado: {session.ClosedApps.Count} programa(s) fechado(s), {session.StoppedServices.Count} serviço(s) pausado(s)");
         return session;
+    }
+
+    /// <summary>
+    /// Pede para fechar, como o usuário faria. Se uma janela continuar aberta (em geral a pergunta "deseja salvar?"), o
+    /// programa inteiro fica como está; só o que não tem janela é encerrado à força.
+    /// </summary>
+    private static bool CloseApp(BackgroundApp app, IProgress<string>? progress)
+    {
+        var processes = app.Processes.Where(n => !NeverClose.Contains(n)).SelectMany(Process.GetProcessesByName).ToList();
+        try
+        {
+            var asked = new List<Process>();
+            foreach (var process in processes) if (Try(process.CloseMainWindow)) asked.Add(process);
+            foreach (var process in asked)
+            {
+                if (Try(() => process.WaitForExit(3000) || process.HasExited)) continue;
+                progress?.Report($"{app.Name} continua aberto (pode estar pedindo para salvar)");
+                return false;
+            }
+            var closed = asked.Count;
+            foreach (var process in processes.Except(asked))
+                if (Try(() => { if (process.HasExited) return false; process.Kill(entireProcessTree: true); return true; })) closed++;
+            return closed > 0;
+        }
+        finally { foreach (var process in processes) process.Dispose(); }
+
+        static bool Try(Func<bool> action)
+        {
+            try { return action(); }
+            catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException) { return false; }
+        }
     }
 
     public async Task<int> EndSessionAsync(IProgress<string>? progress = null)

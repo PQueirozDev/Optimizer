@@ -350,6 +350,7 @@ public partial class MainWindow : Window
             case "stress": ShowStressTest(); break;
             case "library": ShowLibrary(); break;
             case "overlay": ShowOverlay(); break;
+            case "turbo": ShowTurbo(); break;
         }
     }
 

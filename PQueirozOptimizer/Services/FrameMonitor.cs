@@ -4,7 +4,20 @@ using System.Runtime.InteropServices;
 namespace PQueirozOptimizer.Services;
 
 /// <summary>Quadros de um processo nos últimos segundos.</summary>
-public sealed record FrameStats(int ProcessId, string ProcessName, double Fps, double FrameTimeMs, double Low1Fps);
+public sealed record FrameStats(int ProcessId, string ProcessName, double Fps, double FrameTimeMs, double Low1Fps)
+{
+    /// <summary>1% low com amostra suficiente (100 quadros); null antes disso.</summary>
+    public double? Low1 { get; init; }
+    /// <summary>0,1% low com amostra suficiente (1.000 quadros); null antes disso.</summary>
+    public double? Low01 { get; init; }
+    /// <summary>FPS médio da janela inteira.</summary>
+    public double? AverageFps { get; init; }
+    /// <summary>Tempos dos últimos quadros em ms, do mais antigo ao mais novo (para o gráfico).</summary>
+    public IReadOnlyList<double> Recent { get; init; } = Array.Empty<double>();
+}
+
+/// <summary>Estatísticas e os instantes de apresentação (ms) que as geraram, lidos de uma vez só.</summary>
+public sealed record FrameSnapshot(FrameStats Stats, double[] PresentTimes);
 
 /// <summary>
 /// Contador de FPS sem programas externos: uma sessão ETW em tempo real ouve o evento "Present" do DXGI
@@ -17,7 +30,11 @@ public sealed class FrameMonitor : IDisposable
     private static readonly Guid DxgiProvider = new("CA11C036-0102-4A2D-A6AD-F03CFED5D3C9");
     private static readonly Guid D3D9Provider = new("783ACA0A-790E-4D7F-8451-AA850511C6B9");
     private const ushort DxgiPresentStart = 42, D3D9PresentStart = 1;
-    private const double HistoryMs = 10_000;
+    private const int RecentFrames = 180, MinFramesLow1 = 100, MinFramesLow01 = 1000;
+    private double _historyMs = 30_000;
+
+    /// <summary>Segundos de quadros guardados para a média e os lows (10 a 60).</summary>
+    public int WindowSeconds { get => (int)(Volatile.Read(ref _historyMs) / 1000); set => Volatile.Write(ref _historyMs, Math.Clamp(value, 10, 60) * 1000.0); }
 
     private readonly object _gate = new();
     // Por processo e por swap chain: um jogo com duas janelas (ou o launcher junto) não soma os quadros das duas
@@ -100,10 +117,71 @@ public sealed class FrameMonitor : IDisposable
         if (status != 0) throw new System.ComponentModel.Win32Exception((int)status);
         var dxgi = DxgiProvider;
         var d3d9 = D3D9Provider;
-        var a = EnableTraceEx2(_session, ref dxgi, 1, 4, ulong.MaxValue, 0, 0, IntPtr.Zero);
-        EnableTraceEx2(_session, ref d3d9, 1, 4, ulong.MaxValue, 0, 0, IntPtr.Zero);
+        // Só o evento "Present" interessa: o filtro por ID corta os outros dentro do Windows, antes de chegarem ao app
+        _filtered = EnableFiltered(ref dxgi, DxgiPresentStart) & EnableFiltered(ref d3d9, D3D9PresentStart);
+        _startedAt = Stopwatch.GetTimestamp();
+        Interlocked.Exchange(ref _eventsSeen, 0);
+        if (_filtered) return;
+        var a = EnableAll();
         if (a != 0) throw new System.ComponentModel.Win32Exception((int)a);
     }
+
+    private bool _filtered;
+    private long _startedAt, _eventsSeen;
+
+    private uint EnableAll()
+    {
+        var dxgi = DxgiProvider;
+        var d3d9 = D3D9Provider;
+        var result = EnableTraceEx2(_session, ref dxgi, 1, 4, ulong.MaxValue, 0, 0, IntPtr.Zero);
+        EnableTraceEx2(_session, ref d3d9, 1, 4, ulong.MaxValue, 0, 0, IntPtr.Zero);
+        return result;
+    }
+
+    /// <summary>Liga o provedor com EVENT_FILTER_TYPE_EVENT_ID. False se o Windows recusar (aí vale o modo sem filtro).</summary>
+    private bool EnableFiltered(ref Guid provider, ushort eventId)
+    {
+        // ENABLE_TRACE_PARAMETERS (48 bytes) + EVENT_FILTER_DESCRIPTOR (16) + EVENT_FILTER_EVENT_ID (6)
+        var memory = Marshal.AllocHGlobal(72);
+        try
+        {
+            for (var i = 0; i < 72; i++) Marshal.WriteByte(memory, i, 0);
+            Marshal.WriteInt32(memory, 0, 2);                       // Version = ENABLE_TRACE_PARAMETERS_VERSION_2
+            Marshal.WriteIntPtr(memory, 32, memory + 48);           // EnableFilterDesc
+            Marshal.WriteInt32(memory, 40, 1);                      // FilterDescCount
+            Marshal.WriteInt64(memory, 48, (memory + 64).ToInt64()); // Ptr
+            Marshal.WriteInt32(memory, 56, 6);                      // Size
+            Marshal.WriteInt32(memory, 60, unchecked((int)0x80000200)); // EVENT_FILTER_TYPE_EVENT_ID
+            Marshal.WriteByte(memory, 64, 1);                       // FilterIn
+            Marshal.WriteInt16(memory, 66, 1);                      // Count
+            Marshal.WriteInt16(memory, 68, unchecked((short)eventId));
+            return EnableTraceEx2(_session, ref provider, 1, 4, ulong.MaxValue, 0, 0, memory) == 0;
+        }
+        finally { Marshal.FreeHGlobal(memory); }
+    }
+
+    /// <summary>
+    /// Pede ao Windows os quadros que ainda estão no buffer (sem isso eles chegam em blocos de 1 s e o número pula).
+    /// Se o filtro não deixou passar nenhum quadro em 6 s, liga os provedores sem filtro.
+    /// </summary>
+    public void Flush()
+    {
+        lock (_controlGate)
+        {
+            if (_properties == IntPtr.Zero || !Running) return;
+            var properties = NewProperties();
+            try { ControlTraceW(_session, null, properties, ControlFlush); }
+            finally { Marshal.FreeHGlobal(properties); }
+            if (_filtered && Interlocked.Read(ref _eventsSeen) == 0 && Stopwatch.GetElapsedTime(_startedAt).TotalSeconds > 6)
+            {
+                _filtered = false;
+                EnableAll();
+            }
+        }
+    }
+
+    private readonly object _controlGate = new();
+    private const uint ControlFlush = 3;
 
     private void OpenAndProcess()
     {
@@ -129,11 +207,14 @@ public sealed class FrameMonitor : IDisposable
     /// <summary>Para a sessão e fecha o consumidor; devolve a memória que só pode ser liberada depois da thread terminar.</summary>
     private (IntPtr LogFile, IntPtr Name) StopSession()
     {
-        if (_properties != IntPtr.Zero)
+        lock (_controlGate)
         {
-            ControlTraceW(_session, null, _properties, ControlStop);
-            Marshal.FreeHGlobal(_properties);
-            _properties = IntPtr.Zero;
+            if (_properties != IntPtr.Zero)
+            {
+                ControlTraceW(_session, null, _properties, ControlStop);
+                Marshal.FreeHGlobal(_properties);
+                _properties = IntPtr.Zero;
+            }
         }
         if (_trace != InvalidTrace) { CloseTrace(_trace); _trace = InvalidTrace; }
         var memory = (_logFile, _loggerName);
@@ -158,6 +239,7 @@ public sealed class FrameMonitor : IDisposable
         if (id != DxgiPresentStart && id != D3D9PresentStart) return;
         var provider = Marshal.PtrToStructure<Guid>(record + 24);
         if (!(id == DxgiPresentStart && provider == DxgiProvider) && !(id == D3D9PresentStart && provider == D3D9Provider)) return;
+        Interlocked.Increment(ref _eventsSeen);
         // Dados do evento: ponteiro da swap chain (4 ou 8 bytes, conforme o processo) e as flags do Present
         var pointerSize = ((ushort)Marshal.ReadInt16(record, 4) & Header32Bit) != 0 ? 4 : 8;
         var length = (ushort)Marshal.ReadInt16(record, 86);
@@ -175,14 +257,16 @@ public sealed class FrameMonitor : IDisposable
         {
             if (!_presents.TryGetValue(key, out var queue)) _presents[key] = queue = new Queue<double>();
             queue.Enqueue(ms);
-            while (queue.Count > 0 && queue.Peek() < ms - HistoryMs) queue.Dequeue();
+            while (queue.Count > 0 && queue.Peek() < ms - Volatile.Read(ref _historyMs)) queue.Dequeue();
             _lastSeen[key] = Stopwatch.GetTimestamp();
         }
     }
 
     // ================= Estatísticas =================
-    /// <summary>FPS do último segundo, tempo médio de quadro e 1% low dos últimos 10 s. Null sem quadros recentes.</summary>
-    public FrameStats? GetStats(int pid)
+    /// <summary>FPS do último segundo, tempo médio de quadro e lows da janela. Null sem quadros recentes.</summary>
+    public FrameStats? GetStats(int pid) => GetSnapshot(pid)?.Stats;
+
+    public FrameSnapshot? GetSnapshot(int pid)
     {
         double[]? times = null;
         lock (_gate)
@@ -199,7 +283,7 @@ public sealed class FrameMonitor : IDisposable
             if (best is null) return null;
             times = best.ToArray();
         }
-        return Compute(pid, ProcessName(pid), times);
+        return Compute(pid, ProcessName(pid), times) is { } stats ? new FrameSnapshot(stats, times) : null;
     }
 
     /// <summary>Cálculo puro (testável): tempos de apresentação em ms, em ordem.</summary>
@@ -215,19 +299,44 @@ public sealed class FrameMonitor : IDisposable
         for (var i = 1; i < times.Count; i++) deltas[i - 1] = times[i] - times[i - 1];
         Array.Sort(deltas);
         var p99 = deltas[(int)Math.Min(deltas.Length - 1, Math.Floor(deltas.Length * 0.99))];
-        return new FrameStats(pid, name, fps, fps > 0 ? 1000 / fps : 0, p99 > 0 ? 1000 / p99 : 0);
+        var total = last - times[0];
+        var p999 = deltas[(int)Math.Min(deltas.Length - 1, Math.Floor(deltas.Length * 0.999))];
+        var recent = new double[Math.Min(RecentFrames, times.Count - 1)];
+        for (var i = 0; i < recent.Length; i++) { var at = times.Count - recent.Length + i; recent[i] = times[at] - times[at - 1]; }
+        return new FrameStats(pid, name, fps, fps > 0 ? 1000 / fps : 0, p99 > 0 ? 1000 / p99 : 0)
+        {
+            Low1 = deltas.Length >= MinFramesLow1 && p99 > 0 ? 1000 / p99 : null,
+            Low01 = deltas.Length >= MinFramesLow01 && p999 > 0 ? 1000 / p999 : null,
+            AverageFps = total > 0 ? (times.Count - 1) * 1000.0 / total : null,
+            Recent = recent,
+        };
     }
 
     /// <summary>Quadros do programa em primeiro plano (o jogo que está na tela), ignorando o próprio app.</summary>
-    public FrameStats? GetForegroundStats()
+    public FrameStats? GetForegroundStats() => GetForegroundSnapshot()?.Stats;
+
+    public FrameSnapshot? GetForegroundSnapshot()
     {
         var window = GetForegroundWindow();
         if (window == IntPtr.Zero) return null;
         GetWindowThreadProcessId(window, out var pid);
-        return pid != 0 && pid != Environment.ProcessId ? GetStats((int)pid) : null;
+        return pid != 0 && pid != Environment.ProcessId ? GetSnapshot((int)pid) : null;
     }
 
+    // O nome é pedido a cada atualização: guarda o do último processo em vez de abrir um handle toda vez
+    private sealed record CachedName(int Pid, long At, string Name);
+    private static CachedName? _lastName;
+
     private static string ProcessName(int pid)
+    {
+        var cached = _lastName;
+        if (cached is not null && cached.Pid == pid && Stopwatch.GetElapsedTime(cached.At).TotalSeconds < 10) return cached.Name;
+        var name = ReadProcessName(pid);
+        _lastName = new(pid, Stopwatch.GetTimestamp(), name);
+        return name;
+    }
+
+    private static string ReadProcessName(int pid)
     {
         try { using var p = Process.GetProcessById(pid); return p.ProcessName; }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { return pid.ToString(System.Globalization.CultureInfo.InvariantCulture); }

@@ -145,7 +145,7 @@ public sealed class ProfileStore
 /// <summary>Perfis iniciais (exemplos editáveis). Os processos são os executáveis oficiais dos jogos.</summary>
 public static class ProfileTemplates
 {
-    private static readonly string[] Competitive = { "game.mode", "game.dvr", "gpu.hags", "gpu.windowed", "input.mouseaccel", "power.qrz", "mm.responsiveness", "net.throttling", "cpu.priority", "sys.mmcss" };
+    private static readonly string[] Competitive = { "game.mode", "game.dvr", "gpu.hags", "gpu.windowed", "input.mouseaccel", "power.qrz", "cpu.priority", "sys.mmcss" };
 
     public static IEnumerable<UserProfile> All() => new[]
     {
