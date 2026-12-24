@@ -68,13 +68,27 @@ public partial class MainWindow
         return (chosen.Count, chosen.Sum(i => i.Mb), chosen.Sum(i => i.Cpu));
     }
 
+    /// <summary>Leituras do PC lado a lado, no mesmo formato do Início.</summary>
+    private static WrapPanel TurboReadings(params (string Label, string Value, string? Unit)[] items)
+    {
+        var row = new WrapPanel { Margin = new Thickness(0, AppearanceService.Space(4), 0, AppearanceService.Space(16)) };
+        foreach (var (label, value, unit) in items)
+        {
+            var reading = Reading(label, value, unit, 30).Panel;
+            reading.MinWidth = 180; reading.Margin = new Thickness(0, 0, 32, 8);
+            foreach (var text in reading.Children.OfType<TextBlock>().Concat(reading.Children.OfType<StackPanel>().SelectMany(p => p.Children.OfType<TextBlock>()))) text.Tag = Translator.SystemDataTag;
+            row.Children.Add(reading);
+        }
+        return row;
+    }
+
     // ================= Topo =================
     private Border TurboStartCard()
     {
         var panel = new StackPanel();
         var refresh = RoundIcon(Glyphs.Refresh, "Analisar de novo", () => { _turboError = null; if (!_turboLoading) _ = AnalyzeTurboAsync(); });
         refresh.IsEnabled = !_turboLoading;
-        panel.Children.Add(CardHeader(Glyphs.Speed, L("MODO TURBO", "TURBO MODE"), L("O PC só para o jogo", "Your PC, just for the game"), refresh, titleIsData: false));
+        panel.Children.Add(CardHeader(Glyphs.Speed, "", L("O PC só para o jogo", "Your PC, just for the game"), refresh, titleIsData: false));
         var intro = Raw(Label(L("Põe o segundo plano em economia, pausa serviços que podem esperar e troca o plano de energia. Ao desligar, ao fechar o jogo ou depois de uma queda, tudo volta como estava.",
             "Puts the background in efficiency mode, pauses services that can wait and switches the power plan. When you turn it off, close the game or after a crash, everything goes back as it was."), 13, true));
         intro.Margin = new Thickness(0, 10, 0, 14); intro.MaxWidth = 760; intro.HorizontalAlignment = HorizontalAlignment.Left;
@@ -84,12 +98,10 @@ public partial class MainWindow
 
         if (_turboAnalysis is { } a)
         {
-            var tiles = HomeGrid(180);
-            void Tile(string label, string value) { var t = StatTile(label); t.Value.Text = value; tiles.Children.Add(t.Card); }
-            Tile(L("RAM EM USO", "RAM IN USE"), $"{a.Measure.RamUsedGb:0.0} / {a.Measure.RamTotalGb:0} GB");
-            Tile("CPU", $"{a.Measure.CpuPercent:0}%");
-            Tile(L("PROCESSOS", "PROCESSES"), a.Measure.Processes.ToString());
-            panel.Children.Add(tiles);
+            panel.Children.Add(TurboReadings(
+                (L("Memória em uso", "Memory in use"), $"{a.Measure.RamUsedGb:0.0}", $"/ {a.Measure.RamTotalGb:0} GB"),
+                ("CPU", $"{a.Measure.CpuPercent:0}", "%"),
+                (L("Processos", "Processes"), a.Measure.Processes.ToString(), null)));
         }
         var start = IconButton(Glyphs.Rocket2, L("Ligar Turbo", "Turn Turbo on"), primary: true);
         start.IsEnabled = _turboAnalysis is not null && !_turboLoading;
@@ -148,19 +160,17 @@ public partial class MainWindow
     private Border TurboActiveCard(TurboJournal journal)
     {
         var panel = new StackPanel();
-        panel.Children.Add(CardHeader(Glyphs.Speed, L("MODO TURBO", "TURBO MODE"), journal.RecoveryPending ? L("Falta devolver uma parte", "Something still needs restoring") : L("Ligado", "On"),
+        panel.Children.Add(CardHeader(Glyphs.Speed, "", journal.RecoveryPending ? L("Falta devolver uma parte", "Something still needs restoring") : L("Ligado", "On"),
             Pill(journal.RecoveryPending ? "Restauração pendente" : L("Ativo", "Active"), journal.RecoveryPending ? "Warning" : "Success"), titleIsData: false));
         var since = Raw(Label(L("Desde ", "Since ") + journal.StartedAtUtc.ToLocalTime().ToString("t") + (journal.EndWithGame ? L(". Quando o jogo fechar, tudo volta sozinho.", ". When the game closes, everything goes back by itself.") : "."), 13, true));
         since.Margin = new Thickness(0, 10, 0, 14); panel.Children.Add(since);
 
         if (journal is { Before: { } before, After: { } after })
         {
-            var tiles = HomeGrid(200);
-            void Tile(string label, string from, string to) { var t = StatTile(label); t.Value.Text = $"{from} → {to}"; tiles.Children.Add(t.Card); }
-            Tile(L("RAM · ANTES → DEPOIS", "RAM · BEFORE → AFTER"), $"{before.RamUsedGb:0.0}", $"{after.RamUsedGb:0.0} GB");
-            Tile(L("CPU · ANTES → DEPOIS", "CPU · BEFORE → AFTER"), $"{before.CpuPercent:0}%", $"{after.CpuPercent:0}%");
-            Tile(L("PROCESSOS · ANTES → DEPOIS", "PROCESSES · BEFORE → AFTER"), before.Processes.ToString(), after.Processes.ToString());
-            panel.Children.Add(tiles);
+            panel.Children.Add(TurboReadings(
+                (L("Memória em uso", "Memory in use"), $"{after.RamUsedGb:0.0}", "GB · " + L("antes ", "was ") + $"{before.RamUsedGb:0.0}"),
+                ("CPU", $"{after.CpuPercent:0}", "% · " + L("antes ", "was ") + $"{before.CpuPercent:0}"),
+                (L("Processos", "Processes"), after.Processes.ToString(), L("antes ", "was ") + before.Processes)));
             var note = Raw(Label(L("Medido no PC inteiro, antes e logo depois. Economia muda quem usa a CPU primeiro, então o total pode quase não mudar; a RAM só cai ao fechar programas. Para saber o efeito no jogo, compare o 1% low em Overlay › Partidas.",
                 "Measured on the whole PC, before and right after. Efficiency mode changes who gets the CPU first, so the total may barely change; RAM only drops when programs close. To see the effect in the game, compare the 1% low in Overlay › Matches."), 12, true));
             note.Margin = new Thickness(0, 10, 0, 14); panel.Children.Add(note);
@@ -192,31 +202,33 @@ public partial class MainWindow
     {
         const int Few = 10;
         var panel = new StackPanel();
-        panel.Children.Add(CardHeader(Glyphs.Apps, L("PROGRAMAS", "PROGRAMS"), L("O que está usando o PC agora", "What is using your PC now"), null, titleIsData: false));
+        panel.Children.Add(CardHeader(Glyphs.Apps, "", L("O que está usando o PC agora", "What is using your PC now"), null, titleIsData: false));
         var intro = Raw(Label(L("Economia deixa o programa aberto, mas o jogo passa na frente. Fechar libera a memória; o app pede com educação e nunca força uma janela que esteja perguntando se quer salvar.",
             "Efficiency keeps the program open, but the game goes first. Close frees its memory; the app asks politely and never forces a window that is asking you to save."), 12.5, true));
         intro.Margin = new Thickness(0, 8, 0, 12); panel.Children.Add(intro);
         if (analysis.EcoDisabledBySystem) panel.Children.Add(TurboNotice("Warning", L("O Power Throttling está desligado neste PC: vale só a prioridade menor, não o modo de economia. Veja o Raio-X abaixo.", "Power Throttling is off on this PC: only the lower priority applies, not efficiency mode. See the X-ray below.")));
         if (analysis.Items.Count == 0) panel.Children.Add(EmptyState(Glyphs.Check, L("Nada pesado em segundo plano", "Nothing heavy in the background"), L("O que está aberto usa pouco ou é protegido.", "What is open uses little or is protected.")));
+        var first = true;
         foreach (var item in _turboShowAll ? analysis.Items : analysis.Items.Take(Few))
         {
             var action = _turboPrograms.GetValueOrDefault(item.Key);
-            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+            var row = new DockPanel { Margin = new Thickness(0, 10, 0, 10) };
             var canClose = item.Verdict == TurboVerdict.Allowed;
-            FrameworkElement right = canClose
-                ? Segmented(new[] { L("Economia", "Efficiency"), L("Fechar", "Close") }, action == TurboAction.Close ? 1 : action == TurboAction.Eco ? 0 : -1, i => { _turboPrograms[item.Key] = i == 1 ? TurboAction.Close : TurboAction.Eco; KeepScroll(ShowTurbo); })
-                : Pill(L("Só economia", "Efficiency only"), "Info");
+            // Uma escolha só por programa: deixar como está, pôr em economia ou fechar
+            var labels = canClose ? new[] { L("Manter", "Keep"), L("Economia", "Efficiency"), L("Fechar", "Close") } : new[] { L("Manter", "Keep"), L("Economia", "Efficiency") };
+            FrameworkElement right = Segmented(labels, action == TurboAction.Close ? 2 : action == TurboAction.Eco ? 1 : 0,
+                i => { _turboPrograms[item.Key] = i == 2 ? TurboAction.Close : i == 1 ? TurboAction.Eco : TurboAction.None; KeepScroll(ShowTurbo); });
+            System.Windows.Automation.AutomationProperties.SetName(right, item.Name);
             right.Margin = new Thickness(12, 0, 0, 0); right.VerticalAlignment = VerticalAlignment.Center;
             DockPanel.SetDock(right, Dock.Right); row.Children.Add(right);
             var texts = new StackPanel();
             var name = Raw(Label(item.Name, 13.5)); name.FontWeight = FontWeights.SemiBold; name.Margin = new Thickness(0);
             var usage = Raw(Label($"{Mb(item.Mb)} · {item.Cpu:0.0}% CPU · {item.Processes.Count} {(item.Processes.Count == 1 ? L("processo", "process") : L("processos", "processes"))}" + (item.Reason.Length > 0 ? " · " + Tr(item.Reason) : "") + (item.UsingAudio ? " · " + L("usando som agora", "using audio now") : ""), 12, true)); usage.Margin = new Thickness(0, 1, 0, 0);
             texts.Children.Add(name); texts.Children.Add(usage);
-            var check = new CheckBox { Content = texts, IsChecked = action != TurboAction.None, Margin = new Thickness(0), ToolTip = item.Path };
-            check.SetResourceReference(StyleProperty, "SwitchCheckBox");
-            check.Checked += (_, _) => { _turboPrograms[item.Key] = TurboAction.Eco; KeepScroll(ShowTurbo); };
-            check.Unchecked += (_, _) => { _turboPrograms[item.Key] = TurboAction.None; KeepScroll(ShowTurbo); };
-            row.Children.Add(check);
+            texts.ToolTip = item.Path; texts.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(texts);
+            if (!first) panel.Children.Add(Hairline());
+            first = false;
             panel.Children.Add(row);
         }
         if (analysis.Items.Count > Few)
@@ -232,7 +244,7 @@ public partial class MainWindow
     private Border TurboOptionsCard(TurboAnalysis analysis)
     {
         var panel = new StackPanel();
-        panel.Children.Add(CardHeader(Glyphs.Services, L("SERVIÇOS E OPÇÕES", "SERVICES AND OPTIONS"), L("O que mais o Turbo faz", "What else Turbo does"), null, titleIsData: false));
+        panel.Children.Add(CardHeader(Glyphs.Services, "", L("O que mais o Turbo faz", "What else Turbo does"), null, titleIsData: false));
         panel.Children.Add(new Border { Height = AppearanceService.Space(10) });
         CheckBox Option(string title, string detail, bool value, Action<bool> set, bool enabled = true)
         {
@@ -240,16 +252,16 @@ public partial class MainWindow
             var t = Label(title, 13.5); t.FontWeight = FontWeights.SemiBold; t.Margin = new Thickness(0);
             var d = Label(detail, 12, true); d.Margin = new Thickness(0, 1, 0, 0);
             texts.Children.Add(t); texts.Children.Add(d);
-            var box = new CheckBox { Content = texts, IsChecked = value && enabled, IsEnabled = enabled, Margin = new Thickness(0, 0, 0, 10) };
+            var box = new CheckBox { Content = texts, IsChecked = value && enabled, IsEnabled = enabled, Margin = new Thickness(0, 10, 0, 10) };
             box.SetResourceReference(StyleProperty, "SwitchCheckBox");
             box.Checked += (_, _) => { set(true); UpdateTurboSummary(); };
             box.Unchecked += (_, _) => { set(false); UpdateTurboSummary(); };
+            if (panel.Children.Count > 2) panel.Children.Add(Hairline());
             panel.Children.Add(box);
             return box;
         }
         foreach (var s in analysis.Services)
             Option(s.Service.Title, s.HasRunningDependents ? "Outro serviço em uso depende dele, então não pode ser pausado." : s.Service.Description, _turboServices.Contains(s.Service.Name), v => { if (v) _turboServices.Add(s.Service.Name); else _turboServices.Remove(s.Service.Name); }, !s.HasRunningDependents);
-        if (analysis.Services.Count > 0) panel.Children.Add(Hairline());
         Option("Plano de energia de desempenho", analysis.PowerPlanTarget is null ? analysis.PowerPlanNote ?? "" : "O plano atual volta ao desligar o Turbo.", _turboPlan, v => _turboPlan = v, analysis.PowerPlanTarget is not null);
         Option("Desligar o Turbo quando o jogo fechar", "Reconhece os jogos da Biblioteca e dos Perfis.", _turboEndWithGame, v => _turboEndWithGame = v);
         Option("Reabrir o que foi fechado", "Ao devolver tudo, abre de novo os programas que o Turbo fechou.", _turboReopen, v => _turboReopen = v);
@@ -262,7 +274,7 @@ public partial class MainWindow
     {
         var panel = new StackPanel();
         var attention = findings.Count(f => f.Tone == XrayTone.Attention);
-        panel.Children.Add(CardHeader(Glyphs.Diagnostic, L("RAIO-X DO JOGO", "GAME X-RAY"), attention == 0 ? L("Nada segurando o jogo neste PC", "Nothing holding the game back on this PC") : L("O que pode segurar o jogo neste PC", "What may hold the game back on this PC"),
+        panel.Children.Add(CardHeader(Glyphs.Diagnostic, "", attention == 0 ? L("Raio-X do jogo: nada segurando este PC", "Game X-ray: nothing holding the game back on this PC") : L("Raio-X do jogo: o que pode segurar este PC", "Game X-ray: what may hold the game back on this PC"),
             attention == 0 ? null : Pill(L($"{attention} para ver", $"{attention} to check"), "Warning"), titleIsData: false));
         panel.Children.Add(new Border { Height = AppearanceService.Space(10) });
         foreach (var f in findings)
@@ -291,7 +303,7 @@ public partial class MainWindow
         var panel = new StackPanel();
         var toggle = ChevronButton(_turboShowProtected ? L("Esconder", "Hide") : L("Ver lista", "See list"));
         toggle.Click += (_, _) => { _turboShowProtected = !_turboShowProtected; KeepScroll(ShowTurbo); };
-        panel.Children.Add(CardHeader(Glyphs.Shield, L("PROTEGIDOS", "PROTECTED"), L($"{analysis.Protected.Count} programas que o Turbo nunca toca", $"{analysis.Protected.Count} programs Turbo never touches"), toggle, titleIsData: false));
+        panel.Children.Add(CardHeader(Glyphs.Shield, "", L($"{analysis.Protected.Count} programas que o Turbo nunca toca", $"{analysis.Protected.Count} programs Turbo never touches"), toggle, titleIsData: false));
         var intro = Raw(Label(L("Windows, segurança, anti-cheats, áudio, drivers, jogos, voz, transmissão, terminais e trabalho não salvo.", "Windows, security, anti-cheats, audio, drivers, games, voice, streaming, terminals and unsaved work."), 12.5, true));
         intro.Margin = new Thickness(0, 8, 0, 0); panel.Children.Add(intro);
         if (_turboShowProtected)

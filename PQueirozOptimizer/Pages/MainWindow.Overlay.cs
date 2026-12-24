@@ -26,7 +26,7 @@ public partial class MainWindow
 
     /// <summary>Números de exemplo da prévia, sempre identificados como exemplo na tela.</summary>
     private static readonly OverlayReading OverlaySample = new(
-        new FrameStats(0, "jogo", 144, 6.9, 118)
+        new FrameStats(0, "Jogo", 144, 6.9, 118)
         {
             Low1 = 118, Low01 = 83, AverageFps = 139,
             Recent = Enumerable.Range(0, 180).Select(i => i is 62 or 141 ? 21.0 : i % 37 == 0 ? 12.5 : 6.9 + Math.Sin(i / 5.0) * 0.9).ToArray(),
@@ -113,7 +113,7 @@ public partial class MainWindow
         toggle.Margin = new Thickness(0);
         toggle.Click += (_, _) => ToggleOverlay();
         actions.Children.Add(toggle);
-        panel.Children.Add(CardHeader(Glyphs.Monitor, L("CONTADOR DE FPS", "FPS COUNTER"), L("Overlay no jogo", "In-game overlay"), actions, titleIsData: false));
+        panel.Children.Add(CardHeader(Glyphs.Monitor, "", L("Overlay no jogo", "In-game overlay"), actions, titleIsData: false));
 
         // Palco: representa a tela do jogo. Arrastar aqui também define a posição
         var stage = new Canvas { ClipToBounds = true, Height = 300, Cursor = Cursors.SizeAll };
@@ -224,9 +224,9 @@ public partial class MainWindow
             var sample = look.Clone(); sample.Scale = Math.Min(1, look.Scale);
             var view = new OverlayView(sample) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             view.Update(OverlaySample);
-            // O vertical é alto demais para caber inteiro: mostra o começo em tamanho legível em vez de encolher tudo
+            // O vertical é alto demais para caber inteiro: cabe na largura e mostra só o começo
             if (look.Layout == "Vertical") view.VerticalAlignment = VerticalAlignment.Top;
-            var box = new Border { Height = 130, ClipToBounds = true, Background = StageBrush(_overlayLightStage), Padding = new Thickness(10, 10, 10, look.Layout == "Vertical" ? 0 : 10), Child = look.Layout == "Vertical" ? view : new Viewbox { Child = view, StretchDirection = StretchDirection.DownOnly }, Margin = new Thickness(0, 0, 0, 12) };
+            var box = new Border { Height = 130, ClipToBounds = true, Background = StageBrush(_overlayLightStage), Padding = new Thickness(10, 10, 10, look.Layout == "Vertical" ? 0 : 10), Child = look.Layout == "Vertical" ? new StackPanel { Children = { new Viewbox { Child = view, StretchDirection = StretchDirection.DownOnly } } } : new Viewbox { Child = view, StretchDirection = StretchDirection.DownOnly }, Margin = new Thickness(0, 0, 0, 12) };
             box.SetResourceReference(Border.CornerRadiusProperty, "InsetRadius");
             stack.Children.Add(box);
             var t = Label(title, 14); t.FontWeight = FontWeights.SemiBold; t.Margin = new Thickness(0);
@@ -239,7 +239,7 @@ public partial class MainWindow
         root.Children.Add(grid);
 
         var more = new StackPanel();
-        more.Children.Add(CardHeader(Glyphs.Settings, L("COMPORTAMENTO", "BEHAVIOR"), L("Atalhos e abertura", "Shortcuts and startup"), null, titleIsData: false));
+        more.Children.Add(CardHeader(Glyphs.Settings, "", L("Atalhos e abertura", "Shortcuts and startup"), null, titleIsData: false));
         more.Children.Add(new Border { Height = AppearanceService.Space(12) });
         var document = OverlayController.Document;
         more.Children.Add(SettingRow(L("Mostrar ou ocultar", "Show or hide"), L("Funciona dentro do jogo. Clique e aperte a combinação; Delete remove.", "Works inside the game. Click and press the combination; Delete removes it."),
@@ -329,12 +329,13 @@ public partial class MainWindow
     private UIElement OverlayMetricsCard()
     {
         var panel = new StackPanel();
-        panel.Children.Add(CardHeader(Glyphs.Sliders, L("MÉTRICAS", "METRICS"), L("O que aparece e em que ordem", "What shows and in which order"), null, titleIsData: false));
+        panel.Children.Add(CardHeader(Glyphs.Sliders, "", L("O que aparece e em que ordem", "What shows and in which order"), null, titleIsData: false));
         panel.Children.Add(new Border { Height = AppearanceService.Space(10) });
         for (var i = 0; i < _overlayDraft.Metrics.Count; i++)
         {
             var index = i; var item = _overlayDraft.Metrics[i]; var metric = OverlayMetrics.Find(item.Id)!;
-            var row = new DockPanel { Margin = new Thickness(0, 3, 0, 3) };
+            if (i > 0) panel.Children.Add(Hairline());
+            var row = new DockPanel { Margin = new Thickness(0, 8, 0, 8) };
             var move = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             void Move(int to) => EditOverlay(s => { var m = s.Metrics[index]; s.Metrics.RemoveAt(index); s.Metrics.Insert(to, m); }, rebuild: true);
             var up = RoundIcon(Glyphs.ChevronUp, "Subir", () => Move(index - 1)); up.IsEnabled = index > 0;
@@ -365,7 +366,7 @@ public partial class MainWindow
     private UIElement OverlayLookCard()
     {
         var panel = new StackPanel();
-        panel.Children.Add(CardHeader(Glyphs.Palette, L("APARÊNCIA", "LOOK"), L("Formato, texto e cores", "Shape, text and colors"), null, titleIsData: false));
+        panel.Children.Add(CardHeader(Glyphs.Palette, "", L("Formato, texto e cores", "Shape, text and colors"), null, titleIsData: false));
         panel.Children.Add(new Border { Height = AppearanceService.Space(12) });
         panel.Children.Add(SettingRow(L("Formato", "Layout"), L("Compacto destaca o FPS; Horizontal vira uma barra fina.", "Compact highlights FPS; Horizontal becomes a thin bar."),
             Segmented(new[] { L("Compacto", "Compact"), "Vertical", "Horizontal" }, Array.IndexOf(OverlaySettings.Layouts, _overlayDraft.Layout), i => EditOverlay(s => s.Layout = OverlaySettings.Layouts[i], rebuild: true))));
@@ -450,7 +451,7 @@ public partial class MainWindow
     private UIElement OverlayPositionCard()
     {
         var panel = new StackPanel();
-        panel.Children.Add(CardHeader(Glyphs.Monitor, L("POSIÇÃO", "POSITION"), L("Onde o overlay fica", "Where the overlay sits"), null, titleIsData: false));
+        panel.Children.Add(CardHeader(Glyphs.Monitor, "", L("Onde o overlay fica", "Where the overlay sits"), null, titleIsData: false));
         panel.Children.Add(new Border { Height = AppearanceService.Space(12) });
         var pad = new UniformGrid { Rows = 3, Columns = 3, Width = 168, Height = 102 };
         foreach (var anchor in new[] { "TopLeft", "TopCenter", "TopRight", "MiddleLeft", "", "MiddleRight", "BottomLeft", "BottomCenter", "BottomRight" })
@@ -497,7 +498,7 @@ public partial class MainWindow
     {
         var panel = new StackPanel();
         var games = OverlayController.Document.Games;
-        panel.Children.Add(CardHeader(Glyphs.Game, L("POR JOGO", "PER GAME"), L("Uma configuração para cada jogo", "One setup for each game"), null, titleIsData: false));
+        panel.Children.Add(CardHeader(Glyphs.Game, "", L("Uma configuração para cada jogo", "One setup for each game"), null, titleIsData: false));
         var intro = Raw(Label(L("Quando o jogo vai para a frente, o overlay troca sozinho para a configuração dele. Os outros jogos usam a padrão.", "When the game comes to the front, the overlay switches to its setup by itself. Other games use the default."), 12.5, true));
         intro.Margin = new Thickness(0, 8, 0, 14); panel.Children.Add(intro);
 
@@ -561,7 +562,7 @@ public partial class MainWindow
         var matches = MatchStore.Default.List();
         FrameworkElement? clear = null;
         if (matches.Count > 0) clear = RoundIcon(Glyphs.Delete, "Apagar partidas", () => { if (Msg("Apagar o resumo de todas as partidas?", "Partidas", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes) { MatchStore.Default.Clear(); KeepScroll(ShowOverlay); } });
-        panel.Children.Add(CardHeader(Glyphs.AreaChart, L("PARTIDAS", "MATCHES"), L("Como o jogo rodou de verdade", "How the game really ran"), clear, titleIsData: false));
+        panel.Children.Add(CardHeader(Glyphs.AreaChart, "", L("Como o jogo rodou de verdade", "How the game really ran"), clear, titleIsData: false));
         var intro = Raw(Label(L("Com o overlay ligado, cada jogo em tela cheia por mais de 2 minutos vira um resumo ao fechar. Fica só neste PC.", "With the overlay on, every fullscreen game played for over 2 minutes becomes a summary when it closes. It stays on this PC."), 12.5, true));
         intro.Margin = new Thickness(0, 8, 0, 8); panel.Children.Add(intro);
         panel.Children.Add(OverlaySwitch(L("Registrar partidas", "Record matches"), OverlayController.Document.RecordMatches, v => { OverlayController.Document.RecordMatches = v; OverlayController.Save(); }));

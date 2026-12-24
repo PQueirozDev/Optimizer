@@ -102,7 +102,8 @@ public partial class MainWindow
         var t = new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = title, Margin = new Thickness(0, 2, 0, 0) };
         if (titleIsData) t.Tag = Translator.SystemDataTag;
         t.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-        texts.Children.Add(l); texts.Children.Add(t);
+        if (label.Length > 0) texts.Children.Add(l);
+        texts.Children.Add(t);
         dock.Children.Add(texts);
         return dock;
     }
