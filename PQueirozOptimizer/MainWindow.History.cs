@@ -116,7 +116,13 @@ public partial class MainWindow
                 var items = json.RootElement.GetProperty("Itens").EnumerateArray().ToArray();
                 var revert = DangerButton(Glyphs.Undo, "Restaurar configurações");
                 revert.IsEnabled = items.Length > 0;
-                revert.Click += async (_, _) => await RunLiveAsync("reverter");
+                revert.Click += async (_, _) =>
+                {
+                    // Volta tudo de uma vez: pergunta antes (o "Desfazer" de cada linha mexe só naquele ajuste)
+                    if (Msg("Restaurar todas as configurações deste backup? Os ajustes listados voltam ao valor anterior; os itens não reversíveis ficam como estão.", "Restaurar configurações",
+                        MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                    await RunLiveAsync("reverter");
+                };
                 var rows = new List<UIElement>
                 {
                     BenchRow(Glyphs.Shield, "Backup pendente: " + json.RootElement.GetProperty("Nome").GetString(),
@@ -134,7 +140,7 @@ public partial class MainWindow
     }
 
     /// <summary>Backups já arquivados (os 10 mais recentes): o que foi aplicado e o que já voltou.</summary>
-    private static List<HistoryEvent> ArchivedEvents(string latest)
+    private static List<HistoryEvent> ArchivedEvents(string latest, List<string> unread)
     {
         var events = new List<HistoryEvent>();
         try
@@ -152,15 +158,16 @@ public partial class MainWindow
                     var at = DateTime.TryParse(written, CultureInfo.GetCultureInfo("pt-BR"), DateTimeStyles.AssumeLocal, out var parsed) ? parsed : File.GetLastWriteTime(path);
                     events.Add(new(at, () => HistoryRow(at, Tr(name), Tr(reverted ? "Aplicado nesta data e já revertido" : "Backup arquivado"), "MutedBrush")));
                 }
-                catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException) { }
+                // Um arquivo ruim não esconde os outros, mas a página avisa que ele ficou de fora
+                catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or IOException or UnauthorizedAccessException) { unread.Add(Path.GetFileName(path)); }
             }
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { unread.Add(ex.Message); }
         return events;
     }
 
     /// <summary>Execuções da Otimização inteligente (as 10 mais recentes): objetivo e quantos ajustes o Windows confirmou.</summary>
-    private List<HistoryEvent> SmartRunEvents()
+    private List<HistoryEvent> SmartRunEvents(List<string> unread)
     {
         try
         {
@@ -176,11 +183,20 @@ public partial class MainWindow
                 var list = HomeText(Tr("Não confirmados:") + " " + string.Join(", ", run.NotVerified.Select(id => Tr(TweakCatalog.Find(id)?.Name ?? id))), 13, "TextSecondaryBrush", wrap: true);
                 list.Margin = new Thickness(56, 0, 0, AppearanceService.Space(12)); list.Visibility = Visibility.Collapsed;
                 block.Children.Add(list);
-                toggle.Click += (_, _) => list.Visibility = list.IsVisible ? Visibility.Collapsed : Visibility.Visible;
+                void ShowDetails(bool open)
+                {
+                    list.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+                    var action = Tr(open ? "Ocultar" : "Detalhes");
+                    toggle.Content = action;
+                    System.Windows.Automation.AutomationProperties.SetName(toggle, action + ": " + Tr("Otimização inteligente"));
+                    System.Windows.Automation.AutomationProperties.SetItemStatus(toggle, Tr(open ? "Aberto" : "Fechado"));
+                }
+                ShowDetails(false);
+                toggle.Click += (_, _) => ShowDetails(list.Visibility != Visibility.Visible);
                 return block;
             })).ToList();
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return new(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { unread.Add(Tr("Otimização inteligente") + ": " + ex.Message); return new(); }
     }
 
     /// <summary>O que as páginas do app mudaram por conta própria; o Desfazer abre a página que sabe restaurar cada item.</summary>
@@ -204,7 +220,14 @@ public partial class MainWindow
         root.Children.Add(Mark(PendingBackupCard(latest), "history.backup"));
 
         // Linha do tempo: tudo o que mudou, agrupado por dia (o mais recente primeiro)
-        var events = SmartRunEvents().Concat(ArchivedEvents(latest)).Concat(AppChangeEvents()).ToList();
+        var unread = new List<string>();
+        var events = SmartRunEvents(unread).Concat(ArchivedEvents(latest, unread)).Concat(AppChangeEvents()).ToList();
+        if (unread.Count > 0)
+        {
+            var notice = HomeText(Tr("Parte do histórico não pôde ser lida:") + " " + string.Join(" · ", unread), 13, "WarningBrush", wrap: true);
+            notice.Margin = new Thickness(0, AppearanceService.Space(12), 0, 0);
+            root.Children.Add(notice);
+        }
         foreach (var day in events.Where(e => e.At is not null).GroupBy(e => e.At!.Value.Date).OrderByDescending(g => g.Key))
         {
             var heading = GroupTitle(HistoryDay(day.Key));
@@ -259,6 +282,8 @@ public partial class MainWindow
         var itemStyle = new Style(typeof(ListBoxItem), (Style)FindResource(typeof(ListBoxItem)));
         itemStyle.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
         itemStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(6, 0, 6, 0)));
+        // Sem nome próprio, o leitor de tela leria o nome do tipo em cada linha
+        itemStyle.Setters.Add(new Setter(System.Windows.Automation.AutomationProperties.NameProperty, new System.Windows.Data.Binding(nameof(ActivityEntry.Message))));
         logRows.ItemContainerStyle = itemStyle;
         logRows.ItemTemplate = (DataTemplate)System.Windows.Markup.XamlReader.Parse("""
             <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"

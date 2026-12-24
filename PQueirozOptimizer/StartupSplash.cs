@@ -158,8 +158,9 @@ public static class StartupSplash
     private static DoubleAnimation Ease(double? from, double to, double ms, double beginMs = 0, IEasingFunction? easing = null) =>
         new(to, TimeSpan.FromMilliseconds(ms)) { From = from, BeginTime = TimeSpan.FromMilliseconds(beginMs), EasingFunction = easing ?? Motion.Ease };
 
-    // As mesmas fontes de Themes/Tokens.xaml, criadas aqui porque esta thread não lê os recursos do app
-    private const string Fonts = "pack://application:,,,/Qrztweaks;component/Assets/Fonts/";
+    // As mesmas fontes de Themes/Tokens.xaml, criadas aqui porque esta thread não lê os recursos do app. O endereço vai em
+    // separado: dentro do nome, as vírgulas de "application:,,," seriam lidas como divisão entre famílias
+    private static FontFamily AppFont(string names) => new(new Uri("pack://application:,,,/"), "/Qrztweaks;component/Assets/Fonts/#" + names);
 
     private static Window Build(Palette p, string version, string firstStatus)
     {
@@ -170,8 +171,8 @@ public static class StartupSplash
             ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true, ShowActivated = false,
             WindowStartupLocation = WindowStartupLocation.CenterScreen, Title = "Qrztweaks", Tag = p.Animations, UseLayoutRounding = true,
         };
-        var ui = new FontFamily(Fonts + "#Geist, Segoe UI Variable Text, Segoe UI");
-        var mono = new FontFamily(Fonts + "#Geist Mono, Cascadia Mono, Consolas");
+        var ui = AppFont("Geist, Segoe UI Variable Text, Segoe UI");
+        var mono = AppFont("Geist Mono, Cascadia Mono, Consolas");
         TextBlock Line(string text, double size, Color color, FontFamily font, FontWeight weight) =>
             new() { Text = text, FontSize = size, Foreground = Frozen(color), FontFamily = font, FontWeight = weight, VerticalAlignment = VerticalAlignment.Center };
 

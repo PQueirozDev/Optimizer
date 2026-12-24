@@ -94,7 +94,7 @@ public partial class MainWindow
             _customizeSearch = query;
             noResults.Visibility = OptFilter(groups, query) == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
-        root.Children.Add(OptToolbar(SectionHeader("Ajustes do dia a dia, aplicados na hora", "Cada interruptor mostra como o Windows está agora. Para voltar, é só trocar de novo."),
+        root.Children.Add(OptToolbar(SectionHeader("Ajustes do dia a dia, aplicados na hora", "Cada interruptor mostra como o Windows está agora. As mudanças não passam pela revisão de otimizações: para voltar, é só desligar de novo. As marcadas como recomendadas deixam o Windows mais prático e melhor para jogos."),
             OptSearch(_customizeSearch, "Barra de tarefas, mouse, drivers…", Filter)));
         root.Children.Add(noResults);
 

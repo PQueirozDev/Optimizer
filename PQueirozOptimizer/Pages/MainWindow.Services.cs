@@ -93,7 +93,7 @@ public partial class MainWindow
         {
             if (_operationRunning || PendingSystemMutations > 0) { OperationStatus.Text = "Aguarde a operação em andamento."; return; }
             var off = ServiceGroupsService.Groups.Where(ServiceGroupsService.IsDisabled).ToList();
-            if (off.Count == 0 || Msg(Tr("Restaurar os serviços destes grupos ao estado de antes?") + "\n\n• " + string.Join("\n• ", off.Select(g => $"{Tr(g.Name)} ({string.Join(", ", ServiceGroupsService.Existing(g))})")),
+            if (off.Count == 0 || Msg(Tr("Restaurar os serviços destes grupos ao estado de antes?") + "\n\n• " + string.Join("\n• ", off.Select(g => $"{Tr(g.Name)} ({string.Join(", ", ServiceGroupsService.Existing(g))})" + (g.Warning != null ? "\n   " + Tr("Enquanto desligado:") + " " + Tr(g.Warning) : ""))),
                     "Restaurar todos", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             // Um grupo com falha não impede os outros; o que não voltou continua no backup para tentar de novo
             var failures = new List<string>();
@@ -152,7 +152,7 @@ public partial class MainWindow
             : $"Parados: {string.Join(", ", stopped.Select(s => s.Name))}. Use \"Iniciar\" antes da verificação. Para não pará-los de novo, use a otimização \"Avançada sem parar serviços\" e desmarque SysMain e Telemetria no Modo Jogo.", stopped.Count == 0 ? "Success" : "Warning");
         notice.Margin = new Thickness(0, 12, 0, 12);
         root.Children.Add(notice);
-        root.Children.Add(RowList(checkedStates.Select(state => ServiceStateRow(state, states))));
+        root.Children.Add(RowList(checkedStates.Select(state => ServiceStateRow(state, states, verified: true))));
 
         var others = new List<OptListGroup>();
         var search = OptSearch(_servicesSearch, "Buscar serviço…", query => { _servicesSearch = query; OptFilter(others, query); });
@@ -167,7 +167,7 @@ public partial class MainWindow
         return root;
     }
 
-    private Grid ServiceStateRow(ServiceState state, ServiceStateService states)
+    private Grid ServiceStateRow(ServiceState state, ServiceStateService states, bool verified = false)
     {
         var startLabel = state.StartType switch { "auto" => "Automático", "delayed-auto" => "Automático (atrasado)", "disabled" => "Desativado", "demand" => "Manual", _ => state.StartType };
         var right = new List<FrameworkElement>();
@@ -193,6 +193,14 @@ public partial class MainWindow
             };
             right.Add(action);
         }
-        return OptSystemRow(BenchRow(null, state.DisplayName, state.Exists ? $"{state.Name} · Início: {startLabel}" : $"{state.Name} · Não existe neste Windows", right.ToArray()));
+        // Serviço da verificação parado: marca de aviso à esquerda e o risco por escrito, além do selo
+        var atRisk = verified && state.Exists && !state.Running;
+        var row = OptSystemRow(BenchRow(verified ? atRisk ? Glyphs.Warning : state.Exists ? Glyphs.Check : Glyphs.Info : null, state.DisplayName, state.Exists ? $"{state.Name} · Início: {startLabel}" : $"{state.Name} · Não existe neste Windows", right.ToArray()));
+        if (atRisk)
+        {
+            ((TextBlock)row.Children[0]).SetResourceReference(TextBlock.ForegroundProperty, "WarningBrush");
+            OptRowTexts(row).Children.Add(Text("Parado, pode reprovar o PC na verificação.", 13, "WarningBrush", wrap: true));
+        }
+        return row;
     }
 }

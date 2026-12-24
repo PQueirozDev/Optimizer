@@ -83,8 +83,22 @@ public sealed class CompactMonitorWindow : Window
         ContextMenu = Menu();
 
         Action<HardwareSample> onSample = s => Dispatcher.BeginInvoke(() => Update(s));
-        HardwareMonitorService.Shared.Sampled += onSample;
-        Closed += (_, _) => { HardwareMonitorService.Shared.Sampled -= onSample; Save(); };
+        // Minimizada (ou fechada), a janela sai do monitor: sem ninguém ouvindo, ele não lê o hardware à toa
+        var listening = false;
+        void Listen(bool on)
+        {
+            if (listening == on) return;
+            listening = on;
+            if (on) HardwareMonitorService.Shared.Sampled += onSample; else HardwareMonitorService.Shared.Sampled -= onSample;
+        }
+        Listen(true);
+        StateChanged += (_, _) =>
+        {
+            var visible = WindowState != WindowState.Minimized;
+            if (visible) _tick = 0; // ao voltar, relê também o objetivo e o Modo Jogo
+            Listen(visible);
+        };
+        Closed += (_, _) => { Listen(false); Save(); };
         if (HardwareMonitorService.Shared.Latest is { } latest) Update(latest);
     }
 
@@ -115,13 +129,14 @@ public sealed class CompactMonitorWindow : Window
         _ramBar.Value = s.Ram; _ram.Text = $"{s.Ram:0}%";
         _fps.Text = _liveFps() is { } f ? $"{f:0}" : "--";
         _fps.ToolTip = Translator.Tr("FPS só aparece durante uma captura do Laboratório de desempenho com o PresentMon.");
-        var session = GamingService.ActiveSession();
-        _game.Text = Translator.Tr(session is null ? "Modo Jogo desligado" : session.RecoveryPending ? "Modo Jogo: restauração pendente" : "Modo Jogo ativo");
         // A temperatura já vem na leitura do monitor (NVML): abrir o nvidia-smi a cada 3 s era trabalho repetido
         _temp.Text = s.GpuTempC is { } c ? $"{c:0} °C" : "--";
         _temp.ToolTip = s.GpuTempC is null ? Translator.Tr("Sem sensor de temperatura disponível (só GPUs NVIDIA pelo driver).") : null;
-        // O objetivo vem de um arquivo: relido a cada 10 s, não a cada leitura
-        if (_tick++ % 10 == 0) _profile.Text = Translator.Tr("Objetivo: ") + _profileName();
+        // O objetivo e a sessão do Modo Jogo vêm de arquivos: relidos a cada 10 leituras
+        if (_tick++ % 10 != 0) return;
+        _profile.Text = Translator.Tr("Objetivo: ") + _profileName();
+        var session = GamingService.ActiveSession();
+        _game.Text = Translator.Tr(session is null ? "Modo Jogo desligado" : session.RecoveryPending ? "Modo Jogo: restauração pendente" : "Modo Jogo ativo");
     }
 
     private static bool OnScreen(double left, double top) =>

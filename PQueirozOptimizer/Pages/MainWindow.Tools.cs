@@ -167,22 +167,6 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>Cabeçalho dos cartões de destaque: ícone, título, status e descrição.</summary>
-    private StackPanel FeatureHeader(string glyph, string tone, string title, string description, string status, string statusTone)
-    {
-        var panel = new StackPanel();
-        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 12), LastChildFill = false };
-        var badge = Pill(status, statusTone); DockPanel.SetDock(badge, Dock.Right); badge.VerticalAlignment = VerticalAlignment.Top;
-        head.Children.Add(badge);
-        head.Children.Add(IconChip(glyph, tone, 40));
-        panel.Children.Add(head);
-        var t = Label(title, 16); t.FontWeight = FontWeights.SemiBold; t.Margin = new Thickness(0, 0, 0, 4);
-        panel.Children.Add(t);
-        var d = Label(description, 13, true); d.Margin = new Thickness(0); d.LineHeight = 20;
-        panel.Children.Add(d);
-        return panel;
-    }
-
     private bool IsAllBlackTaskbarActive()
     {
         try

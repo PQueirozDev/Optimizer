@@ -36,7 +36,7 @@ public partial class MainWindow
         }
         run.Click += async (_, _) =>
         {
-            if (Msg($"O driver de vídeo atual será removido e o PC vai reiniciar sozinho. Depois de entrar no Windows, o instalador \"{Path.GetFileName(_cleanInstaller)}\" abre automaticamente.\n\nSalve seus trabalhos e feche os programas. Continuar?",
+            if (Msg(Tr("O app tenta criar um ponto de restauração antes. Se o Windows recusar, a remoção continua.") + "\n\n" + Tr($"O driver de vídeo atual será removido e o PC vai reiniciar sozinho. Depois de entrar no Windows, o instalador \"{Path.GetFileName(_cleanInstaller)}\" abre automaticamente.\n\nSalve seus trabalhos e feche os programas. Continuar?"),
                     "Instalação limpa de driver", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             var progress = new Progress<string>(line => { OperationStatus.Text = line; _log.Write("INFO", line); });
             await ExecuteTrackedAsync("Instalação limpa de driver", async _ =>
@@ -61,7 +61,7 @@ public partial class MainWindow
         {
             OptNumberedRow(1, "Baixe o driver novo", gpu == default ? "Nenhuma placa de vídeo reconhecida." : $"Placa detectada: {gpu.Name}", site),
             second,
-            OptNumberedRow(3, "Remova e reinstale", ddu is null ? "Ponto de restauração, DDU, reinício e instalação. O DDU será baixado antes." : "Ponto de restauração, DDU, reinício e instalação.", run),
+            OptNumberedRow(3, "Remova e reinstale", ddu is null ? "Tentativa de ponto de restauração, DDU, reinício e instalação. O DDU será baixado antes." : "Tentativa de ponto de restauração, DDU, reinício e instalação.", run),
         }));
     }
 }

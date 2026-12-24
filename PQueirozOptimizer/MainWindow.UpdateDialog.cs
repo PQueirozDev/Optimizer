@@ -108,6 +108,7 @@ public partial class MainWindow
             if (!_updateFailed) return;
             _updateStatus?.SetResourceReference(TextBlock.ForegroundProperty, "DangerBrush");
             if (now.Content is StackPanel { Children: [TextBlock glyph, TextBlock label] }) { glyph.Text = Glyphs.Refresh; label.Text = "Tentar de novo"; }
+            now.Focus(); // desativado durante o download, ele tinha perdido o foco
         };
 
         var card = new Border { Width = 560, Margin = new Thickness(24), Padding = new Thickness(28, 24, 28, 24), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = body };

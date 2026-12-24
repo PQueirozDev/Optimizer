@@ -86,16 +86,21 @@ public partial class MainWindow
             var listHost = new StackPanel();
             var shown = new HashSet<CheckBox>();
             var summary = HomeText("", 13, "TextSecondaryBrush", wrap: true); summary.VerticalAlignment = VerticalAlignment.Center;
+            var remove = DangerButton(Glyphs.Delete, L("Remover selecionados", "Remove selected"));
+            var all = GhostButton(L("Selecionar todos", "Select all"));
+            var none = GhostButton(L("Desmarcar todos", "Clear selection"));
             void UpdateSummary()
             {
                 var selected = checks.Count(c => c.Box.IsChecked == true);
                 // O que está marcado e não aparece (lista curta ou filtro) também seria removido: o total avisa
                 var hidden = checks.Count(c => c.Box.IsChecked == true && !shown.Contains(c.Box));
                 summary.Text = L($"{selected} de {ghosts.Count} selecionados", $"{selected} of {ghosts.Count} selected") + (hidden > 0 ? L($" · {hidden} fora da lista à vista", $" · {hidden} not shown in the list") : "");
+                remove.IsEnabled = none.IsEnabled = selected > 0;
             }
             foreach (var d in ghosts)
             {
-                var box = new CheckBox { IsChecked = true, VerticalAlignment = VerticalAlignment.Center };
+                // Nada vem marcado: só sai o que a pessoa escolheu
+                var box = new CheckBox { VerticalAlignment = VerticalAlignment.Center };
                 box.Checked += (_, _) => UpdateSummary(); box.Unchecked += (_, _) => UpdateSummary();
                 checks.Add((box, d));
             }
@@ -122,14 +127,20 @@ public partial class MainWindow
             search.TextChanged += (_, _) => { _deviceFilter = search.Text; Render(); };
             Render();
             root.Children.Add(listHost);
-            var remove = DangerButton(Glyphs.Delete, L("Remover selecionados", "Remove selected"));
-            var none = GhostButton(L("Desmarcar todos", "Clear selection"));
+            all.Click += (_, _) =>
+            {
+                // Marca só o que corresponde ao filtro e abre a lista inteira: nada é marcado sem aparecer
+                _deviceShowAll = true; Render();
+                foreach (var box in shown) box.IsChecked = true;
+            };
             none.Click += (_, _) => { foreach (var c in checks) c.Box.IsChecked = false; };
             remove.Click += async (_, _) =>
             {
                 var ids = checks.Where(c => c.Box.IsChecked == true).Select(c => c.Device.InstanceId).ToList();
                 if (ids.Count == 0) return;
-                if (Msg(L($"Remover {ids.Count} dispositivo(s) desconectado(s)? Se algum voltar a ser conectado, o Windows reinstala sozinho.", $"Remove {ids.Count} disconnected device(s)? If any is plugged in again, Windows reinstalls it on its own."),
+                var unseen = checks.Count(c => c.Box.IsChecked == true && !shown.Contains(c.Box));
+                var warning = unseen == 0 ? "" : L($"\n\n{unseen} deles não aparecem na lista agora.", $"\n\n{unseen} of them are not shown in the list right now.");
+                if (Msg(L($"Remover {ids.Count} dispositivo(s) desconectado(s)? Se algum voltar a ser conectado, o Windows reinstala sozinho.", $"Remove {ids.Count} disconnected device(s)? If any is plugged in again, Windows reinstalls it on its own.") + warning,
                     L("Dispositivos", "Devices"), MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
                 (int Removed, List<string> Failed) result = (0, new());
                 SetBusy(remove, true);
@@ -140,7 +151,7 @@ public partial class MainWindow
                 ShowDevices();
             };
             UpdateSummary();
-            root.Children.Add(ActionBar(summary, none, remove));
+            root.Children.Add(ActionBar(summary, all, none, remove));
         }
 
         // ---------- Portas COM ----------

@@ -74,14 +74,14 @@ public partial class MainWindow
 
     private Border AdvisorHero()
     {
-        var restart = IconButton(Glyphs.Power, T("Reiniciar na BIOS/UEFI", "Restart into BIOS/UEFI"), primary: true);
+        var restart = SecondaryButton(Glyphs.Power, T("Reiniciar na BIOS/UEFI", "Restart into BIOS/UEFI"));
         restart.Click += (_, _) => RestartIntoFirmware();
         var detect = SecondaryButton(Glyphs.Refresh, T("Detectar de novo", "Detect again"));
         detect.Click += (_, _) => { Advisor.DetectAsync(refresh: true); _advisorReport = null; _biosUpdateCheck = null; ShowBiosAdvisor(); };
         return GamesLead(T("Onde ainda existe margem de desempenho na sua BIOS", "Where your BIOS still has performance headroom"),
             T("Analisa placa, processador, memória e vídeo e mostra exatamente o que conferir ou mudar na BIOS — com o caminho, o risco e como desfazer. Você aplica à mão; o app não altera a BIOS.",
                 "Analyzes board, CPU, memory and graphics and shows exactly what to check or change in the BIOS — with the path, the risk and how to undo it. You apply it by hand; the app never changes the BIOS."),
-            null, null, restart, detect);
+            null, null, detect, restart);
     }
 
     private void RestartIntoFirmware()

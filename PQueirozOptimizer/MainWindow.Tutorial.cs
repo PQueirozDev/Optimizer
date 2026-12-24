@@ -118,6 +118,18 @@ public partial class MainWindow
     private void StartTutorial(string id, List<TutorialStep> steps, int startAt = 0)
     {
         if (steps.Count == 0 || !IsVisible) return;
+        // A janela de atualização fica por cima: o tour começa quando ela fechar, se ainda fizer sentido
+        if (UpdateLayer.Visibility == Visibility.Visible)
+        {
+            void Retry(object _, DependencyPropertyChangedEventArgs e)
+            {
+                if (UpdateLayer.Visibility == Visibility.Visible) return; // só a janela do app foi escondida
+                UpdateLayer.IsVisibleChanged -= Retry;
+                Dispatcher.BeginInvoke(() => { if (_tutorialSteps == null && (id == "inicio" || id == "pagina-" + _currentPage)) StartTutorial(id, steps, startAt); });
+            }
+            UpdateLayer.IsVisibleChanged += Retry;
+            return;
+        }
         _tutorialId = id; _tutorialSteps = steps; _tutorialIndex = Math.Clamp(startAt, 0, steps.Count - 1);
         TutorialLayer.Visibility = Visibility.Visible;
         TutorialLayer.Focusable = true;
@@ -319,7 +331,8 @@ public partial class MainWindow
     /// <summary>Teclado durante o tutorial: Enter/→ avança, ← volta, Esc pula; Tab e Espaço usam os botões do balão.</summary>
     private bool HandleTutorialKey(Key key)
     {
-        if (_tutorialSteps is null) return false;
+        // Atualização aberta por cima do tour: as teclas são dela
+        if (_tutorialSteps is null || UpdateLayer.Visibility == Visibility.Visible) return false;
         switch (key)
         {
             // Alt+F4 e afins são do Windows; Enter num botão focado (Voltar, Pular) é daquele botão

@@ -65,5 +65,7 @@ public static partial class Translator
         ["Ver causas e como confirmar"] = "Show causes and how to confirm",
         ["Ocultar causas e como confirmar"] = "Hide causes and how to confirm",
         ["Arraste para mover. Clique direito: opções."] = "Drag to move. Right-click: options.",
+        ["Parte do histórico não pôde ser lida:"] = "Part of the history could not be read:",
+        ["Restaurar todas as configurações deste backup? Os ajustes listados voltam ao valor anterior; os itens não reversíveis ficam como estão."] = "Restore all settings from this backup? The listed tweaks go back to their previous value; irreversible items stay as they are.",
     };
 }

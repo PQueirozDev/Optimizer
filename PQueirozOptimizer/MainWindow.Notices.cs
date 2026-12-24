@@ -58,6 +58,12 @@ public partial class MainWindow
                 else ShowActionToast("Não foi possível sincronizar", "Confira em Configurações → Hora e idioma → Data e hora se \"Definir horário automaticamente\" está ligado.", "Warning",
                     "Abrir Data e hora", () => OpenUrl("ms-settings:dateandtime"));
             }
+            catch (Exception ex)
+            {
+                // Evento async: sem captura, uma falha ao chamar o w32tm fecharia o app
+                _log.Write("ERROR", "Sincronizar relógio: " + ex.Message);
+                ShowActionToast("Não foi possível sincronizar", ex.Message, "Warning", "Abrir Data e hora", () => OpenUrl("ms-settings:dateandtime"));
+            }
             finally { SetBusy(sync, false); }
         };
         card = NoticeBanner(Glyphs.Clock, "Warning", $"O relógio do Windows está {ClockCheck.Describe(offset)}",

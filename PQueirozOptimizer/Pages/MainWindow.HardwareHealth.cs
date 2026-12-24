@@ -67,14 +67,6 @@ public partial class MainWindow
 
     private static HealthVerdict ErrorsVerdict(HardwareErrors errors) => errors.Error != null ? HealthVerdict.Unknown : errors.Whea > 0 ? HealthVerdict.Critical : errors.GpuResets > 0 ? HealthVerdict.Warning : HealthVerdict.Good;
 
-    private Border LoadingCard(string text)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(new ProgressBar { IsIndeterminate = true, Width = 80, Height = 8, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) });
-        var label = Label(text, 12.5, true); label.Margin = new Thickness(0); row.Children.Add(label);
-        return Surface(row);
-    }
-
     /// <summary>
     /// Linha que abre e fecha: o resumo fica sempre à vista e o detalhe aparece embaixo. O clique vale na linha toda; pelo
     /// teclado, a seta à direita recebe o foco.

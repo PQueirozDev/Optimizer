@@ -409,7 +409,7 @@ public partial class MainWindow
         add.HorizontalAlignment = HorizontalAlignment.Left; add.Margin = new Thickness(0);
         add.Click += (_, _) =>
         {
-            var dialog = new OpenFileDialog { Filter = "Jogo (*.exe)|*.exe", Title = "Escolha o executável do jogo" };
+            var dialog = new OpenFileDialog { Filter = L("Jogo (*.exe)|*.exe", "Game (*.exe)|*.exe"), Title = Tr("Escolha o executável do jogo") };
             if (dialog.ShowDialog(this) != true) return;
             try
             {

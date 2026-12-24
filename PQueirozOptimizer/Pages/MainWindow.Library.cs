@@ -28,6 +28,8 @@ public partial class MainWindow
         root.Children.Add(LoadingRows(L("Procurando jogos instalados…", "Looking for installed games…")));
         _ = Task.Run(() => { var games = GameLibraryService.Scan(); return (Games: games, Played: LibraryLastPlayed(games)); }).ContinueWith(t =>
         {
+            // A página pode ter sido trocada ou remontada durante a busca
+            if (_currentPage != "library" || !ContentHost.Children.Contains(root)) return;
             root.Children.Clear();
             if (!t.IsCompletedSuccessfully) { root.Children.Add(ErrorState(L("Não foi possível ler a biblioteca", "Could not read the library"), t.Exception?.InnerException?.Message ?? "", ShowLibrary)); return; }
             RenderLibrary(root, t.Result.Games, t.Result.Played);
@@ -160,8 +162,12 @@ public partial class MainWindow
         var bar = new DockPanel();
         DockPanel.SetDock(sort, Dock.Right); bar.Children.Add(sort);
         var search = GamesSearch(_libraryQuery, "Buscar jogo", text => { _libraryQuery = text; Render(); });
-        search.MaxWidth = 420; search.HorizontalAlignment = HorizontalAlignment.Stretch; search.Margin = new Thickness(0, 0, 12, 0);
-        bar.Children.Add(search);
+        search.Margin = new Thickness(0, 0, 12, 0);
+        // O limite fica na coluna: MaxWidth com Stretch centralizaria o campo no espaço que sobra
+        var searchHost = new Grid();
+        searchHost.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = 432 });
+        searchHost.Children.Add(search);
+        bar.Children.Add(searchHost);
         sort.SelectionChanged += (_, _) => { if (sort.SelectedItem is ComboBoxItem { Tag: string id }) { _librarySort = id; Render(); } };
         root.Children.Add(bar); root.Children.Add(chips);
         if (stores.Count <= 1) grid.Margin = new Thickness(0, 12, 0, 0);

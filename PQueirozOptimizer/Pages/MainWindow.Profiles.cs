@@ -47,6 +47,7 @@ public partial class MainWindow
                 detail.Children.Clear(); detail.Children.Add(ProfileDetail(profile, profiles));
             }
             var list = new StackPanel();
+            list.Children.Add(ProfileHeader());
             foreach (var profile in profiles) list.Children.Add(ProfileRow(profile, () => Select(profile), marks));
             Select(selected);
             var card = HomeCard(list); card.Padding = new Thickness(AppearanceService.Space(8)); card.VerticalAlignment = VerticalAlignment.Top;
@@ -71,15 +72,29 @@ public partial class MainWindow
 
     private string? _selectedProfile, _compareProfile;
 
+    // Larguras das colunas da lista, iguais no cabeçalho e nas linhas
+    private const double ProfileCountWidth = 56, ProfileModeWidth = 92;
+
+    /// <summary>Títulos das colunas da lista de perfis, uma vez só no alto.</summary>
+    private static Grid ProfileHeader()
+    {
+        var count = Text("Ajustes", 12, "MutedBrush"); count.Width = ProfileCountWidth;
+        var mode = Text("Modo Jogo", 12, "MutedBrush"); mode.Width = ProfileModeWidth;
+        var row = BenchRow(null, "Perfil", null, count, mode);
+        var name = row.Children.OfType<StackPanel>().First().Children.OfType<TextBlock>().First();
+        name.FontSize = 12; name.FontWeight = FontWeights.Normal; name.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        // 1 px a mais que a linha: é a borda transparente dela
+        row.Margin = new Thickness(13, 8, 13, 6);
+        return row;
+    }
+
     /// <summary>Um perfil na lista: nome, objetivo, quantidade de ajustes e se liga o Modo Jogo sozinho.</summary>
     private static Border ProfileRow(UserProfile profile, Action select, Dictionary<string, Action<bool>> marks)
     {
-        var count = Reading("Ajustes", profile.Tweaks.Length.ToString(), null, 16).Panel; count.Width = 56;
-        var auto = new StackPanel { Width = 92 };
-        auto.Children.Add(Text("Modo Jogo", 12, "MutedBrush"));
-        var mode = Text(profile.AutoGameMode ? "Automático" : "Manual", 13, profile.AutoGameMode ? "TextBrush" : "MutedBrush"); mode.Margin = new Thickness(0, 4, 0, 0);
-        auto.Children.Add(mode);
-        var row = GamesData(BenchRow(null, profile.Name, GoalTitle(profile.Goal), count, auto));
+        var count = Text(profile.Tweaks.Length.ToString(), 14, "TextBrush", FontWeights.Medium); count.Width = ProfileCountWidth;
+        count.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont"); count.Tag = Translator.SystemDataTag;
+        var mode = Text(profile.AutoGameMode ? "Automático" : "Manual", 13, profile.AutoGameMode ? "TextBrush" : "MutedBrush"); mode.Width = ProfileModeWidth;
+        var row = GamesData(BenchRow(null, profile.Name, GoalTitle(profile.Goal), count, mode));
         row.Margin = new Thickness(12, 10, 12, 10);
         var bar = new Border { Width = 2, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 10) };
         bar.SetResourceReference(Border.BackgroundProperty, "AccentBrush");
@@ -88,6 +103,8 @@ public partial class MainWindow
         tile.SetResourceReference(Border.CornerRadiusProperty, "InsetRadius");
         MakeClickable(tile, select);
         System.Windows.Automation.AutomationProperties.SetName(tile, profile.Name);
+        // Sem o rótulo em cada linha, o leitor de tela recebe os dois valores por extenso
+        System.Windows.Automation.AutomationProperties.SetHelpText(tile, L($"{profile.Tweaks.Length} ajustes, Modo Jogo {(profile.AutoGameMode ? "automático" : "manual")}", $"{profile.Tweaks.Length} tweaks, {(profile.AutoGameMode ? "automatic" : "manual")} Game Mode"));
         marks[profile.Id] = on =>
         {
             bar.Opacity = on ? 1 : 0;
@@ -174,18 +191,18 @@ public partial class MainWindow
         var panel = new StackPanel();
         panel.Children.Add(SectionHeader(ProfileStore.Default.Profiles.Any(p => p.Id == profile.Id) ? "Editar perfil" : "Novo perfil"));
         var name = new TextBox { Text = profile.Name, MaxLength = ProfileValidation.MaxName, Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
-        System.Windows.Automation.AutomationProperties.SetName(name, "Nome do perfil");
+        System.Windows.Automation.AutomationProperties.SetName(name, Tr("Nome do perfil"));
         panel.Children.Add(SettingRow("Nome", "Até 60 caracteres.", name));
         var description = new TextBox { Text = profile.Description, MaxLength = ProfileValidation.MaxDescription, Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
-        System.Windows.Automation.AutomationProperties.SetName(description, "Descrição");
+        System.Windows.Automation.AutomationProperties.SetName(description, Tr("Descrição"));
         panel.Children.Add(SettingRow("Descrição", "Opcional.", description));
         var goal = new ComboBox { Width = 300 };
         System.Windows.Automation.AutomationProperties.SetName(goal, Tr("Objetivo"));
         foreach (var g in Goals) goal.Items.Add(new ComboBoxItem { Content = g.Title, Tag = g.Goal });
         goal.SelectedIndex = Array.FindIndex(Goals, g => g.Goal == profile.Goal);
         panel.Children.Add(SettingRow("Objetivo", "Usado nas recomendações da Otimização inteligente.", goal));
-        var processes = new TextBox { Text = string.Join(", ", profile.Processes), Width = 300, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Ex.: cs2.exe, VALORANT-Win64-Shipping.exe" };
-        System.Windows.Automation.AutomationProperties.SetName(processes, "Processos dos jogos");
+        var processes = new TextBox { Text = string.Join(", ", profile.Processes), Width = 300, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = Tr("Ex.: cs2.exe, VALORANT-Win64-Shipping.exe") };
+        System.Windows.Automation.AutomationProperties.SetName(processes, Tr("Processos dos jogos"));
         panel.Children.Add(SettingRow("Processos dos jogos", "Nomes dos executáveis, separados por vírgula.", processes));
         CheckBox Option(string title, string hint, bool value) { var c = new CheckBox { IsChecked = value }; panel.Children.Add(Hairline()); panel.Children.Add(GamesSwitchRow(c, title, hint)); return c; }
         var auto = Option("Modo Jogo automático", "Liga o Modo Jogo temporário quando um dos jogos abrir (requer \"Ativar ao abrir um jogo\").", profile.AutoGameMode);
@@ -238,7 +255,7 @@ public partial class MainWindow
 
     private void ExportProfile(UserProfile profile)
     {
-        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = string.Concat(profile.Name.Split(Path.GetInvalidFileNameChars())) + ".qrzprofile.json", Filter = "Perfil do Qrztweaks|*.json" };
+        var dialog = new Microsoft.Win32.SaveFileDialog { FileName = string.Concat(profile.Name.Split(Path.GetInvalidFileNameChars())) + ".qrzprofile.json", Filter = L("Perfil do Qrztweaks|*.json", "Qrztweaks profile|*.json") };
         if (dialog.ShowDialog(this) != true) return;
         try { File.WriteAllText(dialog.FileName, ProfileValidation.Export(profile)); ShowToast("Perfil exportado", dialog.FileName, "Success"); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ShowToast("Exportação", ex.Message, "Danger"); }
@@ -246,7 +263,7 @@ public partial class MainWindow
 
     private void ImportProfile()
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "Perfil do Qrztweaks|*.json" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = L("Perfil do Qrztweaks|*.json", "Qrztweaks profile|*.json") };
         if (dialog.ShowDialog(this) != true) return;
         try
         {

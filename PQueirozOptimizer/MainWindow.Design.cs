@@ -124,6 +124,7 @@ public partial class MainWindow
         {
             if (closing) return;
             closing = true; timer.Stop();
+            if (toast.IsKeyboardFocusWithin) ContentScroll.Focus(); // o foco não some junto com o aviso
             if (!AppearanceService.AnimationsEnabled) { ToastHost.Children.Remove(toast); return; }
             var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(160));
             fade.Completed += (_, _) => ToastHost.Children.Remove(toast);
@@ -131,12 +132,21 @@ public partial class MainWindow
         }
         close.Click += (_, _) => Dismiss();
         if (run != null) run.Click += (_, _) => { Dismiss(); action!(); };
-        toast.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { Dismiss(); ContentScroll.Focus(); e.Handled = true; } };
-        timer.Tick += (_, _) => { if (!toast.IsMouseOver && !toast.IsKeyboardFocusWithin) Dismiss(); };
+        toast.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { Dismiss(); e.Handled = true; } };
+        var unseen = false;
+        timer.Tick += (_, _) =>
+        {
+            // Na bandeja ou minimizado ninguém leu: ao voltar, o aviso ainda fica ao menos um intervalo inteiro
+            if (!IsVisible || WindowState == WindowState.Minimized) { unseen = true; return; }
+            if (unseen) { unseen = false; return; }
+            if (!toast.IsMouseOver && !toast.IsKeyboardFocusWithin) Dismiss();
+        };
         timer.Start();
     }
 
     // ================= Abas =================
+    private WrapPanel? _lastTabs;
+
     /// <summary>Abas da página: controle segmentado; a ativa fica um degrau acima, com o ícone preenchido no destaque.</summary>
     private Border Tabs(IReadOnlyList<(string Glyph, string Title)> tabs, int selected, Action<int> onSelect)
     {
@@ -155,9 +165,18 @@ public partial class MainWindow
             button.SetResourceReference(StyleProperty, "GhostButton");
             QrzUi.SetCornerRadius(button, new CornerRadius(6));
             if (active) { button.SetResourceReference(BackgroundProperty, "SecondaryFillBrush"); System.Windows.Automation.AutomationProperties.SetItemStatus(button, Translator.Tr("Página atual")); }
-            button.Click += (_, _) => onSelect(index);
+            System.Windows.Automation.AutomationProperties.SetName(button, Translator.Tr(tabs[i].Title));
+            button.Click += (_, _) =>
+            {
+                var hadFocus = button.IsKeyboardFocused;
+                onSelect(index);
+                // A página é refeita com outra barra: o foco segue para a mesma aba
+                if (hadFocus && _lastTabs is { } rebuilt && rebuilt != row && rebuilt.Children.Count == tabs.Count && ContentHost.IsAncestorOf(rebuilt))
+                    Dispatcher.BeginInvoke(() => { if (rebuilt.IsVisible) rebuilt.Children[index].Focus(); }, System.Windows.Threading.DispatcherPriority.Loaded);
+            };
             row.Children.Add(button);
         }
+        _lastTabs = row;
         var bar = new Border { Child = row, Padding = new Thickness(4, 4, 2, 4), CornerRadius = new CornerRadius(8), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 16) };
         bar.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
         return bar;
@@ -171,6 +190,7 @@ public partial class MainWindow
     private List<PaletteEntry>? _palette;
     private int _paletteIndex;
     private List<PaletteEntry> _paletteResults = new();
+    private bool _paletteNothing;
 
     private List<PaletteEntry> PaletteEntries() => _palette ??= new List<PaletteEntry>
     {
@@ -242,6 +262,26 @@ public partial class MainWindow
     {
         SearchPlaceholder.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         RenderPalette();
+        AnnouncePaletteSoon();
+    }
+
+    private System.Windows.Threading.DispatcherTimer? _paletteAnnounce;
+
+    /// <summary>Leitor de telas: diz o resultado ativo quando a pessoa para de digitar, não a cada letra.</summary>
+    private void AnnouncePaletteSoon()
+    {
+        if (_paletteAnnounce is null)
+        {
+            _paletteAnnounce = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            _paletteAnnounce.Tick += (_, _) =>
+            {
+                _paletteAnnounce.Stop();
+                if (!SearchBox.IsKeyboardFocused || SearchBox.Text.Trim().Length == 0) return;
+                if (_paletteNothing) NavAnnounce(Translator.Tr("Nada encontrado."));
+                else if (_paletteIndex >= 0 && _paletteIndex < _paletteResults.Count) NavAnnounce(Translator.Tr(_paletteResults[_paletteIndex].Title) + ", " + Translator.Tr(_paletteResults[_paletteIndex].Section));
+            };
+        }
+        _paletteAnnounce.Stop(); _paletteAnnounce.Start();
     }
 
     private void SearchBox_GotFocus(object sender, KeyboardFocusChangedEventArgs e)
@@ -357,6 +397,7 @@ public partial class MainWindow
     private void RenderPalette(bool keepIndex = false)
     {
         var groups = PaletteGroups(Fold(SearchBox.Text.Trim()), out var nothing);
+        _paletteNothing = nothing;
         _paletteResults = groups.SelectMany(g => g.Items).ToList();
         SearchResults.Children.Clear();
         _paletteRows.Clear();

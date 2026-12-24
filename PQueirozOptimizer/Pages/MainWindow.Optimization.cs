@@ -114,16 +114,12 @@ public partial class MainWindow
         }
 
         // 2. Filtro por intenção; o perfil decide o que aparece
-        var filterRow = new DockPanel { Margin = new Thickness(0, 0, 0, 0) };
         var customize = GhostButton("Escolher o que aparece", Glyphs.Sliders);
-        customize.Margin = new Thickness(12, 0, 0, 0); customize.VerticalAlignment = VerticalAlignment.Top;
         customize.ToolTip = Tr("Perfil ativo") + ": " + Tr(ProfileDisplayName(activeProfile.Name)) + (string.IsNullOrWhiteSpace(activeProfile.Description) ? "" : "\n" + Tr(activeProfile.Description));
         customize.Click += (_, _) => NavigateTo("settings");
-        DockPanel.SetDock(customize, Dock.Right); filterRow.Children.Add(customize);
         var categories = new[] { "todas" }.Concat(OptimizationGroups.Select(g => g.Category));
-        filterRow.Children.Add(OptChips(categories.Select(cat => (cat, $"{(cat == "todas" ? "Todas" : cat)}  {(cat == "todas" ? visibleOptimizations.Count : visibleOptimizations.Count(o => o.Category.Equals(cat, StringComparison.OrdinalIgnoreCase)))}")),
+        root.Children.Add(OptChips(categories.Select(cat => (cat, $"{(cat == "todas" ? "Todas" : cat)}  {(cat == "todas" ? visibleOptimizations.Count : visibleOptimizations.Count(o => o.Category.Equals(cat, StringComparison.OrdinalIgnoreCase)))}")),
             all ? "todas" : _currentOptCategory, cat => { _currentOptCategory = cat; ShowOptimization(); }));
-        root.Children.Add(filterRow);
 
         // 3. Listas por intenção
         var shown = 0;
@@ -133,9 +129,11 @@ public partial class MainWindow
             var items = visibleOptimizations.Where(o => o != featured && o.Category.Equals(category, StringComparison.OrdinalIgnoreCase)).ToList();
             if (items.Count == 0) continue;
             shown += items.Count;
-            root.Children.Add(OptGroupTitle(title, note));
+            // No cabeçalho do primeiro grupo, para as categorias caberem numa linha só
+            root.Children.Add(OptGroupTitle(title, note, shown == items.Count ? customize : null));
             root.Children.Add(RowList(items.Select(OptimizationRow)));
         }
+        if (shown == 0) { customize.HorizontalAlignment = HorizontalAlignment.Right; root.Children.Add(customize); }
         if (shown == 0 && featured is null)
         {
             var btn = new Button { Content = "Ver todas" };

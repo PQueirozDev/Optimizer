@@ -34,6 +34,7 @@ public sealed class TickBar : FrameworkElement
     {
         SnapsToDevicePixels = true;
         IsVisibleChanged += (_, _) => UpdateSweep();
+        Loaded += (_, _) => UpdateSweep();
         Unloaded += (_, _) => BeginAnimation(PhaseProperty, null);
     }
 

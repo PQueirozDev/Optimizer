@@ -141,7 +141,10 @@ public partial class MainWindow
     private async void PickSmartGoal(OptimizationGoal goal)
     {
         if (_smartAnalyzing) return;
+        // Com outra operação em andamento a análise não roda: o objetivo não pode mudar sem ela
+        if (_operationRunning) { OperationStatus.Text = "Aguarde a operação em andamento."; return; }
         _smartGoal = goal;
+        _smartProfileSelection = null; // escolher um objetivo desiste do perfil que não chegou a ser analisado
         if (_smartAnalysis is null) { KeepScroll(ShowSmartOptimize); return; }
         await RunSmartAnalysisAsync(rereadSystem: false);
     }
@@ -154,11 +157,14 @@ public partial class MainWindow
     {
         if (_operationRunning) { OperationStatus.Text = "Aguarde a operação em andamento."; return; }
         if (_smartAnalyzing) return;
-        _smartAnalyzing = true;
-        _smartProgress = rereadSystem || _smartReading is null ? "Detectando hardware e lendo o estado dos ajustes..." : "Recalculando para o novo objetivo...";
-        ShowSmartOptimize();
+        // Se a análise nova falhar, a anterior e o que estava marcado continuam na tela
+        var previous = _smartAnalysis;
+        var previousSelection = _smartSelection.ToList();
         try
         {
+            _smartAnalyzing = true;
+            _smartProgress = rereadSystem || _smartReading is null ? "Detectando hardware e lendo o estado dos ajustes..." : "Recalculando para o novo objetivo...";
+            ShowSmartOptimize();
             if (rereadSystem || _smartReading is null)
             {
                 var snapshot = await ReadSnapshotAsync();
@@ -188,11 +194,21 @@ public partial class MainWindow
         {
             _log.Write("ERROR", "Otimização inteligente: " + ex.Message);
             _smartAnalyzing = false;
+            // Mantém a análise anterior, com o objetivo dela; sem nenhuma, volta ao passo 1. O motivo fica no topo
+            var wanted = _smartGoal;
+            _smartAnalysis = previous;
+            _smartSelection.Clear();
+            foreach (var id in previousSelection) _smartSelection.Add(id);
+            if (previous != null) _smartGoal = previous.Goal;
             if (_currentPage != "smart") return;
-            // Volta ao passo 1 com o motivo no topo
-            _smartAnalysis = null;
             ShowSmartOptimize();
-            var error = ErrorState("Não foi possível concluir a análise", ex.Message, () => _ = RunSmartAnalysisAsync(rereadSystem: true));
+            var error = ErrorState("Não foi possível concluir a análise", ex.Message, () =>
+            {
+                if (_operationRunning) { OperationStatus.Text = "Aguarde a operação em andamento."; return; }
+                if (_smartAnalyzing) return;
+                _smartGoal = wanted;
+                _ = RunSmartAnalysisAsync(rereadSystem: true);
+            });
             error.Margin = new Thickness(0, 0, 0, 4);
             ((StackPanel)ContentHost.Children[0]).Children.Insert(1, error);
         }
@@ -394,28 +410,47 @@ public partial class MainWindow
             if (outcome is LiveOutcome.Cancelled or LiveOutcome.NotStarted) break;
         }
         // Verificação: o estado é lido de novo; um ajuste só conta como aplicado se o Windows confirmar
-        var reading = _smartReading!.Value;
-        var after = MachineReader.Context(await LiveSystemState.LoadAsync(), reading.Machine, reading.Hardware);
         var ran = plan.Where(p => outcomes.Any(o => o.Operation == p.Operation && o.Outcome is nameof(LiveOutcome.Completed) or nameof(LiveOutcome.CompletedWithFailures)))
             .SelectMany(p => TweakCatalog.All.Where(t => t.Operation == p.Operation && p.Steps.Contains(t.Step)).Select(t => t.Id)).ToList();
         var clean = outcomes.Where(o => o.Outcome == nameof(LiveOutcome.Completed)).Select(o => o.Operation).ToHashSet();
-        var verification = SmartOptimizer.Verify(ran, after, clean);
+        List<(TweakDefinition Tweak, bool Verified, string Detail)> verification;
+        string? readError = null;
+        try
+        {
+            var reading = _smartReading!.Value;
+            var after = MachineReader.Context(await LiveSystemState.LoadAsync(), reading.Machine, reading.Hardware);
+            verification = SmartOptimizer.Verify(ran, after, clean);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Os ajustes já rodaram: sem a leitura, a execução entra no Histórico como não confirmada
+            readError = ex.Message;
+            _log.Write("ERROR", "Otimização inteligente: a conferência falhou depois de aplicar: " + ex.Message);
+            verification = ran.Select(TweakCatalog.Find).OfType<TweakDefinition>().Select(t => (t, false, "Não conferido: o estado do Windows não pôde ser lido.")).ToList();
+        }
         SmartHistory.Default.RecordRun(new SmartHistory.Run(DateTime.Now, analysis.Goal, selected.ToArray(),
             verification.Where(v => v.Verified).Select(v => v.Tweak.Id).ToArray(), verification.Where(v => !v.Verified).Select(v => v.Tweak.Id).ToArray()));
         _log.Write(verification.All(v => v.Verified) ? "SUCCESS" : "WARN", $"Otimização inteligente: {verification.Count(v => v.Verified)} de {verification.Count} ajustes confirmados pelo Windows");
         _smartAnalysis = null;
-        ShowSmartVerification(verification, selected.Count - ran.Count);
+        ShowSmartVerification(verification, selected.Count - ran.Count, readError);
     }
 
-    private void ShowSmartVerification(List<(TweakDefinition Tweak, bool Verified, string Detail)> results, int notRun)
+    private void ShowSmartVerification(List<(TweakDefinition Tweak, bool Verified, string Detail)> results, int notRun, string? readError = null)
     {
         PageTitle.Text = "Resultado verificado";
         var root = new StackPanel();
         var ok = results.Count(r => r.Verified);
         var ruler = Reading("Confirmados", results.Count == 0 ? "--" : $"{ok}/{results.Count}", null, 30).Panel;
-        root.Children.Add(Lead($"{ok} de {results.Count} ajustes confirmados",
-            Tr("Cada ajuste foi conferido lendo o estado do Windows depois da execução; a saída do script não basta.") + (notRun > 0 ? " " + OptFmt("Não rodaram, porque a execução foi cancelada ou não começou: {0}.", notRun) : ""), ruler));
-        if (results.Any(r => r.Verified && r.Tweak.RequiresReboot))
+        root.Children.Add(Lead(readError is null ? $"{ok} de {results.Count} ajustes confirmados" : "Os ajustes rodaram, mas não foram conferidos",
+            Tr(readError != null ? "O Windows não pôde ser lido de novo depois da execução. Ela está no Histórico como não confirmada, e o backup continua valendo. Analise de novo para conferir." : "Cada ajuste foi conferido lendo o estado do Windows depois da execução; a saída do script não basta.") + (notRun > 0 ? " " + OptFmt("Não rodaram, porque a execução foi cancelada ou não começou: {0}.", notRun) : ""), ruler));
+        if (readError != null)
+        {
+            var failed = NoticeCard("Não foi possível conferir o resultado", readError, "Warning");
+            failed.Margin = new Thickness(0, 12, 0, 0);
+            root.Children.Add(failed);
+        }
+        // Sem conferência não dá para saber quais valeram: na dúvida, o aviso de reiniciar aparece
+        if (results.Any(r => (r.Verified || readError != null) && r.Tweak.RequiresReboot))
         {
             var reboot = NoticeCard("Reinicie o PC", "Alguns ajustes só passam a valer depois de reiniciar o Windows.", "Warning");
             reboot.Margin = new Thickness(0, 12, 0, 0);

@@ -47,7 +47,8 @@ public partial class MainWindow
         // Filtros por origem + busca. A busca espera a pessoa parar de digitar: com os itens do Windows visíveis,
         // a lista passa de 200 linhas
         var debounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) };
-        debounce.Tick += (_, _) => { debounce.Stop(); RefreshAutorunsList(); };
+        debounce.Tick += (_, _) => { debounce.Stop(); if (_currentPage == "startup" && ContentHost.Children.Contains(root)) RefreshAutorunsList(); };
+        root.Unloaded += (_, _) => debounce.Stop(); // trocou de página antes do fim da espera
         var search = OptSearch(_startupFilter, "Filtrar por nome, editor ou caminho…", text => { _startupFilter = text; debounce.Stop(); debounce.Start(); });
         _autorunsTabs = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
         root.Children.Add(OptToolbar(_autorunsTabs, search));

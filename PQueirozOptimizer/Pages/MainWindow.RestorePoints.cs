@@ -8,7 +8,7 @@ using PQueirozOptimizer.Services;
 
 namespace PQueirozOptimizer;
 
-/// <summary>Pontos de restauração: criar, listar e restaurar (e os componentes de lista usados pelas páginas de manutenção).</summary>
+/// <summary>Pontos de restauração: criar, listar e restaurar.</summary>
 public partial class MainWindow
 {
     // ================= Pontos de restauração =================
@@ -125,14 +125,6 @@ public partial class MainWindow
             texts.Children.Add(tags);
         }
         return row;
-    }
-
-    private Border ListRow(UIElement content)
-    {
-        var border = new Border { Child = content, Padding = new Thickness(16, 12, 16, 12), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 8) };
-        border.SetResourceReference(Border.BackgroundProperty, "CardInsetBrush");
-        border.SetResourceReference(Border.BorderBrushProperty, "BorderSubtleBrush");
-        return border;
     }
 
     /// <summary>Estado vazio padrão: ícone, título e explicação centralizados.</summary>

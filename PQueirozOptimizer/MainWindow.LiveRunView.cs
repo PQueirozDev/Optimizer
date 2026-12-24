@@ -40,6 +40,9 @@ public partial class MainWindow
 
     private const string PrepActivity = "Ponto de restauracao";
 
+    /// <summary>Simula a execução sem chamar o script: só os testes preenchem.</summary>
+    private Func<string, IReadOnlyList<string>?, IProgress<string>, CancellationToken, Task>? _liveSource = null;
+
     /// <summary>Reconhece "[PLANO] {json}" e "[ETAPA] nome". Retorna null para as demais linhas.</summary>
     public static LiveMarker? ParseLiveMarker(string raw)
     {
@@ -71,6 +74,13 @@ public partial class MainWindow
         "Limpeza de temporarios" => "Limpeza de temporários",
         _ => activity,
     };
+
+    /// <summary>Motivo depois do nome da etapa: ": erro" ou " (motivo)", sem os parênteses de fora.</summary>
+    private static string FailureReason(string rest)
+    {
+        var text = rest.TrimStart(':', ' ').TrimEnd();
+        return rest.StartsWith(" (", StringComparison.Ordinal) && text.EndsWith(')') ? text[1..^1].Trim() : text;
+    }
 
     private static TextBlock LiveText(string text, double size, string brush, bool bold = false)
     {
@@ -354,7 +364,7 @@ public partial class MainWindow
             if (Running() is { } running && (line.Text == running.Name || line.Text.StartsWith(running.Name + " (", StringComparison.Ordinal) || line.Text.StartsWith(running.Name + ":", StringComparison.Ordinal)))
             {
                 if (line.Tone == "Success") SetState(running, LiveStepState.Done);
-                else if (line.Tone == "Danger") { running.Failure = line.Text[running.Name.Length..].TrimStart(':', ' '); SetState(running, LiveStepState.Failed); }
+                else if (line.Tone == "Danger") { running.Failure = FailureReason(line.Text[running.Name.Length..]); SetState(running, LiveStepState.Failed); }
             }
             UpdateProgress();
         }
@@ -367,31 +377,35 @@ public partial class MainWindow
         var failed = false;
         var failure = "";
         var cancelled = false;
-        await ExecuteTrackedAsync(title, async token =>
+        var report = new Progress<string>(raw =>
         {
-            try
-            {
-                await _powershell.RunAsync(operation, selectedSteps, new Progress<string>(raw =>
-                {
-                    if (ParseLiveMarker(raw) is { } marker) { HandleMarker(marker); return; }
-                    if (ClassifyLine(raw) is not { } line) return;
-                    if (!cancelled) OperationStatus.Text = line.Text;
-                    HandleLine(line);
-                }), token);
-            }
-            catch (OperationCanceledException)
-            {
-                cancelled = true;
-                throw;
-            }
-            catch (Exception ex)
-            {
-                failed = true;
-                failure = ex.Message;
-                throw;
-            }
+            if (ParseLiveMarker(raw) is { } marker) { HandleMarker(marker); return; }
+            if (ClassifyLine(raw) is not { } line) return;
+            if (!cancelled) OperationStatus.Text = line.Text;
+            HandleLine(line);
         });
-        timer.Stop(); clock.Stop();
+        try
+        {
+            await ExecuteTrackedAsync(title, async token =>
+            {
+                try
+                {
+                    await (_liveSource is { } simulated ? simulated(operation, selectedSteps, report, token) : _powershell.RunAsync(operation, selectedSteps, report, token));
+                }
+                catch (OperationCanceledException)
+                {
+                    cancelled = true;
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    failed = true;
+                    failure = ex.Message;
+                    throw;
+                }
+            });
+        }
+        finally { timer.Stop(); clock.Stop(); }
         cancel.Visibility = Visibility.Collapsed;
         elapsed.Text = clock.Elapsed.ToString(@"mm\:ss");
 
@@ -446,18 +460,26 @@ public partial class MainWindow
             var history = IconButton(Glyphs.History, "Ver backup e reversão"); history.Click += History_Click;
             next.Add(history);
         }
-        var failedSteps = mainSteps.Where(s => s.State == LiveStepState.Failed).Select(s => s.Name).ToList();
-        var canRetry = !cancelled && failedSteps.Count > 0 && operation is "padrao" or "gamer" or "gamerservicos" or "debloat" or "inteligente";
+        // Se a execução inteira parou, o que ficou na fila também roda de novo. Sem etapa para repetir (falhou antes de
+        // começar, ou uma ferramenta sem etapas), repete o pedido original; a reversão recomeça pelo Histórico, que relê o backup
+        var failedSteps = mainSteps.Where(s => s.State == LiveStepState.Failed || (failed && s.State == LiveStepState.NotRun)).Select(s => s.Name).ToList();
+        var retrySteps = !cancelled && failedSteps.Count > 0 && operation is "padrao" or "gamer" or "gamerservicos" or "debloat" or "inteligente";
+        var retryAll = !cancelled && !retrySteps && failed && operation != "reverter" && mainSteps.All(s => s.State != LiveStepState.Done);
+        var canRetry = retrySteps || retryAll;
         var back = IconButton(Glyphs.ArrowLeft, "Voltar às otimizações", primary: !canRetry);
         back.Click += (_, _) => NavigateTo("optimization");
         next.Add(back);
         if (canRetry)
         {
-            var retry = IconButton(Glyphs.Refresh, "Tentar as falhas de novo", primary: true);
-            retry.Click += async (_, _) => await RunLiveAsync(operation, failedSteps);
+            var retry = IconButton(Glyphs.Refresh, retryAll ? "Tentar de novo" : "Tentar as falhas de novo", primary: true);
+            retry.Click += async (_, _) => await RunLiveAsync(operation, retryAll ? selectedSteps : failedSteps);
             next.Add(retry);
         }
-        var nextText = Text(problems.Count > 0 && canRetry ? "Só as etapas que falharam rodam de novo." : tone == "Success" ? "Tudo pronto." : "Confira o registro antes de continuar.", 13, "TextSecondaryBrush", wrap: true);
+        var nextText = Text(retryAll ? "A execução parou antes de concluir uma etapa. Tentar de novo repete o mesmo pedido."
+            : retrySteps ? failed ? "Rodam de novo as etapas que falharam e as que não chegaram a rodar." : "Só as etapas que falharam rodam de novo."
+            : tone == "Success" ? "Tudo pronto."
+            : failed && operation == "reverter" ? "A reversão não terminou. Abra o Histórico para tentar de novo com o que ficou no backup."
+            : "Confira o registro antes de continuar.", 13, "TextSecondaryBrush", wrap: true);
         nextText.VerticalAlignment = VerticalAlignment.Center;
         root.Children.Add(OptPin(ActionBar(nextText, next.ToArray())));
         // Verificação: o que o catálogo sabe ler é conferido no Windows, não só pela saída do script

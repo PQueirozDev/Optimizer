@@ -47,6 +47,9 @@ public sealed class LineChart : FrameworkElement
         Cursor = Cursors.Cross;
     }
 
+    /// <summary>Sem isto o gráfico não existe para o leitor de tela, mesmo com AutomationProperties.Name.</summary>
+    protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new System.Windows.Automation.Peers.FrameworkElementAutomationPeer(this);
+
     public void Push(double? value)
     {
         _values.Add(value is { } v && (double.IsNaN(v) || double.IsInfinity(v)) ? null : value);

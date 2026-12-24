@@ -301,6 +301,7 @@ public partial class MainWindow
             channel.Sub.Text = sub;
         }
         HardwareSample? last = null;
+        var lastAt = DateTime.UtcNow;
         _homeLive.Add(s =>
         {
             if (first)
@@ -318,6 +319,16 @@ public partial class MainWindow
             down.Text = mbps.ToString(mbps >= 10 ? "0" : "0.0", CultureInfo.CurrentCulture);
             if (ReferenceEquals(last, s)) return;
             last = s;
+            // Faltaram leituras (janela escondida): refaz as curvas do histórico, que já inclui esta leitura
+            var gap = DateTime.UtcNow - lastAt > TimeSpan.FromSeconds(HardwareMonitorService.Shared.IntervalSeconds * 3 + 2);
+            lastAt = DateTime.UtcNow;
+            if (gap)
+            {
+                var history = HardwareMonitorService.Shared.History;
+                if (history.Count > 0) last = history[^1];
+                cpu.Chart?.SetValues(history.Select(h => (double?)h.Cpu)); gpu.Chart?.SetValues(history.Select(h => h.Gpu)); ram.Chart?.SetValues(history.Select(h => (double?)h.Ram));
+                return;
+            }
             cpu.Chart?.Push(s.Cpu); gpu.Chart?.Push(s.Gpu); ram.Chart?.Push(s.Ram);
         });
         return panel;

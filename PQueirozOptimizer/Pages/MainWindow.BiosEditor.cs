@@ -55,7 +55,7 @@ public partial class MainWindow
         var choose = tool is null ? IconButton(Glyphs.Folder, "Escolher SCEWIN_64.exe", primary: true) : GhostButton("Trocar SCEWIN", Glyphs.Folder);
         choose.Click += (_, _) =>
         {
-            var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "SCEWIN (SCEWIN_64.exe)|SCEWIN*.exe", Title = "Escolha o SCEWIN_64.exe (deixe o amifldrv64.sys na mesma pasta)" };
+            var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "SCEWIN (SCEWIN_64.exe)|SCEWIN*.exe", Title = Tr("Escolha o SCEWIN_64.exe (deixe o amifldrv64.sys na mesma pasta)") };
             if (dialog.ShowDialog(this) != true) return;
             try { BiosService.SetToolPath(dialog.FileName); ShowBios(); }
             catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException) { ShowToast("SCEWIN", ex.Message, "Danger"); }
@@ -122,7 +122,7 @@ public partial class MainWindow
         write.Click += async (_, _) =>
         {
             var lines = string.Join("\n", settings.Where(s => s.Changed).Select(s => $"• {s.Question}: {s.SelectedLabel}"));
-            if (Msg($"Gravar na BIOS?\n\n{lines}\n\nAs mudanças valem depois de reiniciar.", "Gravar na BIOS", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            if (Msg(L($"Gravar na BIOS?\n\n{lines}\n\nAs mudanças valem depois de reiniciar.", $"Write to the BIOS?\n\n{lines}\n\nChanges take effect after restart."), "Gravar na BIOS", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
             if (!await ExecuteTrackedAsync("Gravando na BIOS", async _ => await Bios.ImportChangesAsync(settings))) return;
             _biosSettings = null;
             OfferRestart();

@@ -307,7 +307,7 @@ public partial class MainWindow
         };
     }
 
-    /// <summary>Controle segmentado: opções lado a lado; a escolhida fica um degrau acima, com contorno no destaque e texto forte.</summary>
+    /// <summary>Controle segmentado: opções lado a lado; a escolhida fica um degrau acima com texto forte, como nas abas; o destaque é só do foco.</summary>
     private Border Segmented(string[] options, int selected, Action<int> onSelect)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal };
@@ -321,7 +321,6 @@ public partial class MainWindow
             if (isSelected)
             {
                 button.SetResourceReference(BackgroundProperty, "SecondaryFillBrush");
-                button.SetResourceReference(BorderBrushProperty, "AccentBrush");
                 System.Windows.Automation.AutomationProperties.SetItemStatus(button, Translator.Tr("Selecionado"));
             }
             button.Click += (_, _) => { if (index != selected) onSelect(index); };

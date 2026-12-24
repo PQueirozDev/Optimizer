@@ -588,6 +588,9 @@ public partial class MainWindow
             clean.Click += async (_, _) =>
             {
                 if (_operationRunning) { OperationStatus.Text = "Aguarde a operação em andamento."; return; }
+                var chosen = choices.Where(c => c.Check.IsChecked == true).Select(c => c.Category).ToList();
+                if (Msg(OptFmt("Excluir {0} itens ({1} MB)?", chosen.Sum(c => c.Count).ToString("N0"), (chosen.Sum(c => c.Bytes) / 1048576d).ToString("N1")) + "\n\n• " + string.Join("\n• ", chosen.Select(c => Tr(c.Name))) +
+                        "\n\n" + Tr("A exclusão é permanente: não dá para desfazer."), "Limpeza rápida", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                 SetBusy(clean, true);
                 foreach (var (check, _) in choices) check.IsEnabled = false;
                 try

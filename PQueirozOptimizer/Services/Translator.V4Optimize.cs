@@ -127,11 +127,11 @@ public static partial class Translator
         ["O PC reinicia sozinho"] = "The PC restarts by itself",
         ["Salve seus trabalhos e feche os programas antes do passo 3."] = "Save your work and close your programs before step 3.",
         ["O app tenta criar um ponto de restauração antes. Se o Windows recusar, a remoção continua."] = "The app tries to create a restore point first. If Windows refuses, the removal continues.",
-        ["Ponto de restauração, DDU, reinício e instalação. O DDU será baixado antes."] = "Restore point, DDU, restart and installation. DDU is downloaded first.",
+        ["Tentativa de ponto de restauração, DDU, reinício e instalação. O DDU será baixado antes."] = "Restore point attempt, DDU, restart and installation. DDU is downloaded first.",
+        ["Tentativa de ponto de restauração, DDU, reinício e instalação."] = "Restore point attempt, DDU, restart and installation.",
         // Personalizar
         ["Reinicie o Explorer para ver tudo"] = "Restart Explorer to see everything",
         ["Fora do recomendado: {0} de {1}"] = "Different from recommended: {0} of {1}",
-        ["Cada interruptor mostra como o Windows está agora. Para voltar, é só trocar de novo."] = "Each switch shows how Windows is right now. To go back, just flip it again.",
         ["Barra de tarefas, mouse, drivers…"] = "Taskbar, mouse, drivers…",
         // Imagens
         ["Windows 11 direto da Microsoft"] = "Windows 11 straight from Microsoft",
@@ -139,6 +139,19 @@ public static partial class Translator
         ["Monte uma imagem para abrir como se fosse um DVD, sem gravar nada."] = "Mount an image to open it as if it were a DVD, without burning anything.",
         ["Nenhuma imagem adicionada"] = "No image added",
         ["Adicione um arquivo .iso que já está no PC para montar e abrir por aqui."] = "Add an .iso file already on the PC to mount and open it here.",
+        // Conferência que falhou e confirmação da limpeza
+        ["Os ajustes rodaram, mas não foram conferidos"] = "The tweaks ran, but were not verified",
+        ["O Windows não pôde ser lido de novo depois da execução. Ela está no Histórico como não confirmada, e o backup continua valendo. Analise de novo para conferir."] = "Windows could not be read again after the run. It is in History as unconfirmed, and the backup is still valid. Analyze again to check.",
+        ["Não foi possível conferir o resultado"] = "Could not verify the result",
+        ["Não conferido: o estado do Windows não pôde ser lido."] = "Not verified: the state of Windows could not be read.",
+        ["Excluir {0} itens ({1} MB)?"] = "Delete {0} items ({1} MB)?",
+        ["A exclusão é permanente: não dá para desfazer."] = "Deletion is permanent: it can't be undone.",
+        // Repetição de uma execução que parou e serviços da verificação
+        ["A execução parou antes de concluir uma etapa. Tentar de novo repete o mesmo pedido."] = "The run stopped before finishing a step. Trying again repeats the same request.",
+        ["Rodam de novo as etapas que falharam e as que não chegaram a rodar."] = "The steps that failed and the ones that never ran will run again.",
+        ["A reversão não terminou. Abra o Histórico para tentar de novo com o que ficou no backup."] = "The undo did not finish. Open History to try again with what is left in the backup.",
+        ["Enquanto desligado:"] = "While turned off:",
+        ["Parado, pode reprovar o PC na verificação."] = "While stopped, it can make the PC fail the check.",
         // Ações em lote
         ["Otimizando aplicativos"] = "Optimizing apps",
         ["{0} de {1} não concluídos."] = "{0} of {1} not completed.",

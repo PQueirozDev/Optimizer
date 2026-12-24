@@ -70,7 +70,7 @@ public partial class MainWindow
         var pick = tool is null ? IconButton(Glyphs.Folder, "Escolher PresentMon") : GhostButton("Trocar PresentMon", Glyphs.Folder);
         pick.Click += (_, _) =>
         {
-            var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Escolha o PresentMon (PresentMon-2.x-x64.exe)", Filter = "PresentMon|PresentMon*.exe" };
+            var dialog = new Microsoft.Win32.OpenFileDialog { Title = Tr("Escolha o PresentMon (PresentMon-2.x-x64.exe)"), Filter = "PresentMon|PresentMon*.exe" };
             if (dialog.ShowDialog(this) != true) return;
             try { PresentMonTool.SetToolPath(dialog.FileName); ShowToast("PresentMon", "Pronto para capturar FPS e frametime.", "Success"); ShowPerformanceLab(); }
             catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException) { ShowToast("PresentMon", ex.Message, "Warning"); }
@@ -124,18 +124,18 @@ public partial class MainWindow
         if (!configured) body.Children.Add(PresentMonCard());
 
         var process = new ComboBox { IsEditable = true, ToolTip = "Processo do jogo (ex.: cs2.exe)" };
-        System.Windows.Automation.AutomationProperties.SetName(process, "Processo do jogo");
+        System.Windows.Automation.AutomationProperties.SetName(process, Tr("Processo do jogo"));
         foreach (var n in WindowProcesses()) process.Items.Add(n);
         var refresh = QuietIcon(Glyphs.Refresh, "Atualizar lista", () => { process.Items.Clear(); foreach (var n in WindowProcesses()) process.Items.Add(n); });
         refresh.Margin = new Thickness(4, 0, 0, 0);
         var game = new DockPanel();
         DockPanel.SetDock(refresh, Dock.Right); game.Children.Add(refresh); game.Children.Add(process);
         var duration = new ComboBox();
-        System.Windows.Automation.AutomationProperties.SetName(duration, "Duração");
+        System.Windows.Automation.AutomationProperties.SetName(duration, Tr("Duração"));
         foreach (var s in new[] { 30, 60, 120, 300 }) duration.Items.Add(new ComboBoxItem { Content = s >= 60 ? $"{s / 60} min" : $"{s} s", Tag = s });
         duration.SelectedIndex = 1;
         var label = new TextBox { Height = 36, Padding = new Thickness(12, 7, 12, 7), ToolTip = "Nome do teste (ex.: Antes da Otimização inteligente)" };
-        System.Windows.Automation.AutomationProperties.SetName(label, "Nome do teste");
+        System.Windows.Automation.AutomationProperties.SetName(label, Tr("Nome do teste"));
         // Passos numerados: a ordem de preencher fica clara e cada caixa vazia diz o que espera
         var fields = HomeGrid(200);
         fields.AllowedColumns = null; fields.MaxColumns = 3; fields.ColumnGap = 4; fields.RowGap = 0; fields.Margin = new Thickness(0, 16, -12, 0);
@@ -430,7 +430,7 @@ public partial class MainWindow
         var print = new PrintDialog();
         if (print.ShowDialog() != true) return;
         doc.PageWidth = print.PrintableAreaWidth; doc.PageHeight = print.PrintableAreaHeight;
-        print.PrintDocument(((IDocumentPaginatorSource)doc).DocumentPaginator, "Qrztweaks Laboratório de desempenho");
+        print.PrintDocument(((IDocumentPaginatorSource)doc).DocumentPaginator, Tr("Qrztweaks Laboratório de desempenho"));
     }
 
     // ===================== Histórico =====================
@@ -485,7 +485,7 @@ public partial class MainWindow
 
     private async Task ImportFrameCsvAsync()
     {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Log de frametime (PresentMon ou CapFrameX)", Filter = "CSV|*.csv" };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = Tr("Log de frametime (PresentMon ou CapFrameX)"), Filter = "CSV|*.csv" };
         if (dialog.ShowDialog(this) != true) return;
         try
         {
@@ -632,14 +632,14 @@ public partial class MainWindow
             // Só ajustes reversíveis, que valem sem reiniciar (o experimento fica na memória e não sobrevive a um reinício)
             var tweaks = TweakCatalog.All.Where(t => !t.OneOff && !t.RequiresReboot && !t.Revert.StartsWith("Não reversível", StringComparison.Ordinal) && !t.Revert.StartsWith("Reinstale", StringComparison.Ordinal)).ToList();
             var tweakBox = new ComboBox();
-            System.Windows.Automation.AutomationProperties.SetName(tweakBox, "Ajuste a testar");
+            System.Windows.Automation.AutomationProperties.SetName(tweakBox, Tr("Ajuste a testar"));
             foreach (var t in tweaks) tweakBox.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t.Id });
             tweakBox.SelectedIndex = 0;
             var process = new ComboBox { IsEditable = true };
-            System.Windows.Automation.AutomationProperties.SetName(process, "Processo do jogo");
+            System.Windows.Automation.AutomationProperties.SetName(process, Tr("Processo do jogo"));
             foreach (var n in WindowProcesses()) process.Items.Add(n);
             var duration = new ComboBox();
-            System.Windows.Automation.AutomationProperties.SetName(duration, "Duração");
+            System.Windows.Automation.AutomationProperties.SetName(duration, Tr("Duração"));
             foreach (var s in new[] { 30, 60, 90 }) duration.Items.Add(new ComboBoxItem { Content = $"{s} s", Tag = s });
             duration.SelectedIndex = 1;
             var fields = HomeGrid(200);

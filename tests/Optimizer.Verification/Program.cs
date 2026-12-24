@@ -357,6 +357,30 @@ internal static class Program
                 }
                 foreach (var tone in new[] { "Success", "Warning", "Danger", "Info" })
                     Need($"marca sobre {tone}", Of("On" + tone + "Brush"), Of(tone + "Brush"), 3);
+                // Botões secundários, selos, perigo em contorno e texto de destaque
+                static System.Windows.Media.Color AaOver(System.Windows.Media.Color top, System.Windows.Media.Color under, double alpha) => System.Windows.Media.Color.FromRgb(
+                    (byte)(under.R + (top.R - under.R) * alpha), (byte)(under.G + (top.G - under.G) * alpha), (byte)(under.B + (top.B - under.B) * alpha));
+                var aaCard = Of("SurfaceBrush") with { A = 255 };
+                var aaInset = Of("CardInsetBrush") with { A = 255 };
+                var aaVeil = Of("NavHoverBrush");
+                foreach (var aaFill in new[] { "ButtonFillBrush", "SecondaryFillBrush" })
+                    foreach (var aaKey in new[] { "TextBrush", "TextSecondaryBrush", "MutedBrush", "OnSecondaryBrush" })
+                        Need($"{aaKey}/{aaFill}", Of(aaKey), Of(aaFill), 4.5);
+                Need("perigo/ButtonFillBrush", Of("DangerBrush"), Of("ButtonFillBrush"), 4.5);
+                foreach (var (aaName, aaBase) in new[] { ("card", aaCard), ("recuado", aaInset) })
+                {
+                    // O selo é um véu translúcido: mede contra o véu já misturado à superfície
+                    var aaPill = AaOver(aaVeil, aaBase, aaVeil.A / 255.0);
+                    foreach (var aaKey in new[] { "SuccessBrush", "WarningBrush", "DangerBrush", "TextSecondaryBrush", "MutedBrush" })
+                        Need($"selo {aaKey}/{aaName}", Of(aaKey), aaPill, 4.5);
+                }
+                foreach (var aaStep in new[] { 0.0, 0.07, 0.14 })
+                    Need($"botão de perigo ({aaStep:P0})", Of("DangerBrush"), AaOver(Of("DangerBrush"), aaCard, aaStep), 4.5);
+                foreach (var (aaName, aaBase) in new[] { ("fundo", Of("BackgroundBrush") with { A = 255 }), ("card", aaCard), ("recuado", aaInset) })
+                {
+                    Need($"texto de destaque/{aaName}", Of("AccentTextBrush"), aaBase, 4.5);
+                    Need($"destaque gráfico/{aaName}", Of("AccentBrush"), aaBase, 3);
+                }
             }
         Assert(contrastFailures.Count == 0, "Contraste AA em todos os temas e intensidades" + (contrastFailures.Count > 0 ? ": " + string.Join("; ", contrastFailures.Take(12)) : ""));
 
@@ -839,8 +863,29 @@ internal static class Program
                     Wait(op == "quickclean" ? 6000 : 600);
                     Collect(window); Snap("en-review-" + op);
                 }
-                ((Task)typeof(MainWindow).GetMethod("RunLiveAsync", flags)!.Invoke(window, new object?[] { "analisar", null })!).ContinueWith(_ => { });
-                Wait(8000); Collect(window); Snap("en-live-analisar");
+                // Execução ao vivo com as falas do script, sem chamá-lo: a de verdade gravava erros no log do usuário
+                if (typeof(MainWindow).GetField("_liveSource", flags) is { } liveSource)
+                {
+                    async Task Simulate(string operation, IReadOnlyList<string>? selected, IProgress<string> output, CancellationToken token)
+                    {
+                        foreach (var line in new[]
+                        {
+                            "  Coletando informacoes...", "  Medindo latencia DPC e interrupcoes (5 s)...", "  PROBLEMAS ENCONTRADOS",
+                            "[AVISO] 1,2 GB de arquivos temporarios acumulados", "[AVISO] 7 programas iniciando junto com o Windows",
+                            "[AVISO] Windows Search ativo (pode consumir recursos em HDs mais lentos)", "[AVISO] Ha uma reinicializacao pendente", "[AVISO] Pouco espaco livre em disco",
+                            "[OK] TRIM: Ativo", "[OK] Modo de Jogo: Ativo", "  RECOMENDACOES", "[INFO] Use a Limpeza rapida para liberar 1,2 GB", "[OK] Nenhuma acao recomendada no momento",
+                            // O que a execução real sem administrador mostrava
+                            "[ERRO] Abra o aplicativo como administrador.", "[ERRO] A execução terminou com falhas (código 1). Consulte o Histórico para alterações parciais.",
+                        }) output.Report(line);
+                        await Task.Delay(1500, token);
+                    }
+                    liveSource.SetValue(window, (Func<string, IReadOnlyList<string>?, IProgress<string>, CancellationToken, Task>)Simulate);
+                    ((Task)typeof(MainWindow).GetMethod("RunLiveAsync", flags)!.Invoke(window, new object?[] { "analisar", null })!).ContinueWith(_ => { });
+                    Wait(900); Collect(window); // em execução
+                    Wait(2600); Collect(window); Snap("en-live-analisar"); // resultado
+                    liveSource.SetValue(window, null);
+                }
+                else Console.WriteLine("SKIP en-live-analisar: falta o campo _liveSource em MainWindow.LiveRunView.cs");
                 Console.WriteLine($"I18N {found.Count} textos possivelmente em português:");
                 foreach (var text in found) Console.WriteLine("  " + text);
                 window.Close();
@@ -1034,7 +1079,7 @@ internal static class Program
                 // Efeitos visuais (fim de Personalizar Windows)
                 typeof(MainWindow).GetMethod("NavigateTo", flags)!.Invoke(window, new object[] { "customize" });
                 Render("customize-tall", 1320, 3600);
-                typeof(MainWindow).GetMethod("ShowIsos", flags)!.Invoke(window, null);
+                typeof(MainWindow).GetMethod("NavigateTo", flags)!.Invoke(window, new object[] { "isos" });
                 Render("isos-dark", 1320, 860);
                 // ---- Busca, alertas, avisos, menus e tutorial: nenhum popup é aberto. O conteúdo é desenhado à parte e
                 // colado sobre a tela; a posição repete a do XAML e é calculada aqui, não pelo WPF
@@ -1115,6 +1160,117 @@ internal static class Program
                 Render("tutorial-dark", 1320, 860);
                 SetPrivate("_tutorialSteps", null); SetPrivate("_tutorialIndex", 0);
                 tutorial.Children.Clear(); tutorial.Visibility = Visibility.Collapsed;
+                // ---- Páginas já carregadas
+                async Task Until(Func<bool> ready, int limitMs) { for (var waited = 0; waited < limitMs && !ready(); waited += 100) await Task.Delay(100); }
+                object? Field(string field) => typeof(MainWindow).GetField(field, flags)!.GetValue(window);
+                foreach (var (tab, name) in new[] { (1, "appearance"), (2, "home"), (3, "modes"), (4, "updates") })
+                {
+                    SetPrivate("_settingsTab", tab);
+                    Private("NavigateTo", "settings");
+                    Render($"settings-{name}-dark", 1320, 1400);
+                }
+                SetPrivate("_settingsTab", 0);
+                // Meu PC: leitura real, só consulta (o nome deste PC aparece na captura)
+                SetPrivate("_myPcData", null); // a captura "mypc-dark" já pode ter lido: espera a página desta vez
+                Private("NavigateTo", "mypc");
+                Pump(Until(() => Field("_myPcData") != null, 30000));
+                Pump(Task.Delay(2500)); // os indicadores chegam depois da ficha
+                var live = new HardwareSample(23, 54, 8.6, 16, 31, 2_400_000, 310_000, 14, CpuMhz: 4650, GpuTempC: 56);
+                foreach (var update in ((List<Action<HardwareSample>>)Field("_homeLive")!).ToList()) update(live);
+                Render("mypc-loaded-dark", 1320, 1700);
+                // Inicialização: itens de exemplo. Espera a leitura aberta pela captura anterior, que os substituiria ao terminar
+                Pump(Until(() => !(bool)Field("_autorunsLoading")!, 90000));
+                AutorunEntry Autorun(AutorunCategory category, string name, string location, string company, string path, bool enabled = true, SignatureStatus signature = SignatureStatus.Verified, bool exists = true, string detail = "") =>
+                    new() { Category = category, Name = name, Location = location, Key = name, Company = company, Signer = signature == SignatureStatus.Verified ? company : "", ImagePath = path, Command = path, Enabled = enabled, Signature = signature, FileExists = exists, Detail = detail };
+                const string runKey = @"HKCU\Software\Microsoft\Windows\CurrentVersion\Run";
+                SetPrivate("_autoruns", new List<AutorunEntry>
+                {
+                    Autorun(AutorunCategory.Logon, "Exemplo Chat", runKey, "Exemplo Ltda.", @"C:\Program Files\Exemplo Chat\chat.exe"),
+                    Autorun(AutorunCategory.Logon, "Exemplo Launcher", runKey, "Exemplo Games", @"C:\Program Files (x86)\Exemplo Games\launcher.exe", enabled: false),
+                    Autorun(AutorunCategory.Logon, "Utilitário antigo", runKey, "", @"C:\Ferramentas\antigo\utilitario.exe", signature: SignatureStatus.NotSigned),
+                    Autorun(AutorunCategory.Tasks, "Atualizador de exemplo", @"\Exemplo", "Exemplo Ltda.", @"C:\Program Files\Exemplo\updater.exe"),
+                    Autorun(AutorunCategory.Tasks, "Tarefa sem arquivo", @"\Exemplo", "", @"C:\Program Files\Removido\tarefa.exe", signature: SignatureStatus.NotApplicable, exists: false),
+                    Autorun(AutorunCategory.Services, "Serviço de exemplo", @"HKLM\System\CurrentControlSet\Services", "Exemplo Hardware", @"C:\Program Files\Exemplo Hardware\service.exe"),
+                });
+                Private("NavigateTo", "startup");
+                Render("startup-loaded-dark", 1320, 1200);
+                SetPrivate("_autoruns", null);
+                // Execução ao vivo com saída inventada: o script nunca é chamado. Depende do campo _liveSource em RunLiveAsync
+                if (typeof(MainWindow).GetField("_liveSource", flags) is { } liveSource)
+                {
+                    var steps = ((PowerShellBridge)Field("_powershell")!).GetSteps("padrao").Select(s => s.Name).Take(9).ToList();
+                    var rest = new TaskCompletionSource();
+                    async Task Simulate(string operation, IReadOnlyList<string>? selected, IProgress<string> output, CancellationToken token)
+                    {
+                        void Plan(string activity, IEnumerable<string> names) => output.Report("[PLANO] " + JsonSerializer.Serialize(new { Atividade = activity, Etapas = names.ToArray() }));
+                        Plan("Ponto de restauracao", new[] { "Criar ponto de restauracao" });
+                        output.Report("[ETAPA] Criar ponto de restauracao"); output.Report("[OK] Criar ponto de restauracao");
+                        Plan("Otimizacao Padrao", steps);
+                        for (var i = 0; i < steps.Count; i++)
+                        {
+                            output.Report("[ETAPA] " + steps[i]);
+                            if (i == 4) await rest.Task; // a primeira captura é feita aqui
+                            output.Report(i == 2 ? $"[FALHA] {steps[i]}: Acesso negado." : "[OK] " + steps[i]);
+                        }
+                        await Task.Delay(300); // as linhas chegam à tela antes do fim
+                    }
+                    liveSource.SetValue(window, (Func<string, IReadOnlyList<string>?, IProgress<string>, CancellationToken, Task>)Simulate);
+                    Private("NavigateTo", "optimization");
+                    var run = (Task)Private("RunLiveAsync", "padrao", null)!;
+                    Pump(Task.Delay(800));
+                    Render("live-running-dark", 1320, 1100);
+                    rest.SetResult();
+                    Pump(run);
+                    toasts.Children.Clear();
+                    Render("live-failed-dark", 1320, 1300);
+                    liveSource.SetValue(window, null);
+                }
+                else Console.WriteLine("SKIP live-running-dark, live-failed-dark: falta o campo _liveSource em MainWindow.LiveRunView.cs");
+                // DiskLens e Modo de energia: só o conteúdo, sem Show(). Arquivos de exemplo, que não existem no disco
+                void RenderWindow(string name, Window source, int width, int height, bool fit = false)
+                {
+                    var content = (FrameworkElement)source.Content;
+                    if (fit) { content.Measure(new Size(width, double.PositiveInfinity)); height = (int)Math.Ceiling(content.DesiredSize.Height); }
+                    for (var pass = 0; pass < 2; pass++) // as colunas das tabelas se ajustam depois da primeira medida
+                    {
+                        content.Measure(new Size(width, height)); content.Arrange(new Rect(0, 0, width, height)); content.UpdateLayout();
+                        Pump(Task.Delay(200));
+                    }
+                    var back = new DrawingVisual();
+                    using (var dc = back.RenderOpen()) dc.DrawRectangle(source.Background, null, new Rect(0, 0, width, height));
+                    var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32); bitmap.Render(back); bitmap.Render(content);
+                    var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(bitmap));
+                    using var stream = File.Create(Path.Combine(root, name + ".png")); png.Save(stream);
+                    Console.WriteLine("RENDER " + name);
+                }
+                var windowLog = new ActivityLog(Path.Combine(root, "render.log"));
+                var lens = new DiskLensWindow(windowLog);
+                RenderWindow("disklens-start-dark", lens, 1104, 780);
+                const long gb = 1024L * 1024 * 1024;
+                var top = new DiskLensFolder(@"C:\Exemplo");
+                foreach (var (folder, files) in new (string, (string Name, double Gb)[])[]
+                {
+                    ("Jogos", new[] { ("mapas.pak", 42.0), ("texturas.pak", 31.5), ("audio.pak", 9.2) }),
+                    ("Vídeos", new[] { ("gravacao-01.mp4", 18.4), ("gravacao-02.mp4", 12.1) }),
+                    ("Downloads", new[] { ("instalador.iso", 6.3), ("instalador (1).iso", 6.3), ("arquivo.zip", 2.2) }),
+                    ("Documentos", new[] { ("backup.zip", 1.4) }),
+                })
+                {
+                    var child = new DiskLensFolder(top.Path + "\\" + folder);
+                    child.Files.AddRange(files.Select(f => new DiskLensFile(child.Path + "\\" + f.Name, (long)(f.Gb * gb), new DateTime(2026, 5, 10, 12, 0, 0, DateTimeKind.Utc))));
+                    child.Size = child.Files.Sum(f => f.Size); top.Size += child.Size; top.Folders.Add(child);
+                }
+                var allFiles = top.Folders.SelectMany(f => f.Files).ToList();
+                lens.LoadScan(new DiskLensScan(top, allFiles, new[] { top }.Concat(top.Folders).ToList(), 3));
+                var lensTabs = (System.Windows.Controls.TabControl)lens.FindName("Tabs");
+                lensTabs.SelectedIndex = 0; RenderWindow("disklens-map-dark", lens, 1104, 780);
+                lensTabs.SelectedIndex = 2; RenderWindow("disklens-files-dark", lens, 1104, 780);
+                lens.ShowDuplicates(new[] { new DiskLensDuplicates("exemplo", allFiles.Where(f => f.Name.StartsWith("instalador", StringComparison.Ordinal)).ToList()) });
+                lensTabs.SelectedIndex = 3; RenderWindow("disklens-duplicates-dark", lens, 1104, 780);
+                // Modo de energia: Render só consulta os planos; normalmente é chamado no Loaded
+                var power = new PowerModeWindow(windowLog, closeAfterChoice: false);
+                typeof(PowerModeWindow).GetMethod("Render", flags | BindingFlags.DeclaredOnly, Type.EmptyTypes)!.Invoke(power, null);
+                RenderWindow("powermode-dark", power, 424, 0, fit: true);
                 PQueirozOptimizer.Services.AppearanceService.Apply(PQueirozOptimizer.Services.AppearanceService.Defaults());
                 // Variações de aparência em resoluções menores (aplicadas só na memória, sem salvar)
                 void Variant(string name, PQueirozOptimizer.Models.AppearanceSettings look, int width, int height, params string[] pages)

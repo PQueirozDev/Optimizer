@@ -72,6 +72,10 @@ public partial class MainWindow
         if (_stressStopping) SetBusy(start, true);
         var elapsed = Reading(L("Tempo", "Time"), "--", null, 30);
         var gpuTemp = Reading(L("Temperatura da GPU", "GPU temperature"), "--", "°C", 48);
+        // Mono 48 e Geist 14 têm descidas diferentes: a margem de baixo leva a unidade à mesma linha de base
+        var gpuUnit = ((StackPanel)gpuTemp.Value.Parent).Children.OfType<TextBlock>().Last();
+        double Descent(string font, double size) => FindResource(font) is System.Windows.Media.FontFamily f ? (f.LineSpacing - f.Baseline) * size : 0;
+        gpuUnit.Margin = new Thickness(6, 0, 0, Math.Max(0, Descent("MonoFont", gpuTemp.Value.FontSize) - Descent("UiFont", gpuUnit.FontSize)));
         var maximum = Text("", 13, "MutedBrush"); maximum.Tag = Translator.SystemDataTag; gpuTemp.Panel.Children.Add(maximum);
         var readings = new StackPanel();
         elapsed.Panel.Margin = new Thickness(0, 0, 0, 16);
@@ -124,7 +128,10 @@ public partial class MainWindow
             loadGroup.Values[2].Text = _stressRam || Stress.MemoryPasses > 0 ? $"{Stress.MemoryPasses}" + (Stress.MemoryAllocatedBytes > 0 ? $" · {Stress.MemoryAllocatedBytes / 1e9:0.0} GB" : "") : "--";
             if (sample?.GpuTempC is { } t && Stress.Running) _stressMaxGpuTemp = Math.Max(_stressMaxGpuTemp, t);
             gpuTemp.Value.Text = sample?.GpuTempC is { } gt ? $"{gt:0}" : "--";
-            maximum.Text = _stressMaxGpuTemp > 0 ? L($"Máxima no teste: {_stressMaxGpuTemp:0} °C", $"Highest in the test: {_stressMaxGpuTemp:0} °C") : sample?.GpuTempC is null ? L("A placa não informou", "Not reported by the card") : "";
+            gpuUnit.Visibility = sample?.GpuTempC is null ? Visibility.Collapsed : Visibility.Visible;
+            var reason = sample is null ? L("Aguardando a primeira leitura", "Waiting for the first reading") : sample.GpuTempC is null ? L("A placa não informou", "Not reported by the card") : null;
+            var highest = _stressMaxGpuTemp > 0 ? L($"Máxima no teste: {_stressMaxGpuTemp:0} °C", $"Highest in the test: {_stressMaxGpuTemp:0} °C") : null;
+            maximum.Text = string.Join(" · ", new[] { reason, highest }.OfType<string>());
             void Errors(int index, long? count)
             {
                 errorGroup.Values[index].Text = count?.ToString() ?? "--";

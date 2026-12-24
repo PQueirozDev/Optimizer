@@ -280,6 +280,8 @@ public partial class MainWindow
         // Ícone e texto seguem a cor do botão, seja qual for o estilo aplicado depois
         ((TextBlock)content.Children[1]).SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding(nameof(Button.Foreground)) { Source = button });
         icon.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding(nameof(Button.Foreground)) { Source = button });
+        // Sem isto o leitor de telas anuncia um botão sem nome; ligado ao texto para seguir idioma e trocas de rótulo
+        button.SetBinding(System.Windows.Automation.AutomationProperties.NameProperty, new System.Windows.Data.Binding(nameof(TextBlock.Text)) { Source = content.Children[1] });
         if (primary) button.SetResourceReference(StyleProperty, "PrimaryButton");
         return button;
     }

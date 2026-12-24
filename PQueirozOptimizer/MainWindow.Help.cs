@@ -120,7 +120,10 @@ public partial class MainWindow
         if (!FeatureHelps.TryGetValue(helpId, out var help) || header.Children[0] is not TextBlock titleText) return header;
         header.Children.RemoveAt(0);
         var row = new DockPanel();
+        titleText.VerticalAlignment = VerticalAlignment.Center;
+        // O botão é mais alto que o título: a margem negativa o centraliza sem aumentar a linha
         var button = HelpButton(title, help);
+        button.Margin = new Thickness(6, -6, 0, -6);
         DockPanel.SetDock(button, Dock.Left);
         row.Children.Add(titleText);
         DockPanel.SetDock(titleText, Dock.Left);

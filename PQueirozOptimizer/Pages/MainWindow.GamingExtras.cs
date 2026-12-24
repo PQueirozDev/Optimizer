@@ -262,7 +262,20 @@ public partial class MainWindow
 
     private async Task FillDefenderAsync(StackPanel body)
     {
-        var status = await DefenderService.ReadStatusAsync();
+        DefenderStatus status;
+        try { status = await DefenderService.ReadStatusAsync(); }
+        // Ninguém espera esta tarefa: sem a captura, a página ficaria em "Lendo" para sempre
+        catch (Exception ex)
+        {
+            _log.Write("ERROR", "Windows Defender: falha ao ler o estado: " + ex.Message);
+            body.Children.Clear();
+            body.Children.Add(ErrorState("Não foi possível ler o estado do Defender", ex.Message, () =>
+            {
+                body.Children.Clear(); body.Children.Add(LoadingRows("Lendo o estado do Defender...", 2));
+                _ = FillDefenderAsync(body);
+            }));
+            return;
+        }
         body.Children.Clear();
         if (!status.Available)
         {
@@ -279,7 +292,9 @@ public partial class MainWindow
             : null;
         toggle.Click += async (_, _) =>
         {
-            var current = await DefenderService.ReadStatusAsync();
+            DefenderStatus current;
+            try { current = await DefenderService.ReadStatusAsync(); }
+            catch (Exception ex) { ShowToast("Windows Defender", ex.Message, "Danger"); return; }
             if (!current.Available || current.TamperProtected)
             {
                 ShowToast("Windows Defender", "A Proteção contra Adulteração impede esta alteração. Use a Segurança do Windows.", "Warning");
@@ -307,7 +322,7 @@ public partial class MainWindow
         var add = IconButton(Glyphs.Add, "Adicionar pasta");
         add.Click += async (_, _) =>
         {
-            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Escolha a pasta do jogo" };
+            var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Tr("Escolha a pasta do jogo") };
             if (dialog.ShowDialog(this) != true) return;
             if (DefenderService.ExclusionProblem(dialog.FolderName) is { } problem) { ShowToast("Windows Defender", problem, "Warning"); return; }
             await ExecuteTrackedAsync("Adicionando exclusão no Defender", async _ => await defender.AddExclusionAsync(dialog.FolderName));
