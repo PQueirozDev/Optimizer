@@ -13,7 +13,7 @@ public sealed class LiveTurboSystem : ITurboSystem
 {
     private static readonly Guid HighPerformance = new("8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c"), Ultimate = new("e9a42b02-d5df-448d-aa00-03f14749eb61");
     private readonly Dictionary<string, string?> _companies = new(StringComparer.OrdinalIgnoreCase);
-    private IReadOnlyList<LibraryGame>? _library;
+    private volatile TurboScene? _lastScene;
 
     public LiveTurboSystem()
     {
@@ -29,9 +29,10 @@ public sealed class LiveTurboSystem : ITurboSystem
     public TurboScene Scene()
     {
         GetWindowThreadProcessId(GetForegroundWindow(), out var foreground);
-        _library ??= GameLibraryService.Scan();
-        return new TurboScene(OwnPid, _session, foreground == 0 || foreground == OwnPid ? null : foreground, Environment.GetFolderPath(Environment.SpecialFolder.Windows),
-            GameDirectories(_library), Engine.ProfileStore.Default.Profiles.SelectMany(p => p.Processes).Where(Engine.ProfileStore.IsGameTrigger).Select(p => Path.GetFileNameWithoutExtension(p)!).ToList());
+        // Relida a cada análise: um jogo instalado com o app aberto também precisa ser protegido
+        return _lastScene = new TurboScene(OwnPid, _session, foreground == 0 || foreground == OwnPid ? null : foreground, Environment.GetFolderPath(Environment.SpecialFolder.Windows),
+            GameDirectories(GameLibraryService.Scan()), Engine.ProfileStore.Default.Profiles.SelectMany(p => p.Processes).Where(Engine.ProfileStore.IsGameTrigger).Select(p => Path.GetFileNameWithoutExtension(p)!)
+                .Concat(OverlayController.Document.Games.Keys).ToList(), FullscreenProcesses());
     }
 
     // Uma pasta genérica (raiz do disco, Arquivos de Programas) protegeria o PC inteiro
@@ -42,15 +43,40 @@ public sealed class LiveTurboSystem : ITurboSystem
         return games.Select(g => g.InstallDir.Replace('/', '\\').TrimEnd('\\')).Where(d => d.Length > 3 && !generic.Contains(d)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
+    private static readonly HashSet<string> NotGames = new(StringComparer.OrdinalIgnoreCase) { "wallpaper32", "wallpaper64", "wallpaperservice32", "webwallpaper32", "ui32", "LosslessScaling", "Soundpad", "SoundpadService", "vrserver", "vrmonitor", "vrdashboard", "vrcompositor", "RainWallpaper", "Borderless Gaming" };
+
+    /// <summary>
+    /// Processos com uma janela sem moldura do tamanho do monitor, mesmo minimizada: quase sempre um jogo. Quem clica em
+    /// "Ligar" está com o Qrztweaks na frente, então a janela em primeiro plano não basta para achar o jogo.
+    /// </summary>
+    private static IReadOnlyCollection<int> FullscreenProcesses()
+    {
+        var found = new HashSet<int>();
+        EnumWindows((window, _) =>
+        {
+            if (!IsWindowVisible(window) || GetWindow(window, 4) != IntPtr.Zero || DwmGetWindowAttribute(window, 14, out var cloaked, 4) == 0 && cloaked != 0) return true;
+            const long caption = 0x00C00000;
+            if ((GetWindowLongPtr(window, -16).ToInt64() & caption) == caption) return true;
+            var placement = new WindowPlacement { Length = Marshal.SizeOf<WindowPlacement>() };
+            var monitor = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+            if (!GetWindowPlacement(window, ref placement) || !GetMonitorInfo(MonitorFromWindow(window, 2), ref monitor)) return true;
+            var (r, m) = (placement.Normal, monitor.Monitor);
+            if (r.Right - r.Left >= m.Right - m.Left && r.Bottom - r.Top >= m.Bottom - m.Top && GetWindowThreadProcessId(window, out var pid) != 0) found.Add(pid);
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
     /// <summary>Algum jogo da biblioteca ou de um perfil está aberto agora.</summary>
     public bool AnyGameRunning()
     {
-        var scene = Scene();
+        var scene = _lastScene ?? Scene();
         foreach (var process in Process.GetProcesses())
             using (process)
             {
                 if (process.SessionId != _session) continue;
-                if (TurboGuard.AntiCheat.Contains(process.ProcessName)) continue;
+                // Utilitários da Steam que ficam sempre abertos: contados como jogo, o Turbo nunca desligaria sozinho
+                if (TurboGuard.AntiCheat.Contains(process.ProcessName) || NotGames.Contains(process.ProcessName)) continue;
                 if (scene.GameProcesses.Contains(process.ProcessName, StringComparer.OrdinalIgnoreCase)) return true;
                 if (PathOf(process.Id) is { } path && scene.GameDirectories.Any(d => TurboGuard.InDirectory(path, d))) return true;
             }
@@ -61,6 +87,7 @@ public sealed class LiveTurboSystem : ITurboSystem
     {
         var parents = Parents();
         var titles = WindowTitles();
+        var audio = AudioSessions.ActiveProcesses();
         var first = CpuTimes();
         var clock = Stopwatch.StartNew();
         Thread.Sleep(900);
@@ -80,7 +107,7 @@ public sealed class LiveTurboSystem : ITurboSystem
                     // Sem hora de criação não dá para garantir que é o mesmo processo depois: entra como protegido
                     var path = start == 0 ? null : PathOf(pid);
                     list.Add(new TurboProcess(pid, parents.GetValueOrDefault(pid), start, process.ProcessName, path, process.SessionId, titles.GetValueOrDefault(pid),
-                        process.PrivateMemorySize64 / 1048576d, Math.Clamp(cpu, 0, 100), process.SessionId == _session ? CompanyOf(path) : null));
+                        process.PrivateMemorySize64 / 1048576d, Math.Clamp(cpu, 0, 100), process.SessionId == _session ? CompanyOf(path) : null, audio.Contains(pid)));
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { } // fechou durante a leitura
             }
@@ -166,7 +193,19 @@ public sealed class LiveTurboSystem : ITurboSystem
     }
 
     public bool WaitExit(int pid, long startTicks, int milliseconds) => With(pid, startTicks, Synchronize, true, h => WaitForSingleObject(h, (uint)milliseconds) == 0);
-    public bool HasVisibleWindow(int pid) => WindowTitles().ContainsKey(pid);
+    public bool HasVisibleWindow(int pid) => AnyVisibleWindow(pid);
+
+    /// <summary>Qualquer janela, com ou sem título, com dono ou em outra área de trabalho: pode ser uma pergunta "deseja salvar?".</summary>
+    internal static bool AnyVisibleWindow(int pid)
+    {
+        var found = false;
+        EnumWindows((window, _) =>
+        {
+            if (IsWindowVisible(window) && GetWindowThreadProcessId(window, out var owner) != 0 && owner == pid) found = true;
+            return !found;
+        }, IntPtr.Zero);
+        return found;
+    }
     public bool Terminate(int pid, long startTicks) => With(pid, startTicks, TerminateRight, false, h => TerminateProcess(h, 0));
 
     public bool Relaunch(string path)
@@ -295,6 +334,13 @@ public sealed class LiveTurboSystem : ITurboSystem
         public uint Size, Usage, ProcessId; public IntPtr DefaultHeap; public uint ModuleId, Threads, ParentProcessId; public int BasePriority; public uint Flags;
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string ExeFile;
     }
+    [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] private struct WindowPlacement { public int Length, Flags, Show, MinX, MinY, MaxX, MaxY; public Rect Normal; }
+    [StructLayout(LayoutKind.Sequential)] private struct MonitorInfo { public int Size; public Rect Monitor, Work; public uint Flags; }
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr window, int index);
+    [DllImport("user32.dll")] private static extern bool GetWindowPlacement(IntPtr window, ref WindowPlacement placement);
+    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
     private delegate bool WindowCallback(IntPtr window, IntPtr data);
 
     [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr OpenProcess(uint access, bool inherit, int pid);

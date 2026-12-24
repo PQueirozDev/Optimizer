@@ -164,7 +164,8 @@ public sealed class FrameMonitor : IDisposable
     /// Pede ao Windows os quadros que ainda estão no buffer (sem isso eles chegam em blocos de 1 s e o número pula).
     /// Se o filtro não deixou passar nenhum quadro em 6 s, liga os provedores sem filtro.
     /// </summary>
-    public void Flush()
+    /// <param name="expectFrames">Há algo em tela cheia, então a falta de quadros é suspeita (na área de trabalho parada ela é normal).</param>
+    public void Flush(bool expectFrames = false)
     {
         lock (_controlGate)
         {
@@ -172,7 +173,7 @@ public sealed class FrameMonitor : IDisposable
             var properties = NewProperties();
             try { ControlTraceW(_session, null, properties, ControlFlush); }
             finally { Marshal.FreeHGlobal(properties); }
-            if (_filtered && Interlocked.Read(ref _eventsSeen) == 0 && Stopwatch.GetElapsedTime(_startedAt).TotalSeconds > 6)
+            if (expectFrames && _filtered && Interlocked.Read(ref _eventsSeen) == 0 && Stopwatch.GetElapsedTime(_startedAt).TotalSeconds > 6)
             {
                 _filtered = false;
                 EnableAll();
@@ -196,10 +197,12 @@ public sealed class FrameMonitor : IDisposable
         _trace = OpenTraceW(_logFile);
         if (_trace == InvalidTrace) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
         var handle = _trace;
+        var callback = _callback;
         _thread = new Thread(() =>
         {
             var status = ProcessTrace(new[] { handle }, 1, IntPtr.Zero, IntPtr.Zero);
             if (status is not (0 or 1223)) Error = new System.ComponentModel.Win32Exception((int)status).Message; // 1223 = cancelada
+            GC.KeepAlive(callback); // se esta thread demorar a sair, uma nova sessão troca o campo e o Windows ainda usaria este
         }) { IsBackground = true, Name = "ETW frames" };
         _thread.Start();
     }

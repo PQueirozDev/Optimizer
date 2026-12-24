@@ -32,6 +32,7 @@ public static partial class Translator
         ["O arquivo não é uma configuração de overlay do Qrztweaks."] = "The file is not a Qrztweaks overlay setup.",
         ["O arquivo do overlay estava danificado. A configuração anterior foi recuperada."] = "The overlay file was damaged. The previous setup was recovered.",
         ["O arquivo do overlay estava danificado e foi substituído pela configuração padrão."] = "The overlay file was damaged and was replaced by the default setup.",
+        ["O arquivo do overlay está em uso por outro programa. As mudanças desta vez não serão gravadas."] = "The overlay file is in use by another program. This time's changes won't be saved.",
         // Turbo
         ["Analisar de novo"] = "Analyze again", ["Ligando o Modo Turbo"] = "Turning Turbo on", ["Devolvendo tudo como estava"] = "Putting everything back",
         ["O jogo fechou e o Turbo devolveu tudo."] = "The game closed and Turbo put everything back.", ["O jogo fechou, mas parte da restauração ficou pendente."] = "The game closed, but part of the restore is pending.",

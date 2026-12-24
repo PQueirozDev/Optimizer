@@ -19,19 +19,33 @@ public static class TurboSession
         StopWatching();
         LastNotice = null;
         var watch = new TurboGameWatch();
-        _timer = new System.Threading.Timer(_ =>
+        var attempts = 0;
+        System.Threading.Timer? own = null;
+        own = new System.Threading.Timer(_ =>
         {
             if (Interlocked.Exchange(ref _polling, 1) == 1) return;
             try
             {
-                if (_timer is null || !watch.Poll(gameRunning())) return;
+                // Um disparo atrasado de uma sessão anterior não pode encerrar a nova
+                if (!ReferenceEquals(_timer, own) || !watch.Poll(gameRunning()) || !ReferenceEquals(_timer, own)) return;
+                var done = service.Stop().Count == 0;
+                // Falhou: tenta de novo nas próximas verificações antes de desistir
+                if (!done && ++attempts < 3) return;
                 StopWatching();
-                LastNotice = service.Stop().Count == 0 ? "O jogo fechou e o Turbo devolveu tudo." : "O jogo fechou, mas parte da restauração ficou pendente.";
+                LastNotice = done ? "O jogo fechou e o Turbo devolveu tudo." : "O jogo fechou, mas parte da restauração ficou pendente.";
                 Changed?.Invoke();
             }
-            catch (Exception ex) when (TurboService.Expected(ex)) { }
+            catch (Exception ex) when (TurboService.Expected(ex))
+            {
+                if (++attempts < 3) return;
+                StopWatching();
+                LastNotice = "O jogo fechou, mas parte da restauração ficou pendente.";
+                Changed?.Invoke();
+            }
             finally { Volatile.Write(ref _polling, 0); }
-        }, null, periodMs, periodMs);
+        }, null, Timeout.Infinite, Timeout.Infinite);
+        _timer = own;
+        own.Change(periodMs, periodMs);
     }
 
     public static void StopWatching() { _timer?.Dispose(); _timer = null; }

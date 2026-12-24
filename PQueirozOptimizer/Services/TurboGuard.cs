@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 namespace PQueirozOptimizer.Services;
 
 /// <summary>Um processo visto pela análise. <see cref="Path"/> nulo = o Windows não deixou ler (processo protegido).</summary>
-public sealed record TurboProcess(int Pid, int ParentPid, long StartTicks, string Name, string? Path, int SessionId, string? WindowTitle, double PrivateMb, double CpuPercent, string? Company);
+public sealed record TurboProcess(int Pid, int ParentPid, long StartTicks, string Name, string? Path, int SessionId, string? WindowTitle, double PrivateMb, double CpuPercent, string? Company, bool UsingAudio = false);
 
 public enum TurboVerdict
 {
@@ -17,7 +17,7 @@ public enum TurboVerdict
 }
 
 /// <summary>O que o PC está fazendo agora, para decidir o que é intocável.</summary>
-public sealed record TurboScene(int OwnPid, int OwnSession, int? ForegroundPid, string WindowsDirectory, IReadOnlyCollection<string> GameDirectories, IReadOnlyCollection<string> GameProcesses);
+public sealed record TurboScene(int OwnPid, int OwnSession, int? ForegroundPid, string WindowsDirectory, IReadOnlyCollection<string> GameDirectories, IReadOnlyCollection<string> GameProcesses, IReadOnlyCollection<int>? Fullscreen = null);
 
 /// <summary>
 /// Lista de proteção do Modo Turbo. É código, não configuração: nada no app nem num arquivo editado consegue liberar um
@@ -55,6 +55,11 @@ public static class TurboGuard
         "steam", "steamwebhelper", "steamservice", "gameoverlayui64", "EpicGamesLauncher", "EpicWebHelper", "RiotClientServices", "RiotClientUx", "RiotClientUxRender", "Riot Client", "Battle.net", "Agent", "EADesktop", "EABackgroundService", "GalaxyClient", "upc", "UbisoftConnect", "UplayWebCore",
         "XboxPcApp", "XboxGameBarWidgets", "GameBar", "GameBarFTServer", "GamingServices", "GamingServicesNet", "AnyDesk", "TeamViewer", "rustdesk", "mstsc", "RemoteDesktop");
 
+    /// <summary>Jogos e emuladores que não aparecem nas lojas e costumam rodar em janela.</summary>
+    public static readonly IReadOnlySet<string> KnownGames = Names(
+        "RobloxPlayerBeta", "RobloxPlayerLauncher", "FiveM", "Minecraft.Windows", "MinecraftLauncher", "osu!", "Dolphin", "pcsx2", "pcsx2-qt", "rpcs3", "duckstation-qt-x64-ReleaseLTCG", "yuzu", "eden", "Ryujinx", "Cemu", "retroarch",
+        "PPSSPPWindows64", "xenia", "xenia_canary", "citra-qt", "azahar", "melonDS", "ePSXe", "shadps4");
+
     /// <summary>Terminais e ferramentas que podem estar no meio de uma tarefa longa.</summary>
     public static readonly IReadOnlySet<string> Shells = Names(
         "cmd", "powershell", "pwsh", "WindowsTerminal", "OpenConsole", "wt", "bash", "sh", "zsh", "mintty", "wsl", "ssh", "sshd", "node", "python", "pythonw", "py", "java", "javaw", "dotnet", "MSBuild", "VBCSCompiler", "git", "gradle", "cargo", "rustc", "cl", "link", "ffmpeg", "HandBrakeCLI",
@@ -86,7 +91,7 @@ public static class TurboGuard
         if (InDirectory(p.Path, scene.WindowsDirectory)) return No("Parte do Windows");
         if (Devices.Contains(p.Name) || p.Company is { } vendor && DeviceVendor.IsMatch(vendor)) return No("Áudio, vídeo ou periférico");
         if (GameSession.Contains(p.Name)) return No("Voz, transmissão ou loja de jogos");
-        if (scene.GameProcesses.Contains(p.Name, StringComparer.OrdinalIgnoreCase) || scene.GameDirectories.Any(d => InDirectory(p.Path, d))) return No("Jogo");
+        if (KnownGames.Contains(p.Name) || scene.Fullscreen is { } full && full.Any(f => p.Pid == f || SameProgram(p, f, all) || IsAncestor(p.Pid, f, all) || IsAncestor(f, p.Pid, all)) || scene.GameProcesses.Contains(p.Name, StringComparer.OrdinalIgnoreCase) || scene.GameDirectories.Any(d => InDirectory(p.Path, d))) return No("Jogo");
         if (scene.ForegroundPid is { } front && (p.Pid == front || IsAncestor(p.Pid, front, all) || IsAncestor(front, p.Pid, all) || SameProgram(p, front, all))) return No("Em uso na tela");
         if (HasProtectedAncestor(p.Pid, all)) return No("Parte de um programa protegido");
         if (Shells.Contains(p.Name)) return No("Terminal ou tarefa em andamento");

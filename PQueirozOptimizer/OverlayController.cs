@@ -21,10 +21,11 @@ public static class OverlayController
     private static volatile HardwareSample? _sample;
     private static readonly MatchRecorder Recorder = new();
     private static int _gameMissing;
+    private static long _otherGame;
     private static readonly HashSet<string> NotGames = new(StringComparer.OrdinalIgnoreCase)
     {
         "chrome", "msedge", "firefox", "brave", "opera", "opera_gx", "vivaldi", "explorer", "vlc", "obs64", "Discord", "Spotify", "Code", "devenv", "steamwebhelper",
-        "ApplicationFrameHost", "SearchHost", "StartMenuExperienceHost", "ShellExperienceHost", "LockApp", "WindowsTerminal", "Photoshop", "blender", "POWERPNT",
+        "ApplicationFrameHost", "SearchHost", "StartMenuExperienceHost", "ShellExperienceHost", "LockApp", "WindowsTerminal", "Photoshop", "blender", "POWERPNT", "mpv", "mpc-hc64", "mpc-be64", "PotPlayerMini64", "Microsoft.Media.Player", "Video.UI", "zen", "librewolf", "thorium", "arc", "Netflix", "Stremio", "stremio-shell-ng", "kodi",
     };
 
     /// <summary>Ligou, desligou, mudou de jogo ou de posição: a página se atualiza.</summary>
@@ -45,7 +46,16 @@ public static class OverlayController
         if (IsOn) return;
         var settings = Document.Default;
         _window = new GameOverlayWindow(settings);
-        _window.Dragged += (x, y) => { UpdateActive(s => { s.Anchor = "Custom"; s.OffsetX = x; s.OffsetY = y; }); };
+        _window.Dragged += (x, y, monitor) =>
+        {
+            UpdateActive(s =>
+            {
+                s.Anchor = "Custom"; s.OffsetX = x; s.OffsetY = y;
+                // Com monitor fixo, arrastar para outra tela escolhe a outra tela
+                if (s.Monitor != "game" && monitor is not null) s.Monitor = monitor;
+            });
+            Changed?.Invoke(); // a página troca o rascunho dela, senão regravaria a posição antiga
+        };
         _window.EditFinished += () => SetEditing(false);
         _window.Closed += (_, _) => { if (_window is not null) Hide(); };
         _onSample = s => _sample = s;
@@ -102,7 +112,9 @@ public static class OverlayController
     private static void ApplyNow()
     {
         if (_window is null) return;
-        _activeKey = LastReading?.Frames is { } f && Document.Games.ContainsKey(OverlayDocument.GameKey(f.ProcessName)) ? OverlayDocument.GameKey(f.ProcessName) : null;
+        // Sem quadros agora (o próprio Qrztweaks na frente), continua valendo a configuração que estava na tela
+        if (!IsEditing && LastReading?.Frames is { } f) _activeKey = OverlayDocument.GameKey(f.ProcessName);
+        if (_activeKey is not null && !Document.Games.ContainsKey(_activeKey)) _activeKey = null;
         var settings = Document.For(_activeKey);
         _window.Apply(settings);
         FrameMonitor.Shared.WindowSeconds = settings.LowWindowSeconds;
@@ -110,10 +122,14 @@ public static class OverlayController
         _timer?.Change(0, settings.IntervalMs);
     }
 
-    public static void SetEditing(bool editing)
+    public static void SetEditing(bool editing) => SetEditing(editing, _activeKey);
+
+    /// <param name="target">Configuração que o arrasto altera: null = a padrão; senão, a do jogo.</param>
+    public static void SetEditing(bool editing, string? target)
     {
         if (editing && !IsOn) Show();
         _window?.SetEditing(editing);
+        if (editing) { _activeKey = target; ApplyNow(); }
         Changed?.Invoke();
     }
 
@@ -123,7 +139,7 @@ public static class OverlayController
         if (Interlocked.Exchange(ref _reading, 1) == 1) return;
         try
         {
-            FrameMonitor.Shared.Flush();
+            FrameMonitor.Shared.Flush(expectFrames: GameOverlayWindow.ForegroundCoversMonitor());
             var snapshot = FrameMonitor.Shared.GetForegroundSnapshot();
             var message = snapshot is not null ? null
                 : FrameMonitor.Shared.Error is { } error ? Translator.Tr("Sem FPS: ") + error : Translator.Tr("aguardando um jogo DirectX");
@@ -144,7 +160,8 @@ public static class OverlayController
         {
             var key = OverlayDocument.GameKey(frames.ProcessName);
             if (LastGame != frames.ProcessName) { LastGame = frames.ProcessName; Changed?.Invoke(); }
-            _activeKey = Document.Games.ContainsKey(key) ? key : null;
+            // Durante a edição a configuração não troca sozinha: o arrasto cairia na errada
+            if (!window.Editing) _activeKey = Document.Games.ContainsKey(key) ? key : null;
         }
         var settings = _activeKey is not null && Document.Games.TryGetValue(_activeKey, out var game) ? game : Document.Default;
         window.Apply(settings);
@@ -163,16 +180,24 @@ public static class OverlayController
         {
             if (!Document.RecordMatches) { EndMatch(); return; }
             var turbo = TurboService.IsActive;
-            if (snapshot is not null && snapshot.Stats.ProcessId == Recorder.ProcessId) { _gameMissing = 0; Recorder.Add(snapshot.PresentTimes, turbo); return; }
+            if (snapshot is not null && snapshot.Stats.ProcessId == Recorder.ProcessId) { _gameMissing = 0; _otherGame = 0; Recorder.Add(snapshot.PresentTimes, turbo); return; }
             // Alt+Tab não termina a partida: só quando o processo do jogo some
             if (Recorder.Game is not null)
             {
-                if (IsRunning(Recorder.ProcessId)) { if (snapshot is not null) Recorder.Pause(); return; }
-                if (++_gameMissing < 3) return;
+                Recorder.Pause();
+                if (IsRunning(Recorder.ProcessId))
+                {
+                    // Outro programa em tela cheia por alguns segundos: aquele era um vídeo ou um jogo já deixado de lado
+                    var other = snapshot is not null && fullscreen && !NotGames.Contains(snapshot.Stats.ProcessName);
+                    if (!other) { _otherGame = 0; return; }
+                    _otherGame = _otherGame == 0 ? Environment.TickCount64 : _otherGame;
+                    if (Environment.TickCount64 - _otherGame < 10_000) return;
+                }
+                else if (++_gameMissing < 3) return;
                 EndMatch();
             }
             if (snapshot is null || !fullscreen || NotGames.Contains(snapshot.Stats.ProcessName)) return;
-            _gameMissing = 0;
+            _gameMissing = 0; _otherGame = 0;
             Recorder.Begin(snapshot.Stats.ProcessId, snapshot.Stats.ProcessName, DateTime.Now, turbo);
             Recorder.Add(snapshot.PresentTimes, turbo);
         }
@@ -214,9 +239,10 @@ public static class OverlayController
     {
         if (_hotkeySource is null) return;
         var conflicts = new List<string>();
+        // Solta os dois antes: trocar um atalho pelo do outro não pode esbarrar no registro antigo
+        UnregisterHotKey(_hotkeySource.Handle, ToggleId); UnregisterHotKey(_hotkeySource.Handle, EditId);
         foreach (var (id, text) in new[] { (ToggleId, Document.ToggleHotkey), (EditId, Document.EditHotkey) })
         {
-            UnregisterHotKey(_hotkeySource.Handle, id);
             if (OverlayHotkey.Parse(text) is { } key && !RegisterHotKey(_hotkeySource.Handle, id, key.Modifiers, key.VirtualKey)) conflicts.Add(key.ToString());
         }
         HotkeyConflicts = conflicts;

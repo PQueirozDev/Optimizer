@@ -199,6 +199,12 @@ public sealed class GamingService
                 progress?.Report($"{app.Name} continua aberto (pode estar pedindo para salvar)");
                 return false;
             }
+            // Uma janela que não aceitou o pedido (por exemplo, presa atrás de uma pergunta aberta) também conta como em uso
+            if (processes.Except(asked).Any(p => Try(() => !p.HasExited && LiveTurboSystem.AnyVisibleWindow(p.Id))))
+            {
+                progress?.Report($"{app.Name} continua aberto (pode estar pedindo para salvar)");
+                return false;
+            }
             var closed = asked.Count;
             foreach (var process in processes.Except(asked))
                 if (Try(() => { if (process.HasExited) return false; process.Kill(entireProcessTree: true); return true; })) closed++;

@@ -22,10 +22,10 @@ public sealed class GameOverlayWindow : Window
     private IntPtr _monitor;
     private (int X, int Y)? _placed;
     private int _oledShift;
-    private bool _dragging;
+    private bool _dragging, _usingFallback;
 
-    /// <summary>O usuário arrastou e soltou: nova posição, como fração do espaço livre do monitor.</summary>
-    public event Action<double, double>? Dragged;
+    /// <summary>O usuário arrastou e soltou: nova posição, como fração do espaço livre do monitor, e o nome do monitor.</summary>
+    public event Action<double, double, string?>? Dragged;
     public event Action? EditFinished;
     public bool Editing { get; private set; }
 
@@ -50,8 +50,8 @@ public sealed class GameOverlayWindow : Window
         _host.Children.Add(_editFrame);
         Content = _host;
 
-        Loaded += (_, _) => { SetClickThrough(true); Place(false); };
-        SizeChanged += (_, _) => { _placed = null; Place(false); };
+        Loaded += (_, _) => { SetClickThrough(!Editing); Place(false); };
+        SizeChanged += (_, _) => { _placed = null; if (!_dragging) Place(false); };
         MouseLeftButtonDown += OnMouseDown;
     }
 
@@ -59,17 +59,20 @@ public sealed class GameOverlayWindow : Window
     {
         if (!Editing) return;
         if (e.ClickCount == 2) { EditFinished?.Invoke(); return; }
+        var hwnd = new WindowInteropHelper(this).Handle;
+        GetWindowRect(hwnd, out var start);
         _dragging = true;
         try { DragMove(); }
         catch (InvalidOperationException) { } // o botão já foi solto
         finally { _dragging = false; }
-        var hwnd = new WindowInteropHelper(this).Handle;
-        if (!GetWindowRect(hwnd, out var own)) return;
+        // Só um clique, sem mover: a posição escolhida (um canto, por exemplo) continua
+        if (!GetWindowRect(hwnd, out var own) || own.Left == start.Left && own.Top == start.Top) return;
         // Pode ter sido arrastado para outro monitor
         _monitor = MonitorFromWindow(hwnd, MonitorDefaultToNearest);
         if (MonitorArea(_monitor) is not { } area) return;
         var (x, y) = OverlayPlacement.ToFraction(own.Left, own.Top, area, ViewSize(own).Width, ViewSize(own).Height);
-        Dragged?.Invoke(x, y);
+        var info = NewInfo();
+        Dragged?.Invoke(x, y, GetMonitorInfo(_monitor, ref info) ? info.Device : null);
     }
 
     /// <summary>Troca aparência e posição sem fechar a janela (nem reiniciar a contagem de quadros).</summary>
@@ -171,8 +174,9 @@ public sealed class GameOverlayWindow : Window
             if (foreground != IntPtr.Zero && GetWindowThreadProcessId(foreground, out var pid) != 0 && pid != Environment.ProcessId)
                 _monitor = MonitorFromWindow(foreground, MonitorDefaultToPrimary);
         }
-        else if (_monitor == IntPtr.Zero) _monitor = FindMonitor(_settings.Monitor);
-        if (_monitor == IntPtr.Zero) _monitor = FindMonitor("primary"); // o monitor escolhido foi desligado
+        else if (_monitor == IntPtr.Zero || _usingFallback) { _monitor = FindMonitor(_settings.Monitor); _usingFallback = false; }
+        // O monitor escolhido foi desligado: usa o principal e volta para ele quando for religado
+        if (_monitor == IntPtr.Zero) { _monitor = FindMonitor("primary"); _usingFallback = true; }
         // Tela cheia sem bordas cobre a barra de tarefas: usa o monitor inteiro. Lido na hora, em pixels
         if (MonitorArea(_monitor) is not { } area) { _monitor = IntPtr.Zero; return; }
         var (x, y) = OverlayPlacement.Compute(_settings, area, ViewSize(own).Width, ViewSize(own).Height, VisualTreeHelper.GetDpi(this).DpiScaleX, _oledShift);

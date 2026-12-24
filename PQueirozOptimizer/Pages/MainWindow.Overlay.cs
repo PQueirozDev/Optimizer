@@ -106,7 +106,7 @@ public partial class MainWindow
         {
             var edit = IconButton(Glyphs.Edit, OverlayController.IsEditing ? L("Concluir posição", "Finish positioning") : L("Posicionar na tela", "Position on screen"));
             edit.Margin = new Thickness(0, 0, 8, 0);
-            edit.Click += (_, _) => OverlayController.SetEditing(!OverlayController.IsEditing);
+            edit.Click += (_, _) => { FlushOverlayDraft(); OverlayController.SetEditing(!OverlayController.IsEditing, _overlayTarget); };
             actions.Children.Add(edit);
         }
         var toggle = IconButton(on ? Glyphs.Stop : Glyphs.Play, on ? L("Desligar overlay", "Turn overlay off") : L("Ligar overlay", "Turn overlay on"), primary: !on);
@@ -189,6 +189,7 @@ public partial class MainWindow
         timer.Start();
         stage.Unloaded += (_, _) => timer.Stop();
 
+        if (OverlayStore.Default.LastWarning is { } warning) panel.Children.Add(Raw(Label(Tr(warning), 12, true)));
         if (_overlayTarget is not null)
         {
             var editing = Pill(L("Editando só: ", "Editing only: ") + _overlayTarget, "Accent"); ((TextBlock)editing.Child).Tag = Translator.SystemDataTag;
@@ -396,8 +397,8 @@ public partial class MainWindow
             // O limite "atenção" fica sempre abaixo do outro: Sanitize ajusta se o usuário cruzar os dois
             panel.Children.Add(OverlaySlider(L("FPS bom a partir de", "Good FPS from"), 30, 360, 5, _overlayDraft.FpsGood, "FPS", v => EditOverlay(s => s.FpsGood = (int)v)));
             panel.Children.Add(OverlaySlider(L("FPS ruim abaixo de", "Bad FPS below"), 10, 240, 5, _overlayDraft.FpsWarn, "FPS", v => EditOverlay(s => s.FpsWarn = (int)v)));
-            panel.Children.Add(OverlaySlider(L("Uso alto a partir de", "High usage from"), 50, 99, 1, _overlayDraft.UsageWarn, "%", v => EditOverlay(s => s.UsageWarn = (int)v)));
-            panel.Children.Add(OverlaySlider(L("Uso crítico a partir de", "Critical usage from"), 51, 100, 1, _overlayDraft.UsageBad, "%", v => EditOverlay(s => s.UsageBad = (int)v)));
+            panel.Children.Add(OverlaySlider(L("CPU, RAM e VRAM altas a partir de", "High CPU, RAM and VRAM from"), 50, 99, 1, _overlayDraft.UsageWarn, "%", v => EditOverlay(s => s.UsageWarn = (int)v)));
+            panel.Children.Add(OverlaySlider(L("CPU, RAM e VRAM críticas a partir de", "Critical CPU, RAM and VRAM from"), 51, 100, 1, _overlayDraft.UsageBad, "%", v => EditOverlay(s => s.UsageBad = (int)v)));
             panel.Children.Add(OverlaySlider(L("GPU quente a partir de", "GPU hot from"), 50, 100, 1, _overlayDraft.TempWarn, "°C", v => EditOverlay(s => s.TempWarn = (int)v)));
             panel.Children.Add(OverlaySlider(L("GPU muito quente a partir de", "GPU very hot from"), 55, 110, 1, _overlayDraft.TempBad, "°C", v => EditOverlay(s => s.TempBad = (int)v)));
         }
@@ -537,7 +538,7 @@ public partial class MainWindow
             _overlayTarget = key;
             KeepScroll(ShowOverlay);
         }
-        var input = new TextBox { Width = 200, VerticalContentAlignment = VerticalAlignment.Center };
+        var input = new TextBox { Width = 200, Height = 36, Padding = new Thickness(10, 0, 10, 0), VerticalContentAlignment = VerticalAlignment.Center };
         System.Windows.Automation.AutomationProperties.SetName(input, L("Executável do jogo", "Game executable"));
         input.KeyDown += (_, e) => { if (e.Key == Key.Enter) Add(input.Text); };
         var add = IconButton(Glyphs.Add, L("Criar", "Create")); add.Margin = new Thickness(8, 0, 0, 0); add.Click += (_, _) => Add(input.Text);

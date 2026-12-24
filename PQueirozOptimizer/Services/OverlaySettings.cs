@@ -174,7 +174,8 @@ public static class OverlayMetrics
             "low01" => Fps(f?.Low01, s),
             "frametime" => f is { FrameTimeMs: > 0 } ? new(f.FrameTimeMs.ToString("0.0", CultureInfo.CurrentCulture), "ms", FpsTone(f.Fps, s)) : None("ms"),
             "cpu" => Usage(h?.Cpu, s),
-            "gpu" => Usage(h?.Gpu, s),
+            // GPU perto de 100% é o esperado num jogo: pintar de vermelho assustaria à toa
+            "gpu" => h?.Gpu is { } gpu ? new(gpu.ToString("0", CultureInfo.CurrentCulture), "%", OverlayTone.Neutral) : None("%"),
             "ram" => Usage(h is { RamTotalGb: > 0 } ? h.Ram : null, s),
             "vram" => h is { VramUsedGb: { } used } ? new(used.ToString("0.0", CultureInfo.CurrentCulture), h.VramTotalGb is { } total ? $"/{total:0} GB" : "GB",
                 h.VramTotalGb is > 0 ? High(used / h.VramTotalGb.Value * 100, s.UsageWarn, s.UsageBad) : OverlayTone.Neutral) : None("GB"),
@@ -295,15 +296,35 @@ public sealed class OverlayStore
     public OverlayDocument Load()
     {
         LastWarning = null;
+        _unreadable = false;
         if (File.Exists(_path))
         {
             if (Read(_path) is { } current) return current;
+            if (IsLocked(_path))
+            {
+                // Preso por outro programa não é o mesmo que danificado: não grava por cima do que não deu para ler
+                _unreadable = true;
+                LastWarning = "O arquivo do overlay está em uso por outro programa. As mudanças desta vez não serão gravadas.";
+                return new OverlayDocument().Sanitize();
+            }
             // Danificado: guarda uma cópia para o usuário e segue com a gravação anterior, se ela estiver boa
             try { File.Copy(_path, _path + ".danificado", true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             if (File.Exists(_path + ".bak") && Read(_path + ".bak") is { } backup) { LastWarning = "O arquivo do overlay estava danificado. A configuração anterior foi recuperada."; return backup; }
             LastWarning = "O arquivo do overlay estava danificado e foi substituído pela configuração padrão.";
         }
         return MigrateLegacy();
+    }
+
+    private bool _unreadable;
+
+    private static bool IsLocked(string path)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            try { using var _ = File.OpenRead(path); return false; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Thread.Sleep(60); }
+        }
+        return true;
     }
 
     private static OverlayDocument? Read(string path)
@@ -348,6 +369,7 @@ public sealed class OverlayStore
 
     public bool Save(OverlayDocument document)
     {
+        if (_unreadable) return false;
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);

@@ -107,7 +107,7 @@ public partial class MainWindow
         if (_turboSummary is null) return;
         if (_turboAnalysis is null) { _turboSummary.Text = _turboLoading ? L("Analisando o que roda em segundo plano (só leitura)…", "Analyzing what runs in the background (read-only)…") : ""; return; }
         var (programs, mb, cpu) = TurboSelection();
-        _turboSummary.Text = L($"{programs} programas usando {Mb(mb)} e {cpu:0.0}% da CPU · {_turboServices.Count} serviços", $"{programs} programs using {Mb(mb)} and {cpu:0.0}% CPU · {_turboServices.Count} services");
+        _turboSummary.Text = L($"{programs} {(programs == 1 ? "programa" : "programas")} usando {Mb(mb)} e {cpu:0.0}% da CPU · {_turboServices.Count} {(_turboServices.Count == 1 ? "serviço" : "serviços")}", $"{programs} {(programs == 1 ? "program" : "programs")} using {Mb(mb)} and {cpu:0.0}% CPU · {_turboServices.Count} {(_turboServices.Count == 1 ? "service" : "services")}");
     }
 
     private FrameworkElement TurboNotice(string tone, string text)
@@ -210,7 +210,7 @@ public partial class MainWindow
             DockPanel.SetDock(right, Dock.Right); row.Children.Add(right);
             var texts = new StackPanel();
             var name = Raw(Label(item.Name, 13.5)); name.FontWeight = FontWeights.SemiBold; name.Margin = new Thickness(0);
-            var usage = Raw(Label($"{Mb(item.Mb)} · {item.Cpu:0.0}% CPU · {item.Processes.Count} {(item.Processes.Count == 1 ? L("processo", "process") : L("processos", "processes"))}" + (item.Reason.Length > 0 ? " · " + Tr(item.Reason) : ""), 12, true)); usage.Margin = new Thickness(0, 1, 0, 0);
+            var usage = Raw(Label($"{Mb(item.Mb)} · {item.Cpu:0.0}% CPU · {item.Processes.Count} {(item.Processes.Count == 1 ? L("processo", "process") : L("processos", "processes"))}" + (item.Reason.Length > 0 ? " · " + Tr(item.Reason) : "") + (item.UsingAudio ? " · " + L("usando som agora", "using audio now") : ""), 12, true)); usage.Margin = new Thickness(0, 1, 0, 0);
             texts.Children.Add(name); texts.Children.Add(usage);
             var check = new CheckBox { Content = texts, IsChecked = action != TurboAction.None, Margin = new Thickness(0), ToolTip = item.Path };
             check.SetResourceReference(StyleProperty, "SwitchCheckBox");

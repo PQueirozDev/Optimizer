@@ -11,7 +11,7 @@ public sealed record TurboItem(string Key, string Name, string? Path, IReadOnlyL
 {
     public double Mb => Processes.Sum(p => p.PrivateMb);
     public double Cpu => Processes.Sum(p => p.CpuPercent);
-    public bool HasWindow => Processes.Any(p => p.WindowTitle is not null);
+    public bool UsingAudio => Processes.Any(p => p.UsingAudio);
 }
 
 public sealed record TurboServiceItem(PausableService Service, bool HasRunningDependents);
@@ -38,6 +38,8 @@ public sealed class TurboChange
     public long StartTicks { get; set; }
     public string? Path { get; set; }
     public TurboPriority? Before { get; set; }
+    /// <summary>O que ficou valendo depois da mudança (o Windows pode ter aceitado só uma parte).</summary>
+    public TurboPriority? After { get; set; }
     public Guid PlanBefore { get; set; }
     public Guid PlanAfter { get; set; }
     public string? Note { get; set; }
@@ -107,8 +109,9 @@ public sealed class TurboService
     /// <summary>Abaixo disso o programa não aparece: aliviar não mudaria nada.</summary>
     public const double MinimumMb = 40, MinimumCpu = 0.3, SuggestMb = 90, SuggestCpu = 0.8;
 
-    // Tocam som enquanto o usuário joga: aparecem na lista, mas desmarcados
-    private static readonly HashSet<string> Listening = new(StringComparer.OrdinalIgnoreCase) { "Spotify", "vlc", "AIMP", "foobar2000", "iTunes", "AppleMusic", "Deezer", "TIDAL", "Microsoft.Media.Player", "wmplayer", "mpc-hc64", "YouTube Music" };
+    // Tocam som ou fazem chamadas enquanto o usuário joga: aparecem na lista, mas desmarcados
+    private static readonly HashSet<string> Listening = new(StringComparer.OrdinalIgnoreCase) { "Spotify", "vlc", "AIMP", "foobar2000", "iTunes", "AppleMusic", "Deezer", "TIDAL", "Microsoft.Media.Player", "wmplayer", "mpc-hc64", "YouTube Music",
+        "ms-teams", "Teams", "Zoom", "WhatsApp", "WhatsApp.Root", "Telegram", "Signal", "slack", "webex", "Skype" };
 
     private readonly ITurboSystem _system;
     private readonly string _path;
@@ -120,9 +123,14 @@ public sealed class TurboService
     public static string DefaultPath { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "OtimizadorPC", "Turbo", "sessao.json");
 
     private static TurboService? _default;
+    private static readonly object DefaultGate = new();
     public ITurboSystem Native => _system;
-    public static TurboService Default(ActivityLog log) => _default ??= new(new LiveTurboSystem(), DefaultPath, log.Write,
+    public static TurboService Default(ActivityLog log)
+    {
+        // Uma instância só: a trava que impede ligar e devolver ao mesmo tempo mora nela
+        lock (DefaultGate) return _default ??= new(new LiveTurboSystem(), DefaultPath, log.Write,
         blocked: () => GamingService.ActiveSession() is null ? null : "O Modo Jogo está ligado e já controla o plano de energia e os serviços. Desative-o antes de ligar o Turbo.");
+    }
     public static TurboService? Current => _default;
     /// <summary>Há uma sessão do Turbo gravada (ativa ou esperando restauração).</summary>
     public static bool IsActive => File.Exists(DefaultPath);
@@ -149,7 +157,7 @@ public sealed class TurboService
             var item = new TurboItem(group.Key, list[0].Name, list[0].Path, list, verdict, reason, false);
             if (verdict == TurboVerdict.Protected) { blocked.Add(item); continue; }
             if (item.Mb < MinimumMb && item.Cpu < MinimumCpu) continue;
-            allowed.Add(item with { Suggested = verdict == TurboVerdict.Allowed && !Listening.Contains(item.Name) && (item.Mb >= SuggestMb || item.Cpu >= SuggestCpu) });
+            allowed.Add(item with { Suggested = verdict == TurboVerdict.Allowed && !Listening.Contains(item.Name) && !item.UsingAudio && (item.Mb >= SuggestMb || item.Cpu >= SuggestCpu) });
         }
         var services = TurboGuard.Services.Select(s => (Service: s, State: _system.Service(s.Name))).Where(s => s.State.Running)
             .Select(s => new TurboServiceItem(s.Service, s.State.HasRunningDependents)).ToList();
@@ -234,6 +242,7 @@ public sealed class TurboService
             {
                 token.ThrowIfCancellationRequested();
                 change.State = _system.SetPriority(change.Pid, change.StartTicks, EcoOf(change.Before!)) ? TurboChange.Applied : TurboChange.Failed;
+                change.After = _system.ReadPriority(change.Pid, change.StartTicks);
             }
             Save(journal);
             if (eco.Count > 0) progress?.Report($"Em economia: {eco.Select(e => e.Name).Distinct().Count()} programa(s)");
@@ -292,6 +301,18 @@ public sealed class TurboService
     /// <summary>EcoQoS + prioridade abaixo do normal. Quem já estava mais baixo continua como estava.</summary>
     public static TurboPriority EcoOf(TurboPriority before) =>
         new(before.PriorityClass is Idle or BelowNormal ? before.PriorityClass : BelowNormal, before.ControlMask | ExecutionSpeed, before.StateMask | ExecutionSpeed);
+
+    /// <summary>
+    /// Volta só o que continua como o Turbo deixou, prioridade e economia em separado: se o programa (navegadores fazem
+    /// isso) ou o usuário mudou uma delas depois, essa fica como ele quis e a outra volta.
+    /// </summary>
+    internal static TurboPriority Undo(TurboPriority before, TurboPriority after, TurboPriority now)
+    {
+        var sameEco = (now.ControlMask & ExecutionSpeed, now.StateMask & ExecutionSpeed) == (after.ControlMask & ExecutionSpeed, after.StateMask & ExecutionSpeed);
+        return new(now.PriorityClass == after.PriorityClass ? before.PriorityClass : now.PriorityClass,
+            sameEco ? now.ControlMask & ~ExecutionSpeed | before.ControlMask & ExecutionSpeed : now.ControlMask,
+            sameEco ? now.StateMask & ~ExecutionSpeed | before.StateMask & ExecutionSpeed : now.StateMask);
+    }
 
     private void CloseProgram(TurboJournal journal, List<TurboProcess> processes, bool force, IProgress<string>? progress)
     {
@@ -367,10 +388,11 @@ public sealed class TurboService
         switch (change.Kind)
         {
             case TurboChange.Eco:
-                if (rebooted || change.Before is not { } before || !_system.IsAlive(change.Pid, change.StartTicks)) return true;
-                // Outro programa (ou o usuário) mudou a prioridade depois: a escolha dele vale
-                if (_system.ReadPriority(change.Pid, change.StartTicks) is { } now && now != EcoOf(before)) return true;
-                return _system.SetPriority(change.Pid, change.StartTicks, before) || !_system.IsAlive(change.Pid, change.StartTicks);
+                // Sem olhar o relógio: número + hora de criação já dizem se é o mesmo processo
+                if (change.Before is not { } before || !_system.IsAlive(change.Pid, change.StartTicks)) return true;
+                if (_system.ReadPriority(change.Pid, change.StartTicks) is not { } now) return !_system.IsAlive(change.Pid, change.StartTicks);
+                var target = Undo(before, change.After ?? EcoOf(before), now);
+                return target == now || _system.SetPriority(change.Pid, change.StartTicks, target) || !_system.IsAlive(change.Pid, change.StartTicks);
             case TurboChange.Service:
                 // O diário fica em disco: um nome fora da lista não é executado
                 if (!TurboGuard.CanPause(change.Name)) return true;

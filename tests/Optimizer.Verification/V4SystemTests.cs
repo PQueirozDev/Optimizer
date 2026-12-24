@@ -38,6 +38,11 @@ internal static class V4SystemTests
         File.WriteAllText(Path.Combine(dir, "overlay-v2.json"), "{ quebrado");
         Check(store.Load().Default.Scale == 2 && store.LastWarning is not null && File.Exists(Path.Combine(dir, "overlay-v2.json.danificado")), "arquivo danificado: volta a gravação anterior e guarda cópia");
         store.Save(store.Load());
+        using (File.Open(Path.Combine(dir, "overlay-v2.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var busy = new OverlayStore(dir);
+            Check(busy.Load() is not null && busy.LastWarning is not null && !busy.Save(new()), "arquivo em uso não é tratado como danificado nem sobrescrito");
+        }
         Check(File.ReadAllText(Path.Combine(dir, "overlay-v2.json.bak")).Contains("\"Scale\": 2"), "gravar por cima de um arquivo danificado não estraga a reserva");
         foreach (var bad in new[] { "", "null", "[]", "5", "{\"Scale\":\"x\"}", "{\"Corner\":7}", "{\"Scale\":1e999}" }) Check(OverlayStore.FromLegacy(bad).Metrics.Count == OverlayMetrics.All.Length, "overlay antigo ilegível não quebra: " + bad);
         var exported = OverlayStore.Export(OverlayPresets.Apply("streamer", new()));
@@ -84,6 +89,7 @@ internal static class V4SystemTests
         Check(OverlayMetrics.All.Where(m => m.Id is not ("clock" or "graph")).All(m => !OverlayMetrics.Read(m.Id, empty, s).HasValue) && OverlayMetrics.Read("clock", empty, s).Text == "09:05", "sem leitura mostra o traço, nunca zero");
         var partial = new OverlayReading(new FrameStats(1, "jogo", 45, 22.2, 20), new HardwareSample(97, 50, 8, 16, null, 0, 0, null), DateTime.Now);
         Check(OverlayMetrics.Read("fps", partial, s) is { Text: "45", Tone: OverlayTone.Warn } && OverlayMetrics.Read("cpu", partial, s).Tone == OverlayTone.Bad, "cores por limite");
+        Check(OverlayMetrics.Read("gpu", partial with { Hardware = partial.Hardware! with { Gpu = 99 } }, s) is { Text: "99", Tone: OverlayTone.Neutral }, "GPU no máximo não é alerta");
         Check(!OverlayMetrics.Read("low1", partial, s).HasValue && !OverlayMetrics.Read("gpu", partial, s).HasValue && !OverlayMetrics.Read("gputemp", partial, s).HasValue && !OverlayMetrics.Read("ping", partial, s).HasValue, "sensor ausente ou amostra curta mostra o traço");
     }
 
@@ -149,6 +155,8 @@ internal static class V4SystemTests
         foreach (var title in new[] { "*relatorio.txt", "● main.cs", "projeto* - Editor", "foto (não salvo)" }) Check(V(P(21, "x", title: title)) == TurboVerdict.Protected, "trabalho não salvo: " + title);
         Check(V(P(22, "WINWORD")) == TurboVerdict.NeverClose && V(P(23, "OneDrive")) == TurboVerdict.Allowed, "editor nunca é fechado; sincronizador pode");
         list.Add(P(600, "Discord")); Check(V(P(601, "msedgewebview2", parent: 600)) == TurboVerdict.Protected && V(P(602, "msedgewebview2")) == TurboVerdict.NeverClose, "componente de outro programa segue o dono e nunca é fechado");
+        var full = scene with { Fullscreen = new[] { 650 } }; var game = P(650, "avulso"); var sibling = P(651, "avulso");
+        Check(TurboGuard.Check(sibling, full, new[] { game, sibling }.ToDictionary(p => p.Pid)).Verdict == TurboVerdict.Protected && V(P(652, "RobloxPlayerBeta")) == TurboVerdict.Protected, "jogo avulso em tela cheia e jogo fora das lojas");
         foreach (var name in new[] { "WinDefend", "RpcSs", "Audiosrv", "vgc", "Dhcp", "wuauserv", "" }) Check(!TurboGuard.CanPause(name), "serviço fora da lista: " + name);
     }
 
@@ -213,6 +221,11 @@ internal static class V4SystemTests
         fake.FailStart = null;
         Check(turbo.Stop().Count == 0 && fake.Running["WSearch"] && fake.Plan == FakeSystem.Balanced && fake.Priority[1000] == new TurboPriority(0x20, 0, 0) && fake.Priority[1003] == new TurboPriority(TurboService.Idle, 0, 0) && turbo.Load() is null, "nova tentativa devolve tudo");
 
+        // Só uma das duas coisas mudou no meio: a outra ainda volta
+        Check(TurboService.Undo(new(0x20, 0, 0), new(0x4000, 1, 1), new(0x4000, 1, 0)) == new TurboPriority(0x20, 1, 0) && TurboService.Undo(new(0x20, 0, 0), new(0x4000, 1, 1), new(0x80, 1, 1)) == new TurboPriority(0x80, 0, 0), "prioridade e economia voltam em separado");
+        Check(TurboService.Undo(new(0x20, 0, 0), new(0x4000, 0, 0), new(0x4000, 0, 0)) == new TurboPriority(0x20, 0, 0), "Windows que recusou a economia: a prioridade volta");
+        var audio = Service(new FakeSystem { List = { P(1, "x") , P(1500, "chrome") with { UsingAudio = true } } }, dir + "-som").Analyze();
+        Check(audio.Items.Single(i => i.Name == "chrome") is { UsingAudio: true, Suggested: false }, "programa com som não vem marcado");
         // O que o usuário mudar durante o Turbo é dele
         turbo.Start(Choice(fake, TurboAction.Eco)); fake.Plan = Guid.NewGuid(); var mine = fake.Plan; fake.Priority[1000] = new(0x80, 0, 0); fake.Running["WSearch"] = true; var before = fake.Log.Count;
         Check(turbo.Stop().Count == 0 && fake.Plan == mine && fake.Priority[1000].PriorityClass == 0x80 && !fake.Log.Skip(before).Contains("ligar:WSearch"), "não desfaz o que o usuário mudou no meio");
@@ -246,7 +259,7 @@ internal static class V4SystemTests
         Check(Service(fake, Path.Combine(dir, "a")).Recover() is { Count: 0 } && fake.Running["WSearch"] && fake.Plan == FakeSystem.Balanced && fake.Priority[1000].PriorityClass == 0x20, "queda: tudo devolvido na próxima abertura");
         Check(Service(fake, Path.Combine(dir, "a")).Recover() is null, "recuperar de novo não faz nada");
 
-        fake = Crashed("b", "plano"); fake.Pid = 901; fake.Boot = DateTime.UtcNow.AddMinutes(1); fake.Running["WSearch"] = true;
+        fake = Crashed("b", "plano"); fake.Pid = 901; fake.Boot = DateTime.UtcNow.AddMinutes(1); fake.List[0] = fake.List[0] with { StartTicks = 77 }; fake.Running["WSearch"] = true;
         fake.Log.Clear();
         Check(Service(fake, Path.Combine(dir, "b")).Recover() is { Count: 0 } && fake.Plan == FakeSystem.Balanced && fake.Log.All(l => l == "plano"), "depois de reiniciar, só o plano precisa voltar");
 
