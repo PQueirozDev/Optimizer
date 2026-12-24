@@ -352,7 +352,7 @@ public partial class MainWindow
             row.Children.Add(check);
             panel.Children.Add(row);
         }
-        panel.Children.Add(Divider());
+        panel.Children.Add(Hairline());
         panel.Children.Add(SettingRow(L("Atualização", "Refresh"), L("Mais lento gasta menos e é mais fácil de ler.", "Slower costs less and is easier to read."),
             Segmented(new[] { "0,25 s", "0,5 s", "1 s", "2 s" }, Array.IndexOf(OverlaySettings.Intervals, _overlayDraft.IntervalMs), i => EditOverlay(s => s.IntervalMs = OverlaySettings.Intervals[i], rebuild: true))));
         panel.Children.Add(SettingRow(L("Janela da média e dos lows", "Window for average and lows"), L("Quantos segundos de quadros entram na conta.", "How many seconds of frames are counted."),
@@ -380,14 +380,14 @@ public partial class MainWindow
         panel.Children.Add(OverlaySlider(L("Cantos", "Corners"), 0, 24, 1, _overlayDraft.CornerRadius, "px", v => EditOverlay(s => s.CornerRadius = (int)v)));
         panel.Children.Add(OverlaySwitch(L("Contorno", "Border"), _overlayDraft.ShowBorder, v => EditOverlay(s => s.ShowBorder = v)));
         panel.Children.Add(OverlaySwitch(L("Sombra no texto (ajuda sem fundo)", "Text shadow (helps without a background)"), _overlayDraft.TextShadow, v => EditOverlay(s => s.TextShadow = v)));
-        panel.Children.Add(Divider());
+        panel.Children.Add(Hairline());
 
         FrameworkElement Color(string value, Action<OverlaySettings, string> set, params string[] options) =>
-            ColorPicker(value, options.Select(o => ((string?)o, o, o)).ToArray(), hex => { if (hex is not null) EditOverlay(s => set(s, hex), rebuild: true); });
+            ColorPicker(value, options.Select(o => ((string?)o, o, o)).ToArray(), System.Windows.Media.Colors.White, hex => { if (hex is not null) EditOverlay(s => set(s, hex), rebuild: true); });
         panel.Children.Add(SettingRow(L("Cor dos números", "Number color"), L("Quando não há cor por limite.", "When there is no limit color."), Color(_overlayDraft.TextColor, (s, c) => s.TextColor = c, "#FFFFFF", "#67E8F9", "#FDE047", "#F0ABFC")));
         panel.Children.Add(SettingRow(L("Cor dos rótulos", "Label color"), "FPS, CPU, GPU…", Color(_overlayDraft.LabelColor, (s, c) => s.LabelColor = c, "#B8B8B8", "#FFFFFF", "#7DD3FC", "#FDBA74")));
         panel.Children.Add(TitleRow(L("Cor do fundo", "Background color"), Color(_overlayDraft.BackgroundColor, (s, c) => s.BackgroundColor = c, "#000000", "#0F172A", "#1E1B4B", "#FFFFFF")));
-        panel.Children.Add(Divider());
+        panel.Children.Add(Hairline());
         panel.Children.Add(OverlaySwitch(L("Mudar a cor conforme o valor", "Change color by value"), _overlayDraft.ColorByLimit, v => EditOverlay(s => s.ColorByLimit = v, rebuild: true)));
         if (_overlayDraft.ColorByLimit)
         {
@@ -526,7 +526,7 @@ public partial class MainWindow
         }
         Row(null, L("Padrão (todos os outros jogos)", "Default (every other game)"));
         foreach (var key in games.Keys.OrderBy(k => k)) Row(key, key + ".exe");
-        panel.Children.Add(Divider());
+        panel.Children.Add(Hairline());
 
         void Add(string name)
         {
@@ -571,7 +571,7 @@ public partial class MainWindow
             text.FontWeight = FontWeights.SemiBold; text.Margin = new Thickness(0, 4, 0, 4); panel.Children.Add(text);
         }
         if (matches.Count == 0) { panel.Children.Add(EmptyState(Glyphs.AreaChart, L("Nenhuma partida ainda", "No matches yet"), L("Ligue o overlay e jogue: o resumo aparece aqui.", "Turn the overlay on and play: the summary shows up here."))); return Surface(panel); }
-        panel.Children.Add(Divider());
+        panel.Children.Add(Hairline());
         foreach (var m in matches.Reverse().Take(30))
         {
             var row = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };

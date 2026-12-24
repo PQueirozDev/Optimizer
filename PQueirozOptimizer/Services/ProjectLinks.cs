@@ -8,5 +8,5 @@ public static class ProjectLinks
     public const string Contributing = Repository + "/blob/main/CONTRIBUTING.md";
     public const string License = Repository + "/blob/main/LICENSE";
     public const string Site = "https://qrztwk.pqueirozdev.com.br/";
-    public const string Discord = "https://discord.gg/pHJ4Waxft";
+    public const string Discord = "https://discord.gg/v7q8G8mkQs";
 }

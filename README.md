@@ -2,7 +2,7 @@
 
 Aplicativo gratuito e de código aberto para otimizar, manter e personalizar o Windows, feito em C# + WPF (.NET 8). Sem chave, conta ou plano.
 
-**Download:** [release mais recente](https://github.com/PQueirozDev/Optimizer/releases/latest) · **Site:** [qrztwk.pqueirozdev.com.br](https://qrztwk.pqueirozdev.com.br/) · **Comunidade:** [Discord](https://discord.gg/pHJ4Waxft)
+**Download:** [release mais recente](https://github.com/PQueirozDev/Optimizer/releases/latest) · **Site:** [qrztwk.pqueirozdev.com.br](https://qrztwk.pqueirozdev.com.br/) · **Comunidade:** [Discord](https://discord.gg/v7q8G8mkQs)
 
 ## Novidades da 2.0
 

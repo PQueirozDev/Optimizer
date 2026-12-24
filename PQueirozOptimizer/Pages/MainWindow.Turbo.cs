@@ -249,7 +249,7 @@ public partial class MainWindow
         }
         foreach (var s in analysis.Services)
             Option(s.Service.Title, s.HasRunningDependents ? "Outro serviço em uso depende dele, então não pode ser pausado." : s.Service.Description, _turboServices.Contains(s.Service.Name), v => { if (v) _turboServices.Add(s.Service.Name); else _turboServices.Remove(s.Service.Name); }, !s.HasRunningDependents);
-        if (analysis.Services.Count > 0) panel.Children.Add(Divider());
+        if (analysis.Services.Count > 0) panel.Children.Add(Hairline());
         Option("Plano de energia de desempenho", analysis.PowerPlanTarget is null ? analysis.PowerPlanNote ?? "" : "O plano atual volta ao desligar o Turbo.", _turboPlan, v => _turboPlan = v, analysis.PowerPlanTarget is not null);
         Option("Desligar o Turbo quando o jogo fechar", "Reconhece os jogos da Biblioteca e dos Perfis.", _turboEndWithGame, v => _turboEndWithGame = v);
         Option("Reabrir o que foi fechado", "Ao devolver tudo, abre de novo os programas que o Turbo fechou.", _turboReopen, v => _turboReopen = v);
