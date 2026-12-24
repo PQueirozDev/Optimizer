@@ -33,15 +33,15 @@ public static class ThemeService
 
     // Claro: o mesmo desenho do Bancada invertido (branco, degraus de cinza neutro e texto quase preto)
     private static readonly Palette Light = new("#FFFFFF", "#FFFFFFFF", "#EBEBEB", "#E0E0E0", "#FFF5F5F5", "#D4D4D4", "#E3E3E3",
-        "#111111", "#3D3D3D", "#5F5F5F", "#0B7A4B", "#8F5600", "#C62828", "#404040");
+        "#111111", "#3D3D3D", "#5F5F5F", "#0A7347", "#8F5600", "#B82525", "#404040");
 
     // Grafite: cinza neutro, sem o tom azulado do Escuro
     private static readonly Palette Graphite = new("#0E0F11", "#F2131417", "#17181B", "#202226", "#F2151619", "#2C2E33", "#1F2125",
-        "#F3F4F6", "#C4C7CE", "#8E929B", "#34D399", "#FBBF24", "#F87171", "#000000");
+        "#F3F4F6", "#C4C7CE", "#9397A0", "#34D399", "#FBBF24", "#F87171", "#000000");
 
     // Oceano: azul-marinho profundo
     private static readonly Palette Ocean = new("#060B14", "#F2081120", "#0D1626", "#142036", "#F20B1424", "#1F2E4A", "#16233A",
-        "#EEF4FF", "#B7C6E0", "#7F92B4", "#34D399", "#FBBF24", "#F87171", "#000000");
+        "#EEF4FF", "#B7C6E0", "#8295B6", "#34D399", "#FBBF24", "#F87171", "#000000");
 
     // Floresta: verde quase preto
     private static readonly Palette Forest = new("#060D0A", "#F2091410", "#0E1A15", "#15251E", "#F20B1712", "#1F3329", "#172820",
@@ -49,15 +49,15 @@ public static class ThemeService
 
     // Areia: claro quente e de menos contraste que o Claro, para quem acha o branco ofuscante
     private static readonly Palette Sand = new("#EFEBE4", "#F7F4EFE8", "#EAE5DC", "#E2DCD1", "#FFFAF8F4", "#D6CEC0", "#E3DDD2",
-        "#1E1A15", "#4A4339", "#71685B", "#15803D", "#B45309", "#C2410C", "#6B5E4B");
+        "#1E1A15", "#4A4339", "#6A6155", "#137538", "#A54C08", "#B03B0A", "#6B5E4B");
 
     // Ameixa: escuro com fundo vinho/roxo bem fechado
     private static readonly Palette Plum = new("#140A16", "#F21A0E1D", "#22132A", "#2D1A36", "#F21D1023", "#45294F", "#301C38",
-        "#F7F1F8", "#D2C3D6", "#9C8BA3", "#34D399", "#FBBF24", "#FB7185", "#000000");
+        "#F7F1F8", "#D2C3D6", "#A090A7", "#34D399", "#FBBF24", "#FB7185", "#000000");
 
     // Roxo meia-noite: a paleta roxa do Qrztweaks 2.0 (fundo #101016, cards #1C1A25, texto #F5F3FF, verde #22C55E, amarelo #F59E0B)
     private static readonly Palette Midnight = new("#101016", "#F213121A", "#17151F", "#211E2C", "#F21C1A25", "#2E2A3B", "#24212F",
-        "#F5F3FF", "#CFC8E6", "#9A92B5", "#22C55E", "#F59E0B", "#F87171", "#000000");
+        "#F5F3FF", "#CFC8E6", "#A098B9", "#22C55E", "#F59E0B", "#F87171", "#000000");
 
     /// <summary>Temas de fundo claro; os demais (fora o Automático) são escuros.</summary>
     public static bool IsLightTheme(ThemeMode mode) => mode is ThemeMode.Light or ThemeMode.Sand;
@@ -108,9 +108,9 @@ public static class ThemeService
 
     private static (Color Accent, Color AccentHover, Color Info, byte SoftAlpha, double Glow) AccentFor(AppearanceSettings settings, bool light)
     {
-        // Roxo meia-noite usa o roxo #7C3AED e o lilás #A78BFA do Qrztweaks 2.0 quando o usuário não escolheu outra cor
+        // Roxo meia-noite usa o roxo do Qrztweaks 2.0 (#7C3AED, um passo mais claro para o foco e os gráficos terem 3:1) e o lilás #A78BFA quando o usuário não escolheu outra cor
         (Color Accent, Color AccentHover, Color Info, byte SoftAlpha, double Glow) standard = settings.Theme == ThemeMode.Midnight && !light && settings.Accent == AccentIntensity.Default
-            ? (C("#7C3AED"), C("#A78BFA"), C("#A78BFA"), (byte)0x2B, 0.35)
+            ? (C("#8547EE"), C("#A78BFA"), C("#A78BFA"), (byte)0x2B, 0.35)
             : IsNeutral(settings, light) ? NeutralAccent(settings.Accent, light)
             : AccentFor(settings.Accent, light);
         var customAccent = ParseColor(settings.AccentColor);
@@ -146,7 +146,7 @@ public static class ThemeService
         (AccentIntensity.Vibrant, false) => (C("#00DDF7"), C("#5AEBFB"), C("#4D8DFF"), 0x30, 0.55),
         (AccentIntensity.Soft, true) => (C("#3D7F8C"), C("#336E79"), C("#4A69A8"), 0x18, 0.1),
         (AccentIntensity.Vibrant, true) => (C("#0087A3"), C("#00748C"), C("#1D5BFF"), 0x24, 0.35),
-        (_, true) => (C("#0E7F96"), C("#0B6C80"), C("#2563EB"), 0x1C, 0.25),
+        (_, true) => (C("#0C748A"), C("#0A6072"), C("#2563EB"), 0x1C, 0.25),
         _ => (C("#1FC8E3"), C("#5ADAEE"), C("#4C8DFF"), 0x26, 0.4),
     };
 
@@ -292,7 +292,7 @@ public static class ThemeService
         // Trilha apagada dos medidores de traços
         Brush("TrackBrush", Blend(card, ink, dark ? 0.13 : 0.14));
         // Destaque para números e textos (mais claro no escuro, mais fechado no claro)
-        Brush("AccentTextBrush", dark ? Blend(accent, Colors.White, 0.2) : Blend(accent, Colors.Black, 0.1));
+        Brush("AccentTextBrush", ReadableAccent(accent, ink, dark ? 0.2 : 0.1, C(palette.Background) with { A = 255 }, card, Blend(card, ink, 0.03)));
 
         // Superfícies uniformes: a caixa interna e as camadas flutuantes ficam um degrau acima do card
         var baseColor = C(palette.Card) with { A = 255 };
@@ -370,6 +370,17 @@ public static class ThemeService
             if (Math.Max(onWhite, onDark) >= 4.5) return (fill, onDark >= onWhite ? dark : Colors.White);
         }
         return (Blend(accent, Colors.Black, 0.5), Colors.White);
+    }
+
+    /// <summary>Destaque para texto pequeno: parte da mistura pedida e avança até 4,5:1 em todas as superfícies, qualquer que seja a cor escolhida.</summary>
+    internal static Color ReadableAccent(Color accent, Color ink, double start, params Color[] surfaces)
+    {
+        for (var t = start; t < 1; t += 0.02)
+        {
+            var color = Blend(accent, ink, t);
+            if (surfaces.All(s => ContrastRatio(color, s) >= 4.5)) return color;
+        }
+        return ink;
     }
 
     internal static double ContrastRatio(Color a, Color b)

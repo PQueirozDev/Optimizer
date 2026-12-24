@@ -9,9 +9,9 @@ using PQueirozOptimizer.Services;
 namespace PQueirozOptimizer;
 
 /// <summary>
-/// Meu PC: o computador por inteiro — sistema, indicadores de saúde com a explicação de cada um, especificações
-/// (processador, placa de vídeo, memória, placa-mãe e BIOS, armazenamento, rede), uso ao vivo e atalhos de
-/// manutenção. Só leitura: nada é alterado nesta página. "Copiar resumo" ajuda a pedir suporte.
+/// Meu PC: a ficha técnica do computador — identificação com a nota de saúde, indicadores com a explicação de cada um
+/// (problemas primeiro), componentes em grupos de rótulo e valor, armazenamento e atalhos de manutenção. Só leitura:
+/// nada é alterado nesta página. "Copiar resumo" ajuda a pedir suporte.
 /// </summary>
 public partial class MainWindow
 {
@@ -36,42 +36,35 @@ public partial class MainWindow
         AddPageAction(Glyphs.Refresh, "Atualizar", () => { HomeData.Invalidate(); _snapshotReadAt = default; _myPcData = null; ShowMyPc(); });
         try
         {
+            root.Children.Add(LoadingRows(Tr("Lendo os componentes do computador…"), 6));
             var read = Task.Run(() => (Cpu: HomeData.Cpu(), Memory: HomeData.Memory(), Drives: HomeData.Drives(), Network: HomeData.Network(), Board: HomeData.Board(), Gpus: HomeData.Gpus(), Os: HomeData.Os()));
             var snapshotTask = ReadSnapshotAsync();
-            var both = Task.WhenAll(read, snapshotTask);
-            if (await Task.WhenAny(both, Task.Delay(150)) != both) root.Children.Add(HomeSkeleton());
             var snapshot = await snapshotTask; var x = await read;
             if (_currentPage != "mypc" || !ContentHost.Children.Contains(root)) return;
             var data = _myPcData = new MyPcData(snapshot, x.Cpu, x.Memory, x.Drives, x.Network, x.Board, x.Gpus, x.Os);
             root.Children.Clear();
             var (score, headline, tone) = HealthScore(snapshot);
 
-            // 1. Resumo do computador e indicadores explicados
-            var top = HomeGrid(420);
-            top.AllowedColumns = new[] { 1, 2 };
-            top.Children.Add(MyPcOverview(data, score, headline));
-            top.Children.Add(MyPcHealth(snapshot, score, tone));
-            root.Children.Add(top);
+            // 1. Que computador é este e como ele está
+            root.Children.Add(MyPcOverview(data, score, headline));
+            root.Children.Add(MyPcHealth(snapshot, score, tone));
 
-            // 2. Especificações
-            root.Children.Add(HomeSectionTitle("Especificações", "Lidas agora do Windows e do driver de cada componente."));
-            var specs = HomeGrid(300);
-            specs.AllowedColumns = new[] { 1, 2, 3 };
-            specs.MaxColumns = 3;
-            specs.Children.Add(CpuSpecs(data));
-            specs.Children.Add(GpuSpecs(data));
-            specs.Children.Add(MemorySpecs(data));
-            specs.Children.Add(BoardSpecs(data));
-            specs.Children.Add(SystemSpecs(data));
-            specs.Children.Add(NetworkSpecs(data));
-            root.Children.Add(specs);
+            // 2. Ficha técnica: componentes à esquerda; placa-mãe, sistema e rede à direita
+            root.Children.Add(GroupTitle("Ficha técnica", "Lida agora do Windows e do driver de cada componente."));
+            var parts = new StackPanel(); var system = new StackPanel();
+            HomeStack(parts, CpuSpecs(data));
+            HomeStack(parts, GpuSpecs(data));
+            HomeStack(parts, MemorySpecs(data));
+            HomeStack(system, SystemSpecs(data));
+            HomeStack(system, BoardSpecs(data));
+            HomeStack(system, NetworkSpecs(data));
+            root.Children.Add(HomeColumns(parts, system));
 
             // 3. Armazenamento e manutenção
-            var bottom = HomeGrid(300);
-            bottom.AllowedColumns = new[] { 1, 2 };
-            bottom.Children.Add(StorageCard(data.Drives));
-            bottom.Children.Add(MaintenanceCard());
-            root.Children.Add(bottom);
+            var storage = new StackPanel(); var maintenance = new StackPanel();
+            HomeStack(storage, StorageCard(data.Drives));
+            HomeStack(maintenance, MaintenanceCard());
+            root.Children.Add(HomeColumns(storage, maintenance));
 
             if (HardwareMonitorService.Shared.Latest is { } latest) foreach (var update in _homeLive) update(latest);
             AnimatePageIn();
@@ -79,200 +72,178 @@ public partial class MainWindow
         catch (Exception ex)
         {
             root.Children.Clear();
-            root.Children.Add(Card("NÃO FOI POSSÍVEL CONSULTAR O SISTEMA", ex.Message, Glyphs.Warning, "WarningBrush"));
+            root.Children.Add(ErrorState("Não foi possível ler o sistema", ex.Message, ShowMyPc));
             _log.Write("ERROR", "Meu PC: " + ex.Message);
         }
     }
 
+    /// <summary>Identificação: nome, sistema e veredito à esquerda; o mostrador da nota à direita.</summary>
     private Border MyPcOverview(MyPcData data, int score, string headline)
     {
         var grid = new Grid();
-        var dock = new DockPanel();
-        var ring = ScoreRing(score, Tr("SAÚDE"), 104 * AppearanceService.CardScale);
-        ring.VerticalAlignment = VerticalAlignment.Top; ring.Margin = new Thickness(16, 0, 0, 0);
-        ring.ToolTip = string.Format(Tr("Pontuação de saúde: {0} de 100"), score);
-        DockPanel.SetDock(ring, Dock.Right); dock.Children.Add(ring);
-        var stack = new StackPanel();
-        var welcome = new TextBlock { Text = Tr("Seu computador"), FontSize = 13 };
-        welcome.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-        stack.Children.Add(welcome);
-        var name = new TextBlock { Text = Environment.MachineName, FontSize = 30 * AppearanceService.CardScale, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, Tag = Translator.SystemDataTag };
-        name.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
-        name.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        stack.Children.Add(HomeText(Tr("Seu computador"), 13, "MutedBrush"));
+        var name = HomeText(Environment.MachineName, 30, weight: FontWeights.SemiBold, wrap: true); name.Margin = new Thickness(0, 2, 0, 2);
         stack.Children.Add(name);
-        var line = new TextBlock { Text = Tr(headline), FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 4, 0, 14), TextWrapping = TextWrapping.Wrap };
-        line.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
-        stack.Children.Add(line);
+        stack.Children.Add(HomeText(Tr(headline), 16, "TextSecondaryBrush", wrap: true));
         var s = data.Snapshot;
-        stack.Children.Add(DetailRow(Glyphs.Monitor, Tr("Sistema"), s.OperatingSystem.Replace("Microsoft ", "") + (data.Os.DisplayVersion is { } dv ? $" {dv}" : "")));
-        stack.Children.Add(DetailRow(Glyphs.Tag, Tr("Build"), $"{s.Build} · {s.Architecture}"));
-        stack.Children.Add(DetailRow(Glyphs.Clock, Tr("Tempo ligado"), s.UptimeText));
-        stack.Children.Add(DetailRow(Glyphs.Shield, Tr("Permissão"), s.IsAdministrator ? Tr("Administrador") : Tr("Usuário"), s.IsAdministrator ? "SuccessBrush" : "WarningBrush", systemValue: false));
-        if (data.Os.InstalledAt is { } installed) stack.Children.Add(DetailRow(Glyphs.Download, Tr("Windows instalado em"), installed.ToString("dd/MM/yyyy", CultureInfo.CurrentCulture)));
-        dock.Children.Add(stack);
-        grid.Children.Add(dock);
-        return HomeCard(grid, "HeroBrush");
+        var os = s.OperatingSystem.Replace("Microsoft ", "") + (data.Os.DisplayVersion is { } version ? $" {version}" : "");
+        var line = HomeText($"{os} · {Tr("ligado há")} {s.UptimeText}", 13, "MutedBrush", wrap: true); line.Margin = new Thickness(0, 12, 0, 0);
+        stack.Children.Add(line);
+        grid.Children.Add(stack);
+        var ring = ScoreRing(score, Tr("Saúde"), 128);
+        ring.Margin = new Thickness(24, 0, 0, 0);
+        ring.ToolTip = string.Format(Tr("Pontuação de saúde: {0} de 100"), score);
+        Grid.SetColumn(ring, 1); grid.Children.Add(ring);
+        var card = HomeCard(grid);
+        card.Padding = new Thickness(AppearanceService.Space(24));
+        card.Margin = new Thickness(0, 0, 0, AppearanceService.Space(12));
+        return card;
     }
 
-    /// <summary>Os quatro indicadores do card Meu PC, agora com a explicação (evidência) de cada um.</summary>
-    private Border MyPcHealth(SystemSnapshot snapshot, int score, string tone)
+    /// <summary>Os indicadores de saúde com a evidência de cada um; o que pede atenção vem primeiro.</summary>
+    private FrameworkElement MyPcHealth(SystemSnapshot snapshot, int score, string tone)
     {
-        var stack = new StackPanel();
-        stack.Children.Add(CardHeader(Glyphs.HeartPulse, Tr("Saúde"), Tr("Indicadores do computador"), OpenButton(Tr("Abrir a Central de diagnóstico"), () => NavigateTo("diagnostics")), titleIsData: false));
-        var list = new StackPanel { Margin = new Thickness(0, 16, 0, 0) };
-        stack.Children.Add(list);
-        var placeholder = Label("Verificando...", 12.5, true);
-        list.Children.Add(placeholder);
+        var host = new StackPanel { Margin = new Thickness(0, 0, 0, AppearanceService.Space(16)) };
+        host.Children.Add(LoadingRows(Tr("Verificando os indicadores…"), 2));
         HomeData.HealthAsync(snapshot, score, tone).ContinueWith(task => Dispatcher.BeginInvoke(() =>
         {
-            list.Children.Clear();
-            if (task.IsFaulted || task.Result is not { } indicators) { list.Children.Add(Label("Não foi possível ler os indicadores agora.", 12.5, true)); return; }
-            foreach (var indicator in indicators)
+            host.Children.Clear();
+            if (task.IsFaulted || task.Result is not { } indicators) { host.Children.Add(ErrorState("Não foi possível ler os indicadores agora.", task.Exception?.InnerException?.Message ?? "", ShowMyPc)); return; }
+            var rows = indicators.OrderBy(i => i.Tone switch { "Danger" => 0, "Warning" => 1, "Muted" => 3, _ => 2 }).Select(indicator =>
             {
-                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
-                var dot = StatusDot(indicator.Tone, 9); dot.Margin = new Thickness(0, 5, 12, 0); dot.VerticalAlignment = VerticalAlignment.Top;
-                row.Children.Add(dot);
-                var texts = new StackPanel();
-                var head = new DockPanel();
-                var status = new TextBlock { Text = Tr(indicator.Status), FontSize = 13, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
-                status.SetResourceReference(TextBlock.ForegroundProperty, indicator.Tone is "Muted" ? "MutedBrush" : indicator.Tone + "Brush");
-                DockPanel.SetDock(status, Dock.Right); head.Children.Add(status);
-                var title = new TextBlock { Text = Tr(indicator.Title), FontSize = 14, FontWeight = FontWeights.SemiBold };
-                title.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-                head.Children.Add(title);
-                texts.Children.Add(head);
-                var detail = new TextBlock { Text = Tr(indicator.Detail), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0), Tag = Translator.SystemDataTag };
-                detail.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-                texts.Children.Add(detail);
-                row.Children.Add(texts);
-                list.Children.Add(row);
-            }
+                var status = new StackPanel { Orientation = Orientation.Horizontal };
+                status.Children.Add(StatusDot(indicator.Tone));
+                var text = HomeText(Tr(indicator.Status), 13, indicator.Tone is "Warning" or "Danger" ? indicator.Tone + "Brush" : "TextSecondaryBrush", FontWeights.Medium, wrap: true);
+                text.Margin = new Thickness(8, 0, 0, 0); text.MaxWidth = 210;
+                status.Children.Add(text);
+                return (UIElement)HomeAsData(BenchRow(null, Tr(indicator.Title), Tr(indicator.Detail), status));
+            });
+            var open = GhostButton("Abrir a Central de diagnóstico");
+            open.Padding = new Thickness(8, 6, 8, 6);
+            open.Click += (_, _) => NavigateTo("diagnostics");
+            host.Children.Add(HomeTitled("Indicadores do computador", RowList(rows), open));
         }), TaskScheduler.Default);
-        return HomeCard(stack);
+        return host;
     }
 
-    private Border SpecCard(string glyph, string label, string title, IEnumerable<UIElement> rows)
+    /// <summary>Grupo da ficha: o que é, o nome do componente e as linhas de rótulo e valor separadas por fio.</summary>
+    private Border SpecCard(string label, string title, IEnumerable<UIElement> rows)
     {
         var stack = new StackPanel();
-        stack.Children.Add(CardHeader(glyph, label, title));
-        var body = new StackPanel { Margin = new Thickness(0, 16, 0, 0) };
-        foreach (var row in rows) body.Children.Add(row);
-        stack.Children.Add(body);
-        return HomeCard(stack);
+        stack.Children.Add(HomeText(label, 12, "MutedBrush"));
+        var name = HomeText(title, 16, weight: FontWeights.SemiBold, wrap: true); name.Margin = new Thickness(0, 2, 0, AppearanceService.Space(10));
+        stack.Children.Add(name);
+        foreach (var row in rows) { stack.Children.Add(Hairline()); stack.Children.Add(row); }
+        var card = HomeCard(stack);
+        card.Padding = new Thickness(AppearanceService.Space(20), AppearanceService.Space(16), AppearanceService.Space(20), AppearanceService.Space(10));
+        return card;
     }
 
-    private Border CpuSpecs(MyPcData d)
+    /// <summary>Linha da ficha; sem valor, "Indisponível" apagado (nunca um número inventado).</summary>
+    private static Grid Spec(string label, string? value, bool mono = false, string brush = "TextBrush") =>
+        string.IsNullOrWhiteSpace(value) ? HomeSpecRow(label, Tr("Indisponível"), brush: "MutedBrush").Row : HomeSpecRow(label, value, mono: mono, brush: brush).Row;
+
+    /// <summary>Linha que muda a cada leitura do monitor.</summary>
+    private Grid LiveSpec(string label, Func<HardwareSample, string?> read)
     {
-        var (_, now) = LiveRow(Glyphs.Speed, Tr("Frequência atual"), "--");
-        var (_, use) = LiveRow(Glyphs.AreaChart, Tr("Uso agora"), "--");
+        var (row, value) = HomeSpecRow(label, "--", mono: true, brush: "MutedBrush");
+        var known = false;
         _homeLive.Add(s =>
         {
-            now.Text = s.CpuMhz is { } mhz ? (mhz / 1000).ToString("0.00", CultureInfo.CurrentCulture) + " GHz" : Tr("Indisponível");
-            use.Text = Percent(s.Cpu);
+            var text = read(s);
+            if (known != (text != null)) { known = text != null; value.SetResourceReference(TextBlock.ForegroundProperty, known ? "TextBrush" : "MutedBrush"); }
+            value.Text = text ?? Tr("Indisponível");
         });
-        return SpecCard(Glyphs.Chip, Tr("Processador"), ShortCpuName(d.Snapshot.Processor), new UIElement[]
-        {
-            DetailRow(Glyphs.Info, Tr("Nome completo"), d.Snapshot.Processor),
-            DetailRow(Glyphs.Chip, Tr("Núcleos / threads"), d.Cpu.Cores > 0 ? $"{d.Cpu.Cores} / {d.Cpu.Threads}" : d.Cpu.Threads.ToString()),
-            DetailRow(Glyphs.Clock, Tr("Frequência base"), d.Cpu.BaseMhz is { } b ? (b / 1000).ToString("0.00", CultureInfo.CurrentCulture) + " GHz" : Tr("Indisponível")),
-            (UIElement)now.Parent, (UIElement)use.Parent,
-            DetailRow(Glyphs.Thermometer, Tr("Temperatura"), Tr("Indisponível")),
-        });
+        return row;
     }
+
+    private static string? Ghz(double? mhz) => mhz is { } value ? (value / 1000).ToString("0.00", CultureInfo.CurrentCulture) + " GHz" : null;
+    private static string? ShortDate(DateTime? date) => date?.ToString("dd/MM/yyyy", CultureInfo.CurrentCulture);
+
+    private Border CpuSpecs(MyPcData d) => SpecCard(Tr("Processador"), ShortCpuName(d.Snapshot.Processor), new UIElement[]
+    {
+        Spec("Nome completo", d.Snapshot.Processor),
+        Spec("Núcleos / threads", d.Cpu.Cores > 0 ? $"{d.Cpu.Cores} / {d.Cpu.Threads}" : d.Cpu.Threads.ToString(CultureInfo.CurrentCulture), mono: true),
+        Spec("Frequência base", Ghz(d.Cpu.BaseMhz), mono: true),
+        LiveSpec("Frequência atual", s => Ghz(s.CpuMhz)),
+        LiveSpec("Uso agora", s => Percent(s.Cpu)),
+        Spec("Temperatura", null),
+    });
 
     private Border GpuSpecs(MyPcData d)
     {
         var main = d.Gpus.OrderByDescending(g => GpuRank(g.Name)).FirstOrDefault();
-        var (_, vram) = LiveRow(Glyphs.Memory, Tr("Memória de vídeo"), "--");
-        var (_, temp) = LiveRow(Glyphs.Thermometer, Tr("Temperatura"), "--");
-        var (_, use) = LiveRow(Glyphs.AreaChart, Tr("Uso agora"), "--");
-        _homeLive.Add(s =>
-        {
-            vram.Text = s.VramUsedGb is { } used && s.VramTotalGb is { } total ? $"{used.ToString("0.0", CultureInfo.CurrentCulture)} / {Gb(total)}" : s.VramTotalGb is { } t2 ? Gb(t2) : Tr("Indisponível");
-            temp.Text = s.GpuTempC is { } t ? $"{t:0} °C" : Tr("Indisponível");
-            use.Text = s.Gpu is { } g ? Percent(g) : Tr("Indisponível");
-        });
         var rows = new List<UIElement>
         {
-            DetailRow(Glyphs.Tag, Tr("Driver"), main?.DriverVersion ?? Tr("Indisponível")),
-            DetailRow(Glyphs.Clock, Tr("Data do driver"), main?.DriverDate is { } date ? date.ToString("dd/MM/yyyy", CultureInfo.CurrentCulture) : Tr("Indisponível")),
-            (UIElement)vram.Parent, (UIElement)temp.Parent, (UIElement)use.Parent,
+            Spec("Driver", main?.DriverVersion, mono: true),
+            Spec("Data do driver", ShortDate(main?.DriverDate)),
+            LiveSpec("Memória de vídeo", s => s.VramUsedGb is { } used && s.VramTotalGb is { } total ? $"{used.ToString("0.0", CultureInfo.CurrentCulture)} / {Gb(total)}" : s.VramTotalGb is { } all ? Gb(all) : null),
+            LiveSpec("Temperatura", s => s.GpuTempC is { } t ? $"{t:0} °C" : null),
+            LiveSpec("Uso agora", s => s.Gpu is { } g ? Percent(g) : null),
         };
-        foreach (var other in d.Gpus.Where(g => g != main)) rows.Add(DetailRow(Glyphs.Monitor, Tr("Outra placa"), other.Name));
-        return SpecCard(Glyphs.Monitor, Tr("Placa de vídeo"), main is { } m ? FirstGpu(m.Name) : FirstGpu(d.Snapshot.Graphics), rows);
+        foreach (var other in d.Gpus.Where(g => g != main)) rows.Add(Spec("Outra placa", other.Name));
+        return SpecCard(Tr("Placa de vídeo"), main is { } m ? FirstGpu(m.Name) : FirstGpu(d.Snapshot.Graphics), rows);
     }
 
-    private Border MemorySpecs(MyPcData d)
+    private Border MemorySpecs(MyPcData d) => SpecCard(Tr("Memória"), Gb(d.Snapshot.MemoryGb) + (d.Memory.Type is { } type ? " " + type : ""), new UIElement[]
     {
-        var (_, used) = LiveRow(Glyphs.AreaChart, Tr("Em uso agora"), "--");
-        _homeLive.Add(s => used.Text = $"{Gb(s.RamUsedGb)} ({Percent(s.Ram)})");
-        return SpecCard(Glyphs.Memory, Tr("Memória"), $"{Gb(d.Snapshot.MemoryGb)}" + (d.Memory.Type is { } type ? " " + type : ""), new UIElement[]
-        {
-            DetailRow(Glyphs.Memory, Tr("Total instalado"), Gb(d.Snapshot.MemoryGb)),
-            DetailRow(Glyphs.Tag, Tr("Tipo"), d.Memory.Type ?? Tr("Indisponível")),
-            DetailRow(Glyphs.Speed, Tr("Velocidade"), d.Memory.SpeedMts is { } mts ? $"{mts} MT/s" : Tr("Indisponível")),
-            DetailRow(Glyphs.Apps, Tr("Módulos"), d.Memory.Modules > 0 ? d.Memory.Modules.ToString(CultureInfo.CurrentCulture) : Tr("Indisponível")),
-            (UIElement)used.Parent,
-        });
-    }
+        Spec("Tipo", d.Memory.Type),
+        Spec("Velocidade", d.Memory.SpeedMts is { } mts ? $"{mts} MT/s" : null, mono: true),
+        Spec("Módulos", d.Memory.Modules > 0 ? d.Memory.Modules.ToString(CultureInfo.CurrentCulture) : null, mono: true),
+        LiveSpec("Em uso agora", s => $"{Gb(s.RamUsedGb)} ({Percent(s.Ram)})"),
+    });
 
     private Border BoardSpecs(MyPcData d)
     {
         var b = d.Board;
         var title = string.Join(" ", new[] { b.Manufacturer, b.Product }.Where(v => !string.IsNullOrWhiteSpace(v)));
-        return SpecCard(Glyphs.Chip, Tr("Placa-mãe e BIOS"), title.Length > 0 ? title : Tr("Indisponível"), new UIElement[]
+        return SpecCard(Tr("Placa-mãe e BIOS"), title.Length > 0 ? title : Tr("Indisponível"), new UIElement[]
         {
-            DetailRow(Glyphs.Devices, Tr("Fabricante"), b.Manufacturer ?? Tr("Indisponível")),
-            DetailRow(Glyphs.Tag, Tr("Modelo"), b.Product ?? Tr("Indisponível")),
-            DetailRow(Glyphs.Chip, Tr("BIOS"), string.Join(" ", new[] { b.BiosVendor, b.BiosVersion }.Where(v => !string.IsNullOrWhiteSpace(v))) is { Length: > 0 } bios ? bios : Tr("Indisponível")),
-            DetailRow(Glyphs.Clock, Tr("Data da BIOS"), b.BiosDate is { } date ? date.ToString("dd/MM/yyyy", CultureInfo.CurrentCulture) : Tr("Indisponível")),
+            Spec("Fabricante", b.Manufacturer),
+            Spec("Modelo", b.Product),
+            Spec("BIOS", string.Join(" ", new[] { b.BiosVendor, b.BiosVersion }.Where(v => !string.IsNullOrWhiteSpace(v)))),
+            Spec("Data da BIOS", ShortDate(b.BiosDate)),
         });
     }
 
     private Border SystemSpecs(MyPcData d)
     {
         var s = d.Snapshot;
-        return SpecCard(Glyphs.Laptop, Tr("Sistema"), s.OperatingSystem.Replace("Microsoft ", ""), new UIElement[]
+        return SpecCard(Tr("Sistema"), s.OperatingSystem.Replace("Microsoft ", ""), new UIElement[]
         {
-            DetailRow(Glyphs.Info, Tr("Versão"), d.Os.DisplayVersion ?? Tr("Indisponível")),
-            DetailRow(Glyphs.Tag, Tr("Build"), s.Build),
-            DetailRow(Glyphs.Code, Tr("Arquitetura"), s.Architecture),
-            DetailRow(Glyphs.Person, Tr("Nome do computador"), Environment.MachineName),
-            DetailRow(Glyphs.Clock, Tr("Tempo ligado"), s.UptimeText),
+            Spec("Versão", d.Os.DisplayVersion),
+            Spec("Build", s.Build, mono: true),
+            Spec("Arquitetura", s.Architecture),
+            Spec("Windows instalado em", ShortDate(d.Os.InstalledAt)),
+            Spec("Tempo ligado", s.UptimeText),
+            Spec("Permissão", s.IsAdministrator ? Tr("Administrador") : Tr("Usuário"), brush: s.IsAdministrator ? "TextBrush" : "WarningBrush"),
         });
     }
 
-    private Border NetworkSpecs(MyPcData d)
+    private Border NetworkSpecs(MyPcData d) => SpecCard(Tr("Rede"), d.Network.Name ?? Tr("Nenhum adaptador conectado"), new UIElement[]
     {
-        var (_, down) = LiveRow(Glyphs.Download, Tr("Download agora"), "--");
-        var (_, up) = LiveRow(Glyphs.Upload, Tr("Upload agora"), "--");
-        var (_, ping) = LiveRow(Glyphs.Globe, Tr("Latência (1.1.1.1)"), "--");
-        _homeLive.Add(s =>
-        {
-            down.Text = FormatRate(s.DownBytesPerSec); up.Text = FormatRate(s.UpBytesPerSec);
-            ping.Text = s.PingMs is { } p ? $"{p:0} ms" : Tr("Indisponível");
-        });
-        return SpecCard(d.Network.Kind == "Wi-Fi" ? Glyphs.Wifi : Glyphs.Ethernet, Tr("Rede"), d.Network.Name ?? Tr("Nenhum adaptador conectado"), new UIElement[]
-        {
-            DetailRow(Glyphs.Network, Tr("Tipo"), d.Network.Kind.Length > 0 ? d.Network.Kind : Tr("Indisponível")),
-            DetailRow(Glyphs.Check, Tr("Estado"), d.Network.Connected ? Tr("Conectado") : Tr("Sem conexão"), d.Network.Connected ? "SuccessBrush" : "DangerBrush", systemValue: false),
-            (UIElement)down.Parent, (UIElement)up.Parent, (UIElement)ping.Parent,
-        });
-    }
+        Spec("Tipo", d.Network.Kind),
+        Spec("Estado", d.Network.Connected ? Tr("Conectado") : Tr("Sem conexão"), brush: d.Network.Connected ? "TextBrush" : "DangerBrush"),
+        LiveSpec("Download agora", s => FormatRate(s.DownBytesPerSec)),
+        LiveSpec("Upload agora", s => FormatRate(s.UpBytesPerSec)),
+        LiveSpec("Latência (1.1.1.1)", s => s.PingMs is { } p ? $"{p:0} ms" : null),
+    });
 
     private Border MaintenanceCard()
     {
-        var stack = new StackPanel();
-        stack.Children.Add(CardHeader(Glyphs.Repair, Tr("Manutenção"), Tr("Atalhos de manutenção"), titleIsData: false));
-        var list = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
-        AddHealthLink(list, "Diagnóstico inteligente", Glyphs.Diagnostic, "diagnostics", "Diagnóstico com evidências e grau de confiança");
-        AddHealthLink(list, "Drivers", Glyphs.Devices, "drivers", "Verificar dispositivos e drivers");
-        AddHealthLink(list, "Serviços", Glyphs.Services, "services", "Abrir grupos de serviços");
-        AddHealthLink(list, "Windows Update", Glyphs.Refresh, "fixes", "Reparar o Windows Update", "windows-update");
-        AddHealthLink(list, "Bluetooth", Glyphs.Bluetooth, "fixes", "Reparar o Bluetooth", "bluetooth");
-        AddHealthLink(list, "Pontos de restauração", Glyphs.Restore2, "restore", "Criar ou restaurar um ponto de restauração");
-        stack.Children.Add(list);
-        return HomeCard(stack);
+        Button Row(string glyph, string title, string detail, Action open) => HomeNavRow(glyph, Tr(title), Tr(detail), open);
+        return HomeTitled("Manutenção", RowList(new UIElement[]
+        {
+            Row(Glyphs.Diagnostic, "Diagnóstico inteligente", "Diagnóstico com evidências e grau de confiança", () => NavigateTo("diagnostics")),
+            Row(Glyphs.Devices, "Drivers", "Verificar dispositivos e drivers", () => NavigateTo("drivers")),
+            Row(Glyphs.Services, "Serviços", "Abrir grupos de serviços", () => NavigateTo("services")),
+            Row(Glyphs.Refresh, "Windows Update", "Reparar o Windows Update", () => OpenFixById("windows-update")),
+            Row(Glyphs.Bluetooth, "Bluetooth", "Reparar o Bluetooth", () => OpenFixById("bluetooth")),
+            Row(Glyphs.Restore2, "Pontos de restauração", "Criar ou restaurar um ponto de restauração", () => NavigateTo("restore")),
+        }));
     }
 
     /// <summary>Resumo em texto (para colar num ticket de suporte), no idioma da interface.</summary>

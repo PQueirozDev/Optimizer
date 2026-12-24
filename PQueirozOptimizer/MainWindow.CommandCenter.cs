@@ -34,8 +34,8 @@ public partial class MainWindow
     {
         var alerts = new List<(string, string, string?)>();
         if (GamingService.ActiveSession() is { RecoveryPending: true }) alerts.Add(("Restauração do Modo Jogo pendente", "Danger", "gaming"));
-        if (snapshot.FreePercent < 10) alerts.Add(($"Pouco espaço livre no disco ({snapshot.FreePercent:0}%)", "Warning", "dashboard"));
-        if (_pendingUpdate is { } u) alerts.Add(($"Atualização disponível: {u.LatestVersion}", "Info", "settings"));
+        if (snapshot.FreePercent < 10) alerts.Add(($"Pouco espaço livre no disco ({snapshot.FreePercent:0}%)", "Warning", "tools")); // DiskLens e limpeza ficam em Utilitários
+        if (_pendingUpdate is { } u) alerts.Add(($"Atualização disponível: {u.LatestVersion}", "Info", "updates"));
         if (GamingService.ActiveSession() is { RecoveryPending: false }) alerts.Add(("Modo Jogo ativo", "Info", "gaming"));
         return alerts;
     }

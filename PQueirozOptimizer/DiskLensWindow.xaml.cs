@@ -38,6 +38,20 @@ public partial class DiskLensWindow : Window
         InitializeComponent(); _log = log;
         PathBox.Text = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         Closing += OnClosing;
+        CtlTitleBar.Follow(this);
+        System.Windows.Automation.AutomationProperties.SetName(PathBox, Translator.Tr("Pasta ou unidade para analisar"));
+        StateIcon.Text = Glyphs.Drive; StateIcon.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+    }
+
+    /// <summary>Painel que ocupa o lugar das abas enquanto não há análise carregada.</summary>
+    private void ShowState(string glyph, string brushKey, string title, string text, bool retry = false, bool isPath = false)
+    {
+        StateIcon.Text = glyph; StateIcon.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
+        StateTitle.Text = title;
+        StateText.Tag = isPath ? Translator.SystemDataTag : null; StateText.Text = text;
+        StateButton.Visibility = retry ? Visibility.Visible : Visibility.Collapsed;
+        StatePanel.Visibility = Visibility.Visible;
+        Tabs.Visibility = Visibility.Hidden; SummaryPanel.Visibility = Visibility.Collapsed;
     }
 
     private void OnClosing(object? sender, CancelEventArgs e)
@@ -60,23 +74,34 @@ public partial class DiskLensWindow : Window
         using var cancellation = new CancellationTokenSource(); _operation = cancellation;
         SetBusy(true);
         try { await work(cancellation.Token); }
-        catch (OperationCanceledException) { if (!_closed) StatusText.Text = "Operação cancelada. Nenhum resultado parcial foi usado para limpeza."; }
+        catch (OperationCanceledException)
+        {
+            if (_closed) return;
+            StatusText.Text = "Operação cancelada. Nenhum resultado parcial foi usado para limpeza.";
+            if (_scan is null) ShowState(Glyphs.Drive, "MutedBrush", "Nenhuma análise carregada.", "Escolha uma pasta ou uma unidade e clique em Analisar.");
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or System.Runtime.InteropServices.COMException)
         {
             _log.Write("ERROR", "DiskLens: " + ex.Message);
-            if (!_closed) StatusText.Text = "Não foi possível concluir: " + ex.Message;
+            if (_closed) return;
+            StatusText.Text = "Não foi possível concluir: " + ex.Message;
+            if (_scan is null) ShowState(Glyphs.Error, "DangerBrush", "Não foi possível analisar esta pasta", ex.Message, retry: true);
         }
         finally { _operation = null; if (!_closed) SetBusy(false); }
     }
 
     private void SetBusy(bool busy)
     {
+        var hadFocus = ScanButton.IsKeyboardFocused || CancelButton.IsKeyboardFocused || StateButton.IsKeyboardFocused;
         ScanButton.IsEnabled = BrowseButton.IsEnabled = PathBox.IsEnabled = !busy;
         DuplicateButton.IsEnabled = !busy && _scan is not null;
         CleanButton.IsEnabled = !busy && _scan is not null;
         FilesGrid.IsEnabled = DuplicatesGrid.IsEnabled = !busy;
-        CancelButton.IsEnabled = busy && !_cleaning;
-        ProgressBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
+        var cancelable = busy && !_cleaning;
+        CancelButton.Visibility = cancelable ? Visibility.Visible : Visibility.Collapsed;
+        ScanButton.Visibility = cancelable ? Visibility.Collapsed : Visibility.Visible;
+        if (hadFocus) (cancelable ? CancelButton : ScanButton).Focus();
+        ProgressBar.IsIndeterminate = busy; ProgressBar.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async Task Analyze()
@@ -87,26 +112,27 @@ public partial class DiskLensWindow : Window
         {
             _scan = null; _folder = null; _large.Clear(); _duplicates.Clear();
             FilesGrid.ItemsSource = DuplicatesGrid.ItemsSource = FoldersGrid.ItemsSource = null;
-            MapCanvas.Children.Clear(); DuplicatesText.Text = "Inicie a busca após analisar. Nenhum arquivo é marcado automaticamente.";
-            SummaryText.Text = "Analisando armazenamento…";
+            DuplicatesCard.Visibility = Visibility.Collapsed; MapCanvas.Children.Clear(); DuplicatesText.Text = "Inicie a busca após analisar. Nenhum arquivo é marcado automaticamente.";
+            StatusText.Text = "Nenhum arquivo é removido durante a análise."; StatusText.ToolTip = null;
+            ShowState(Glyphs.Search, "AccentBrush", "Analisando armazenamento…", path, isPath: true);
             var progress = new Progress<DiskLensProgress>(p =>
             {
                 if (_closed || token.IsCancellationRequested) return;
-                SummaryText.Text = $"{p.Files:N0} arquivos · {DiskLensService.FormatSize(p.Bytes)}";
-                StatusText.Text = p.Current;
+                if (_scan is not null) return;
+                StateTitle.Text = $"{p.Files:N0} arquivos · {DiskLensService.FormatSize(p.Bytes)}";
+                StateText.Text = p.Current;
             });
             var scan = await Task.Run(() => DiskLensService.Scan(path, token, progress), token);
             if (_closed) return;
             LoadScan(scan);
             StatusText.Text = "Análise concluída. Duplo clique em um arquivo revela sua localização no Explorer.";
         });
-        // Cancelada ou com erro: o resumo não pode continuar mostrando números parciais
-        if (_scan is null && !_closed) { SummaryText.Text = "Nenhuma análise carregada."; DetailText.Text = "Escolha uma pasta ou uma unidade e clique em Analisar."; }
     }
 
     internal void LoadScan(DiskLensScan scan)
     {
         _scan = scan; _folder = scan.Root;
+        StatePanel.Visibility = Visibility.Collapsed; Tabs.Visibility = SummaryPanel.Visibility = Visibility.Visible;
         PathBox.Text = scan.Root.Path;
         _large = scan.Files.OrderByDescending(f => f.Size).Take(1500).Select(f => new FileRow(f)).ToList();
         FilesGrid.ItemsSource = _large;
@@ -120,9 +146,10 @@ public partial class DiskLensWindow : Window
     private async void Duplicates_Click(object sender, RoutedEventArgs e)
     {
         if (_scan is not { } scan) return;
+        var finished = false;
         await Run(async token =>
         {
-            _duplicates.Clear(); DuplicatesGrid.ItemsSource = null; Tabs.SelectedItem = DuplicatesTab;
+            _duplicates.Clear(); DuplicatesGrid.ItemsSource = null; DuplicatesCard.Visibility = Visibility.Collapsed; Tabs.SelectedItem = DuplicatesTab;
             DuplicatesText.Text = "Comparando conteúdo…";
             var watch = Stopwatch.StartNew();
             IProgress<string> progress = new Progress<string>(path => { if (!_closed && !token.IsCancellationRequested) StatusText.Text = path; });
@@ -130,15 +157,17 @@ public partial class DiskLensWindow : Window
             var throttled = new CallbackProgress<string>(path => { if (watch.ElapsedMilliseconds >= 250) { progress.Report(path); watch.Restart(); } });
             var groups = await Task.Run(() => DiskLensService.FindDuplicates(scan, token, throttled), token);
             if (_closed) return;
-            ShowDuplicates(groups);
+            ShowDuplicates(groups); finished = true;
             StatusText.Text = "Busca concluída. Revise cada caminho: arquivos iguais podem ser necessários a programas diferentes.";
         });
+        // Cancelada ou com erro: o texto não pode continuar dizendo que está comparando
+        if (!finished && !_closed) DuplicatesText.Text = "Inicie a busca após analisar. Nenhum arquivo é marcado automaticamente.";
     }
 
     internal void ShowDuplicates(IReadOnlyList<DiskLensDuplicates> groups)
     {
         _duplicates = groups.SelectMany((g, index) => g.Files.Skip(1).Select(f => new FileRow(f, index + 1, g.Files[0], g.Hash))).ToList();
-        DuplicatesGrid.ItemsSource = _duplicates;
+        DuplicatesGrid.ItemsSource = _duplicates; DuplicatesCard.Visibility = _duplicates.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         DuplicatesText.Text = $"Grupos: {groups.Count:N0} · Cópias adicionais: {_duplicates.Count:N0} · {DiskLensService.FormatSize(groups.Sum(g => g.RedundantBytes))} lógicos. Uma cópia por grupo fica preservada; nada é marcado automaticamente.";
     }
 
@@ -150,7 +179,8 @@ public partial class DiskLensWindow : Window
         if (_folder is null || _scan is null || _folder == _scan.Root) return;
         _folder = _scan.Folders.FirstOrDefault(f => f.Folders.Contains(_folder)) ?? _scan.Root; DrawMap();
     }
-    private void Folder_DoubleClick(object sender, MouseButtonEventArgs e)
+    private void Folder_DoubleClick(object sender, MouseButtonEventArgs e) => ExploreSelectedFolder();
+    private void ExploreSelectedFolder()
     {
         if (FoldersGrid.SelectedItem is DiskLensFolder folder) { _folder = folder; Tabs.SelectedIndex = 0; DrawMap(); }
     }
@@ -161,7 +191,18 @@ public partial class DiskLensWindow : Window
             for (var item = source; item is not null; item = VisualTreeHelper.GetParent(item))
                 if (item is CheckBox) return;
         }
-        if (((DataGrid)sender).SelectedItem is not FileRow row) return;
+        RevealSelectedFile((DataGrid)sender);
+    }
+    /// <summary>Enter faz o mesmo que o duplo clique: explora a pasta ou mostra o arquivo no Explorer.</summary>
+    private void Grid_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter) return;
+        e.Handled = true;
+        if (sender == FoldersGrid) ExploreSelectedFolder(); else RevealSelectedFile((DataGrid)sender);
+    }
+    private void RevealSelectedFile(DataGrid grid)
+    {
+        if (grid.SelectedItem is not FileRow row) return;
         try
         {
             if (File.Exists(row.File.Path)) Process.Start(new ProcessStartInfo(SystemTools.Resolve("explorer.exe"), "/select,\"" + row.File.Path + "\"") { UseShellExecute = true })?.Dispose();
@@ -172,19 +213,24 @@ public partial class DiskLensWindow : Window
     private void DrawMap()
     {
         if (MapCanvas is null) return;
+        var hadFocus = MapCanvas.IsKeyboardFocusWithin || UpButton.IsKeyboardFocused;
         MapCanvas.Children.Clear();
         if (_folder is null) return;
-        MapPath.Text = _folder.Path; UpButton.IsEnabled = _folder != _scan?.Root;
+        MapPath.Tag = Translator.SystemDataTag; MapPath.Text = _folder.Path; UpButton.IsEnabled = _folder != _scan?.Root;
         var all = _folder.Folders.Select(f => new Tile(f.Name + "/", f.Size, f, f.Path))
             .Concat(_folder.Files.Select(f => new Tile(f.Name, f.Size, null, f.Path))).Where(t => t.Size > 0).OrderByDescending(t => t.Size).ToList();
         var tiles = all.Take(40).ToList();
         if (all.Count > 40) tiles.Add(new("Outros itens", all.Skip(40).Sum(t => t.Size), null, _folder.Path));
-        if (tiles.Count == 0) { MapCanvas.Children.Add(new TextBlock { Text = "Esta pasta está vazia ou os arquivos não puderam ser lidos.", Margin = new Thickness(20) }); return; }
+        if (tiles.Count == 0) { MapCanvas.Children.Add(new TextBlock { Text = "Esta pasta está vazia ou os arquivos não puderam ser lidos.", FontSize = 13, Margin = new Thickness(12) }); if (hadFocus) UpButton.Focus(); return; }
         var width = MapCanvas.ActualWidth; var height = MapCanvas.ActualHeight;
         if (width < 1 || height < 1) return;
+        _largest = tiles[0];
         Paint(tiles, new Rect(0, 0, width, height));
+        // O mapa é redesenhado: quem navega pelo teclado continua dentro dele
+        if (hadFocus) (MapCanvas.Children.OfType<Button>().FirstOrDefault() ?? UpButton).Focus();
     }
 
+    private Tile? _largest;
     private void Paint(List<Tile> tiles, Rect area)
     {
         if (tiles.Count > 1)
@@ -198,18 +244,36 @@ public partial class DiskLensWindow : Window
             Paint(tiles.Take(split).ToList(), first); Paint(tiles.Skip(split).ToList(), second); return;
         }
         var tile = tiles[0];
-        string[] colors = { "#344B78", "#385D6A", "#4E4977", "#3C655F", "#635078", "#52658B" };
-        var color = colors[(int)((uint)StringComparer.OrdinalIgnoreCase.GetHashCode(tile.Path) % colors.Length)];
-        var box = new Border { Width = Math.Max(0, area.Width - 3), Height = Math.Max(0, area.Height - 3), CornerRadius = new CornerRadius(7),
-            Background = (Brush)new BrushConverter().ConvertFromString(color)!, ClipToBounds = true,
-            ToolTip = tile.Path + "\n" + DiskLensService.FormatSize(tile.Size), Cursor = tile.Folder is null ? Cursors.Arrow : Cursors.Hand };
+        // Tons neutros do tema: pasta (dá para entrar) um degrau acima de arquivo, e só o maior item em destaque
+        FrameworkElement box;
+        var size = DiskLensService.FormatSize(tile.Size);
+        var (boxWidth, boxHeight) = (Math.Max(0, area.Width - 3), Math.Max(0, area.Height - 3));
+        StackPanel? label = null;
         if (area.Width > 75 && area.Height > 44)
         {
-            var label = new StackPanel { Margin = new Thickness(12) };
-            label.Children.Add(new TextBlock { Text = tile.Name, Foreground = Brushes.White, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-            label.Children.Add(new TextBlock { Text = DiskLensService.FormatSize(tile.Size), Foreground = Brushes.White, Opacity = .75, Margin = new Thickness(0, 5, 0, 0) }); box.Child = label;
+            label = new StackPanel { Height = Math.Max(0, boxHeight - 18), Margin = new Thickness(10, 8, 10, 8) };
+            var name = new TextBlock { Text = tile.Name, FontSize = 13, FontWeight = FontWeights.Medium, TextTrimming = TextTrimming.CharacterEllipsis, Tag = tile.Name == "Outros itens" ? null : Translator.SystemDataTag };
+            name.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+            var amount = new TextBlock { Text = size, FontSize = 12, Margin = new Thickness(0, 2, 0, 0), Tag = Translator.SystemDataTag };
+            amount.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush"); amount.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
+            label.Children.Add(name); label.Children.Add(amount);
         }
-        box.MouseLeftButtonUp += (_, _) => { if (tile.Folder is not null) { _folder = tile.Folder; DrawMap(); } };
+        if (tile.Folder is { } folder)
+        {
+            var button = new Button { MinWidth = 0, MinHeight = 0, Padding = new Thickness(0), Margin = new Thickness(0), HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = label };
+            if (ReferenceEquals(tile, _largest)) button.SetResourceReference(BackgroundProperty, "AccentSoftBrush");
+            QrzUi.SetCornerRadius(button, new CornerRadius(4));
+            System.Windows.Automation.AutomationProperties.SetName(button, tile.Name + " " + size);
+            button.Click += (_, _) => { _folder = folder; DrawMap(); };
+            box = button;
+        }
+        else
+        {
+            var border = new Border { CornerRadius = new CornerRadius(4), Child = label };
+            border.SetResourceReference(Border.BackgroundProperty, ReferenceEquals(tile, _largest) ? "AccentSoftBrush" : "CardInsetBrush");
+            box = border;
+        }
+        box.Width = boxWidth; box.Height = boxHeight; box.ClipToBounds = tile.Folder is null; box.ToolTip = tile.Path + "\n" + size;
         Canvas.SetLeft(box, area.X); Canvas.SetTop(box, area.Y); MapCanvas.Children.Add(box);
     }
 
@@ -232,8 +296,8 @@ public partial class DiskLensWindow : Window
                 _log.Write("INFO", $"DiskLens: {result.Recycled} arquivos enviados à Lixeira; {result.Errors.Count} falhas.");
                 _scan = null; _folder = null; MapCanvas.Children.Clear(); _large.Clear(); _duplicates.Clear();
                 FilesGrid.ItemsSource = DuplicatesGrid.ItemsSource = FoldersGrid.ItemsSource = null;
-                SummaryText.Text = $"{result.Recycled:N0} arquivos enviados à Lixeira · {DiskLensService.FormatSize(result.Bytes)}";
-                DetailText.Text = "Você pode restaurá-los pela Lixeira do Windows. O espaço só é liberado ao esvaziá-la. Analise novamente para atualizar os resultados.";
+                DuplicatesCard.Visibility = Visibility.Collapsed;
+                ShowState(Glyphs.Check, "SuccessBrush", $"{result.Recycled:N0} arquivos enviados à Lixeira · {DiskLensService.FormatSize(result.Bytes)}", "Você pode restaurá-los pela Lixeira do Windows. O espaço só é liberado ao esvaziá-la. Analise novamente para atualizar os resultados.");
                 StatusText.Text = result.Errors.Count == 0 ? "Limpeza concluída." : $"{result.Errors.Count} arquivos foram preservados por falha ou proteção. Detalhes no aviso e ao passar o mouse aqui.";
                 StatusText.ToolTip = string.Join("\n", result.Errors.Take(30));
                 if (result.Errors.Count > 0) MessageBox.Show(this, string.Join("\n", result.Errors.Take(10)), "Arquivos preservados", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -252,16 +316,24 @@ public partial class DiskLensWindow : Window
     private bool ConfirmCleanup(IReadOnlyList<DiskLensRemoval> items)
     {
         var dialog = new Window { Owner = this, Title = "Revisar limpeza · DiskLens", Width = 720, Height = 470, MinWidth = 600, MinHeight = 350, WindowStartupLocation = WindowStartupLocation.CenterOwner };
-        dialog.SetResourceReference(BackgroundProperty, "BackgroundBrush"); dialog.SetResourceReference(ForegroundProperty, "TextBrush");
+        dialog.SetResourceReference(BackgroundProperty, "BackgroundBrush"); dialog.SetResourceReference(ForegroundProperty, "TextBrush"); dialog.SetResourceReference(FontFamilyProperty, "UiFont");
+        CtlTitleBar.Follow(dialog);
         var root = new DockPanel { Margin = new Thickness(24) }; dialog.Content = root;
-        var text = new TextBlock { Text = $"Enviar {items.Count:N0} arquivos ({DiskLensService.FormatSize(items.Sum(i => i.File.Size))}) à Lixeira?\n\nRevise os caminhos. Arquivos protegidos ou alterados serão preservados.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 16) };
+        var text = new TextBlock { Text = $"Enviar {items.Count:N0} arquivos ({DiskLensService.FormatSize(items.Sum(i => i.File.Size))}) à Lixeira?\n\nRevise os caminhos. Arquivos protegidos ou alterados serão preservados.", FontSize = 14, LineHeight = 21, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 16) };
         DockPanel.SetDock(text, Dock.Top); root.Children.Add(text);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 16, 0, 0) };
-        var cancel = new Button { Content = "Cancelar", IsCancel = true, Margin = new Thickness(0, 0, 12, 0) };
-        var confirm = new Button { Content = "Confirmar envio à Lixeira" };
+        var cancel = new Button { Content = "Cancelar", IsCancel = true, Margin = new Thickness(0, 0, 8, 0) };
+        var confirm = new Button { Content = "Confirmar envio à Lixeira", Margin = new Thickness(0) };
+        confirm.SetResourceReference(StyleProperty, "DangerButton");
+        // O foco começa em Cancelar: um Enter sem querer não envia nada
+        dialog.Loaded += (_, _) => cancel.Focus();
         confirm.Click += (_, _) => dialog.DialogResult = true; buttons.Children.Add(cancel); buttons.Children.Add(confirm);
         DockPanel.SetDock(buttons, Dock.Bottom); root.Children.Add(buttons);
-        root.Children.Add(new ListBox { ItemsSource = items.Select(i => i.File.Path + " · " + i.File.SizeText), Background = Brushes.Transparent, Foreground = (Brush)FindResource("TextBrush") });
+        var paths = new ListBox { ItemsSource = items.Select(i => i.File.Path + " · " + i.File.SizeText).ToList(), Background = Brushes.Transparent, BorderThickness = new Thickness(0) };
+        paths.SetResourceReference(ForegroundProperty, "TextBrush");
+        var frame = new Border { Child = paths, CornerRadius = new CornerRadius(12), Padding = new Thickness(8) };
+        frame.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
+        root.Children.Add(frame);
         return dialog.ShowDialog() == true;
     }
 }

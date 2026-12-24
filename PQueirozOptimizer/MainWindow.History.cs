@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text.Json;
@@ -14,7 +15,10 @@ using PQueirozOptimizer.Engine;
 
 namespace PQueirozOptimizer;
 
-/// <summary>Histórico: backups, snapshots e o registro de atividade.</summary>
+/// <summary>
+/// Histórico: o backup pendente (com Desfazer por ajuste), a linha do tempo por dia com tudo o que o app mudou e o
+/// registro de atividade.
+/// </summary>
 public partial class MainWindow
 {
     private void History_Click(object sender, RoutedEventArgs e) => NavigateTo("history");
@@ -40,135 +44,187 @@ public partial class MainWindow
     }
 
     /// <summary>Linha de um ajuste no backup pendente: nome, itens alterados e o botão Desfazer.</summary>
-    private Border BackupStepRow(string? step, JsonElement[] items)
+    private Grid BackupStepRow(string? step, JsonElement[] items)
     {
-        var row = new DockPanel();
         // Item malformado no backup não pode derrubar o painel inteiro (e esconder o Desfazer dos outros)
         static string? TypeOf(JsonElement i) => i.ValueKind == JsonValueKind.Object && i.TryGetProperty("Tipo", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
-        var reversible = items.Any(i => TypeOf(i) != "Irreversivel");
-        if (step != null && reversible)
-        {
-            var undo = IconButton(Glyphs.Undo, "Desfazer");
-            undo.Margin = new Thickness(12, 0, 0, 0); undo.VerticalAlignment = VerticalAlignment.Top;
-            undo.Click += async (_, _) => await RunLiveAsync("reverter", new[] { step });
-            DockPanel.SetDock(undo, Dock.Right); row.Children.Add(undo);
-        }
-        var text = new StackPanel();
-        var title = Label(step ?? "Ajustes de versões anteriores", 13.5); title.FontWeight = FontWeights.SemiBold; title.Margin = new Thickness(0);
-        text.Children.Add(title);
-        if (step is null)
-        {
-            var hint = Label("Feitos antes do backup por ajuste; voltam todos juntos com \"Restaurar configurações\".", 12, true); hint.Margin = new Thickness(0, 2, 0, 0);
-            text.Children.Add(hint);
-        }
-        var pills = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+        var changed = new List<string>(); var permanent = new List<string>();
         foreach (var item in items)
         {
-            var type = TypeOf(item);
             if (item.ValueKind != JsonValueKind.Object) continue;
+            var type = TypeOf(item);
             var detail = item.TryGetProperty("Nome", out var n) ? n.ToString() : item.TryGetProperty("Descricao", out var d) ? d.ToString() : type ?? "";
             // Tarefas agendadas: mostra só o nome final (\Microsoft\Windows\...\Nome)
             if (type == "TarefaAgendada") detail = detail.Split('\\', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? detail;
             // Irreversíveis: mostra só o resumo antes do parêntese
             if (type == "Irreversivel" && detail.IndexOf('(') is > 0 and var cut) detail = detail[..cut].Trim();
             if (type == "PlanoEnergia") detail = "Plano de energia";
-            var pill = Pill((type == "Irreversivel" ? "Não reversível · " : "") + detail, type == "Irreversivel" ? "Warning" : "Accent");
-            pill.Margin = new Thickness(0, 0, 6, 6);
-            ((TextBlock)pill.Child).FontSize = 12;
-            pills.Children.Add(pill);
+            if (detail.Length > 0) (type == "Irreversivel" ? permanent : changed).Add(Tr(detail));
         }
-        text.Children.Add(pills);
-        row.Children.Add(text);
-        var border = new Border { Child = row, Padding = new Thickness(16, 12, 16, 8), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 8) };
-        border.SetResourceReference(Border.BackgroundProperty, "PanelBrush");
-        border.SetResourceReference(Border.BorderBrushProperty, "BorderSubtleBrush");
-        return border;
+        var actions = Array.Empty<FrameworkElement>();
+        if (step != null && items.Any(i => TypeOf(i) != "Irreversivel"))
+        {
+            var undo = HistoryButton("Desfazer", step);
+            undo.Click += async (_, _) => await RunLiveAsync("reverter", new[] { step });
+            actions = new FrameworkElement[] { undo };
+        }
+        var row = BenchRow(null, step ?? "Ajustes de versões anteriores", null, actions);
+        var texts = row.Children.OfType<StackPanel>().First();
+        void Line(string text, string brush) { var line = HomeText(text, 13, brush, wrap: true); line.Margin = new Thickness(0, 2, 0, 0); texts.Children.Add(line); }
+        if (step is null) Line(Tr("Feitos antes do backup por ajuste; voltam todos juntos com \"Restaurar configurações\"."), "TextSecondaryBrush");
+        if (changed.Count > 0) Line(string.Join(" · ", changed.Distinct()), "MutedBrush");
+        if (permanent.Count > 0) Line(Tr("Não reversível") + ": " + string.Join(" · ", permanent.Distinct()), "WarningBrush");
+        return row;
     }
 
-    private void ShowHistory()
+    /// <summary>Botão das linhas do Histórico: todos com a mesma largura, para a coluna ficar alinhada.</summary>
+    private static Button HistoryButton(string text, string target)
     {
-        PageTitle.Text = "Histórico";
-        PageBadge.Visibility = Visibility.Collapsed;
-        var root = new StackPanel();
-        var backupPanel = new StackPanel();
-        var latest = Path.Combine(SnapshotDirectory, "ultima_otimizacao.json");
+        var button = new Button { Content = text, MinWidth = 104, HorizontalContentAlignment = HorizontalAlignment.Center };
+        System.Windows.Automation.AutomationProperties.SetName(button, Tr(text) + ": " + Tr(target));
+        return button;
+    }
+
+    /// <summary>Um acontecimento da linha do tempo. <paramref name="At"/> nulo = o app não guardou a data.</summary>
+    private sealed record HistoryEvent(DateTime? At, Func<UIElement> Row);
+
+    /// <summary>Linha do tempo: hora à esquerda, o que mudou no meio e a ação alinhada à direita.</summary>
+    private static UIElement HistoryRow(DateTime? at, string title, string detail, string detailBrush, params FrameworkElement[] right)
+    {
+        var row = HomeAsData(BenchRow(null, title, detail, right));
+        if (detailBrush != "MutedBrush" && row.Children.OfType<StackPanel>().First().Children.OfType<TextBlock>().ElementAtOrDefault(1) is { } line) line.SetResourceReference(TextBlock.ForegroundProperty, detailBrush);
+        if (at is not { } time) return row;
+        var dock = new DockPanel();
+        var hour = HomeText(time.ToString("HH:mm", CultureInfo.CurrentCulture), 13, "MutedBrush", mono: true);
+        hour.Width = 56; hour.VerticalAlignment = VerticalAlignment.Top; hour.Margin = new Thickness(0, AppearanceService.Space(12) + 1, 0, 0);
+        DockPanel.SetDock(hour, Dock.Left); dock.Children.Add(hour);
+        dock.Children.Add(row);
+        return dock;
+    }
+
+    private static string HistoryDay(DateTime day) =>
+        day == DateTime.Today ? Tr("Hoje") : day == DateTime.Today.AddDays(-1) ? Tr("Ontem") : day.ToString("dd/MM/yyyy", CultureInfo.CurrentCulture);
+
+    /// <summary>O backup que ainda dá para desfazer: um resumo com "Restaurar configurações" e uma linha por ajuste.</summary>
+    private Border PendingBackupCard(string latest)
+    {
         try
         {
             if (File.Exists(latest))
             {
                 using var json = JsonDocument.Parse(File.ReadAllText(latest));
                 var items = json.RootElement.GetProperty("Itens").EnumerateArray().ToArray();
-
-                var head = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
-                var revert = IconButton(Glyphs.Undo, "Restaurar configurações", primary: true);
-                revert.IsEnabled = items.Length > 0; revert.Margin = new Thickness(12, 0, 0, 0); revert.VerticalAlignment = VerticalAlignment.Center;
-                revert.Click += async (_, _) =>
+                var revert = DangerButton(Glyphs.Undo, "Restaurar configurações");
+                revert.IsEnabled = items.Length > 0;
+                revert.Click += async (_, _) => await RunLiveAsync("reverter");
+                var rows = new List<UIElement>
                 {
-                    await RunLiveAsync("reverter");
+                    BenchRow(Glyphs.Shield, "Backup pendente: " + json.RootElement.GetProperty("Nome").GetString(),
+                        $"{json.RootElement.GetProperty("Data").GetString()} · {items.Length} itens registrados", revert),
                 };
-                DockPanel.SetDock(revert, Dock.Right); head.Children.Add(revert);
-                var chip = IconChip(Glyphs.Shield, "Success", 44); DockPanel.SetDock(chip, Dock.Left); head.Children.Add(chip);
-                var headText = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-                var title = Label("Backup pendente: " + json.RootElement.GetProperty("Nome").GetString(), 15);
-                title.FontWeight = FontWeights.SemiBold; title.Margin = new Thickness(0);
-                headText.Children.Add(title);
-                var sub = Label($"{json.RootElement.GetProperty("Data").GetString()} · {items.Length} itens registrados", 12, true); sub.Margin = new Thickness(0, 2, 0, 0);
-                headText.Children.Add(sub);
-                head.Children.Add(headText);
-                backupPanel.Children.Add(head);
-
-                // Um bloco por ajuste: o que ele mudou e um botão para desfazer só ele.
+                // Uma linha por ajuste: o que ele mudou e um botão para desfazer só ele.
                 // Backups de versões antigas não sabem de qual ajuste veio cada item e só voltam juntos.
-                foreach (var group in items.GroupBy(i => i.TryGetProperty("Etapa", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() : null))
-                    backupPanel.Children.Add(BackupStepRow(group.Key, group.ToArray()));
-            }
-            else
-            {
-                var empty = new StackPanel { Orientation = Orientation.Horizontal };
-                empty.Children.Add(IconChip(Glyphs.Check, "Success", 44));
-                var emptyText = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-                var et = Label("Nenhuma reversão pendente", 15); et.FontWeight = FontWeights.SemiBold; et.Margin = new Thickness(0);
-                emptyText.Children.Add(et);
-                var es = Label("Quando você aplicar ajustes, o backup aparecerá aqui para ser restaurado com um clique.", 12, true); es.Margin = new Thickness(0, 2, 0, 0);
-                emptyText.Children.Add(es);
-                empty.Children.Add(emptyText);
-                backupPanel.Children.Add(empty);
-            }
-            if (Directory.Exists(SnapshotDirectory))
-            {
-                var history = Directory.GetFiles(SnapshotDirectory, "*.json").Where(p => Path.GetFileName(p).StartsWith("historico_") || Path.GetFileName(p).StartsWith("revertido_")).Where(p => !p.Equals(latest, StringComparison.OrdinalIgnoreCase)).OrderByDescending(File.GetLastWriteTime).Take(10).ToList();
-                if (history.Count > 0)
-                {
-                    var archivedTitle = Label("Histórico arquivado", 13); archivedTitle.FontWeight = FontWeights.SemiBold; archivedTitle.Margin = new Thickness(0, 16, 0, 8);
-                    backupPanel.Children.Add(archivedTitle);
-                }
-                foreach (var path in history)
-                {
-                    try
-                    {
-                        using var archived = JsonDocument.Parse(File.ReadAllText(path));
-                        var reverted = Path.GetFileName(path).StartsWith("revertido_");
-                        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
-                        row.Children.Add(GlyphIcon(reverted ? Glyphs.Undo : Glyphs.History, 12, "MutedBrush"));
-                        var line = Label($"{archived.RootElement.GetProperty("Nome")} · {archived.RootElement.GetProperty("Data")}{(reverted ? " · revertido" : "")}", 12, true);
-                        line.Margin = new Thickness(10, 0, 0, 0);
-                        row.Children.Add(line);
-                        backupPanel.Children.Add(row);
-                    }
-                    catch (JsonException) { }
-                }
+                foreach (var group in items.GroupBy(i => i.ValueKind == JsonValueKind.Object && i.TryGetProperty("Etapa", out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() : null))
+                    rows.Add(BackupStepRow(group.Key, group.ToArray()));
+                return RowList(rows);
             }
         }
-        catch (Exception ex) { backupPanel.Children.Add(Label("Não foi possível ler o backup: " + ex.Message, 13, true)); }
-        root.Children.Add(Mark(Surface(backupPanel), "history.backup"));
+        catch (Exception ex) { return ErrorState("Não foi possível ler o backup", ex.Message, () => NavigateTo("history")); }
+        return RowList(new UIElement[] { BenchRow(Glyphs.CheckCircle, "Nenhuma reversão pendente", "Quando você aplicar ajustes, o backup aparecerá aqui para ser restaurado com um clique.") });
+    }
 
-        if (SmartRunsCard() is { } runs) root.Children.Add(runs);
-        if (AppChangesCard() is { } changes) root.Children.Add(changes);
+    /// <summary>Backups já arquivados (os 10 mais recentes): o que foi aplicado e o que já voltou.</summary>
+    private static List<HistoryEvent> ArchivedEvents(string latest)
+    {
+        var events = new List<HistoryEvent>();
+        try
+        {
+            if (!Directory.Exists(SnapshotDirectory)) return events;
+            foreach (var path in Directory.GetFiles(SnapshotDirectory, "*.json").Where(p => Path.GetFileName(p).StartsWith("historico_") || Path.GetFileName(p).StartsWith("revertido_"))
+                .Where(p => !p.Equals(latest, StringComparison.OrdinalIgnoreCase)).OrderByDescending(File.GetLastWriteTime).Take(10))
+            {
+                try
+                {
+                    using var archived = JsonDocument.Parse(File.ReadAllText(path));
+                    var name = archived.RootElement.GetProperty("Nome").ToString();
+                    var written = archived.RootElement.GetProperty("Data").ToString();
+                    var reverted = Path.GetFileName(path).StartsWith("revertido_");
+                    var at = DateTime.TryParse(written, CultureInfo.GetCultureInfo("pt-BR"), DateTimeStyles.AssumeLocal, out var parsed) ? parsed : File.GetLastWriteTime(path);
+                    events.Add(new(at, () => HistoryRow(at, Tr(name), Tr(reverted ? "Aplicado nesta data e já revertido" : "Backup arquivado"), "MutedBrush")));
+                }
+                catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException) { }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        return events;
+    }
+
+    /// <summary>Execuções da Otimização inteligente (as 10 mais recentes): objetivo e quantos ajustes o Windows confirmou.</summary>
+    private List<HistoryEvent> SmartRunEvents()
+    {
+        try
+        {
+            return SmartHistory.Default.Runs.OrderByDescending(r => r.At).Take(10).Select(run => new HistoryEvent(run.At, () =>
+            {
+                var summary = Tr($"{run.Verified.Length} de {run.Selected.Length} confirmados");
+                var title = Tr("Otimização inteligente") + " · " + Tr(GoalTitle(run.Goal));
+                if (run.NotVerified.Length == 0) return HistoryRow(run.At, title, summary, "MutedBrush");
+                // Os não confirmados ficam a um clique, em vez de escondidos numa dica
+                var toggle = HistoryButton("Detalhes", "Otimização inteligente");
+                var block = new StackPanel();
+                block.Children.Add(HistoryRow(run.At, title, summary, "WarningBrush", toggle));
+                var list = HomeText(Tr("Não confirmados:") + " " + string.Join(", ", run.NotVerified.Select(id => Tr(TweakCatalog.Find(id)?.Name ?? id))), 13, "TextSecondaryBrush", wrap: true);
+                list.Margin = new Thickness(56, 0, 0, AppearanceService.Space(12)); list.Visibility = Visibility.Collapsed;
+                block.Children.Add(list);
+                toggle.Click += (_, _) => list.Visibility = list.IsVisible ? Visibility.Collapsed : Visibility.Visible;
+                return block;
+            })).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return new(); }
+    }
+
+    /// <summary>O que as páginas do app mudaram por conta própria; o Desfazer abre a página que sabe restaurar cada item.</summary>
+    private List<HistoryEvent> AppChangeEvents() => ReadAppChanges(new RegistryTweakStore()).Select(change => new HistoryEvent(change.At, () =>
+    {
+        // Títulos gravados no backup ficam em português ("Microsoft Edge: ..."): traduz a parte depois do nome do app
+        var split = change.Title.IndexOf(": ", StringComparison.Ordinal);
+        var shown = split > 0 ? change.Title[..(split + 2)] + Tr(change.Title[(split + 2)..]) : Tr(change.Title);
+        var undo = HistoryButton("Desfazer", change.Title);
+        undo.ToolTip = Tr("Desfazer em " + change.Where);
+        undo.Click += (_, _) => NavigateTo(change.Page);
+        return HistoryRow(change.At, shown, Tr("Desfazer em " + change.Where), "MutedBrush", undo);
+    })).ToList();
+
+    private void ShowHistory()
+    {
+        PageTitle.Text = "Histórico";
+        PageBadge.Visibility = Visibility.Collapsed;
+        var root = new StackPanel();
+        var latest = Path.Combine(SnapshotDirectory, "ultima_otimizacao.json");
+        root.Children.Add(Mark(PendingBackupCard(latest), "history.backup"));
+
+        // Linha do tempo: tudo o que mudou, agrupado por dia (o mais recente primeiro)
+        var events = SmartRunEvents().Concat(ArchivedEvents(latest)).Concat(AppChangeEvents()).ToList();
+        foreach (var day in events.Where(e => e.At is not null).GroupBy(e => e.At!.Value.Date).OrderByDescending(g => g.Key))
+        {
+            var heading = GroupTitle(HistoryDay(day.Key));
+            heading.Margin = new Thickness(0, AppearanceService.Space(24), 0, AppearanceService.Space(10));
+            root.Children.Add(heading);
+            root.Children.Add(RowList(day.OrderByDescending(e => e.At).Select(e => e.Row())));
+        }
+        var undated = events.Where(e => e.At is null).ToList();
+        if (undated.Count > 0)
+        {
+            var heading = GroupTitle("Em vigor, sem data", "O app sabe que estão ligados, mas não quando foram aplicados.");
+            heading.Margin = new Thickness(0, AppearanceService.Space(24), 0, AppearanceService.Space(10));
+            root.Children.Add(heading);
+            root.Children.Add(RowList(undated.Select(e => e.Row())));
+        }
 
         var activityPanel = new StackPanel();
         var activityHead = new DockPanel();
         var export = IconButton(Glyphs.Download, "Exportar");
-        export.Margin = new Thickness(0, 8, 0, 0);
+        export.Margin = new Thickness(12, 0, 0, 0);
         export.VerticalAlignment = VerticalAlignment.Top;
         export.Click += (_, _) =>
         {
@@ -180,18 +236,20 @@ public partial class MainWindow
             }
         };
         DockPanel.SetDock(export, Dock.Right); activityHead.Children.Add(export);
-        activityHead.Children.Add(SectionHeader("Atividade recente", "Tudo o que o aplicativo executou, incluindo falhas."));
+        activityHead.Children.Add(SectionHeader("Registro de atividade", "Tudo o que o aplicativo executou, incluindo falhas."));
         activityPanel.Children.Add(activityHead);
         var logTools = new DockPanel { Margin = new Thickness(0, 8, 0, 10) };
-        var logSearch = new TextBox { MinWidth = 100, Height = 32, Padding = new Thickness(10, 6, 10, 6), ToolTip = "Buscar na atividade" };
+        var logSearch = new TextBox { MinWidth = 100, Height = 36, Padding = new Thickness(12, 7, 12, 7), ToolTip = Tr("Buscar na atividade") };
         System.Windows.Automation.AutomationProperties.SetName(logSearch, Translator.Tr("Buscar na atividade"));
-        logSearch.SetResourceReference(Control.BackgroundProperty, "CardBgBrush");
-        logSearch.SetResourceReference(Control.ForegroundProperty, "TextBrush");
-        var logFilter = new ComboBox { Width = 130, Height = 32, Margin = new Thickness(8, 0, 0, 0) };
+        var logHint = Text("Buscar na atividade", 13, "MutedBrush");
+        logHint.IsHitTestVisible = false; logHint.VerticalAlignment = VerticalAlignment.Center; logHint.Margin = new Thickness(15, 0, 0, 0);
+        logSearch.TextChanged += (_, _) => logHint.Visibility = logSearch.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var logFilter = new ComboBox { Width = 140, Height = 36, Margin = new Thickness(8, 0, 0, 0) };
+        System.Windows.Automation.AutomationProperties.SetName(logFilter, Tr("Filtrar por resultado"));
         foreach (var option in new[] { "Todos", "Sucesso", "Avisos", "Erros", "Informações" }) logFilter.Items.Add(option);
         logFilter.SelectedIndex = 0;
         DockPanel.SetDock(logFilter, Dock.Right);
-        logTools.Children.Add(logFilter); logTools.Children.Add(logSearch);
+        logTools.Children.Add(logFilter); logTools.Children.Add(new Grid { Children = { logSearch, logHint } });
         activityPanel.Children.Add(logTools);
         var logRows = new ListBox { Height = 320, BorderThickness = new Thickness(0), Background = Brushes.Transparent };
         VirtualizingPanel.SetIsVirtualizing(logRows, true);
@@ -208,8 +266,8 @@ public partial class MainWindow
               <!-- Linha do tempo: uma linha vertical contínua e um ponto colorido por registro (cor = resultado) -->
               <Grid ToolTip="{Binding Raw}">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                <Rectangle Width="2" Fill="{DynamicResource BorderBrush}" HorizontalAlignment="Center"/>
-                <Ellipse x:Name="dot" Width="11" Height="11" Fill="{DynamicResource AccentBrush}" Stroke="{DynamicResource SurfaceBrush}" StrokeThickness="2"
+                <Rectangle Width="1" Fill="{DynamicResource BorderBrush}" HorizontalAlignment="Center"/>
+                <Ellipse x:Name="dot" Width="11" Height="11" Fill="{DynamicResource MutedBrush}" Stroke="{DynamicResource SurfaceBrush}" StrokeThickness="2"
                          HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,3,0,0"/>
                 <StackPanel Grid.Column="1" Margin="8,0,0,14">
                   <TextBlock Text="{Binding Heading}" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,3"/>
@@ -245,32 +303,10 @@ public partial class MainWindow
         root.Loaded += (_, _) => { _activity.CollectionChanged += activityChanged; RenderLogs(); };
         root.Unloaded += (_, _) => { searchTimer.Stop(); _activity.CollectionChanged -= activityChanged; };
         RenderLogs();
-        root.Children.Add(Surface(activityPanel));
+        var activityCard = HomeCard(activityPanel);
+        activityCard.Margin = new Thickness(0, AppearanceService.Space(24), 0, AppearanceService.Space(12));
+        root.Children.Add(activityCard);
         ContentHost.Children.Clear(); ContentHost.Children.Add(root);
-    }
-
-    /// <summary>Execuções da Otimização inteligente (as 10 mais recentes): quando, objetivo e quantos ajustes o Windows confirmou.</summary>
-    private Border? SmartRunsCard()
-    {
-        IReadOnlyList<SmartHistory.Run> runs;
-        try { runs = SmartHistory.Default.Runs; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
-        if (runs.Count == 0) return null;
-        var panel = new StackPanel();
-        panel.Children.Add(SectionHeader("Otimização inteligente", "Cada execução, com o objetivo e quantos ajustes o Windows confirmou depois. Os ajustes não confirmados aparecem no detalhe."));
-        foreach (var run in runs.OrderByDescending(r => r.At).Take(10))
-        {
-            var line = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-            var allVerified = run.NotVerified.Length == 0;
-            var pill = Pill(Tr($"{run.Verified.Length} de {run.Selected.Length} confirmados"), allVerified ? "Success" : "Warning");
-            DockPanel.SetDock(pill, Dock.Right); line.Children.Add(pill);
-            var text = Label($"{run.At:dd/MM/yyyy HH:mm} · {Tr(GoalTitle(run.Goal))}", 13);
-            text.Tag = Translator.SystemDataTag;
-            if (!allVerified) text.ToolTip = Tr("Não confirmados: ") + string.Join(", ", run.NotVerified.Select(id => Tr(TweakCatalog.Find(id)?.Name ?? id)));
-            line.Children.Add(text);
-            panel.Children.Add(line);
-        }
-        return Surface(panel);
     }
 
     /// <summary>Uma alteração feita fora do script (pelas páginas do app): o que é, quando e onde desfazer.</summary>
@@ -303,32 +339,5 @@ public partial class MainWindow
         if (NetworkService.DnsChanged) list.Add(new("DNS alterado", null, "network", "Rede"));
         if (PowerPlanService.IsQrzActive()) list.Add(new("Plano de energia Qrz ativo", null, "gaming", "Modo Jogo → Sistema"));
         return list;
-    }
-
-    private Border? AppChangesCard()
-    {
-        var changes = ReadAppChanges(new RegistryTweakStore());
-        if (changes.Count == 0) return null;
-        var panel = new StackPanel();
-        panel.Children.Add(SectionHeader("Outras alterações feitas pelo app", "Ajustes aplicados pelas páginas do app, fora da otimização. Cada um guarda o valor anterior e é desfeito na página dele."));
-        foreach (var change in changes.OrderByDescending(c => c.At ?? DateTime.MinValue))
-        {
-            var line = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-            var open = IconButton(Glyphs.ChevronRight, "Desfazer em " + change.Where);
-            open.Margin = new Thickness(12, 0, 0, 0);
-            var target = change.Page;
-            open.Click += (_, _) => NavigateTo(target);
-            DockPanel.SetDock(open, Dock.Right); line.Children.Add(open);
-            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            // Títulos gravados no backup ficam em português ("Microsoft Edge: ..."): traduz a parte depois do nome do app
-            var split = change.Title.IndexOf(": ", StringComparison.Ordinal);
-            var shown = split > 0 ? change.Title[..(split + 2)] + Tr(change.Title[(split + 2)..]) : Tr(change.Title);
-            var title = Label(shown, 13); title.Margin = new Thickness(0); title.Tag = Translator.SystemDataTag;
-            text.Children.Add(title);
-            if (change.At is { } at) { var when = Label($"{at:dd/MM/yyyy HH:mm}", 11.5, true); when.Margin = new Thickness(0, 2, 0, 0); when.Tag = Translator.SystemDataTag; text.Children.Add(when); }
-            line.Children.Add(text);
-            panel.Children.Add(line);
-        }
-        return Surface(panel);
     }
 }

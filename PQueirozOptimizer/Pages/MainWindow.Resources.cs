@@ -37,43 +37,39 @@ public partial class MainWindow
     {
         var panel = new StackPanel();
         panel.Children.Add(SectionHeader("Manutenção sem esforço", "Siga a ordem: verifique o sistema, instale os runtimes e reinstale o driver de vídeo."));
-        var grid = Responsive(new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -14, 0) }, 260, 3);
+        var steps = new List<UIElement>();
 
-        Border Automation(string key, string glyph, string tone, string step, string title, string subtitle, string description, string[] features, string action, Action run)
+        // Só o primeiro passo leva o botão principal: a ordem importa e é por ele que se começa
+        Grid Automation(string key, string title, string description, string[] features, string action, Action run)
         {
-            var body = new DockPanel();
-            var button = IconButton(Glyphs.Play, action, primary: true);
-            button.HorizontalAlignment = HorizontalAlignment.Stretch; button.Margin = new Thickness(0, 16, 0, 0);
+            var button = IconButton(Glyphs.Play, action, primary: steps.Count == 0);
             button.Click += (_, _) => run();
-            DockPanel.SetDock(button, Dock.Bottom); body.Children.Add(button);
-            var stack = new StackPanel();
-            var head = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-            var pill = Pill(step, tone); DockPanel.SetDock(pill, Dock.Right); pill.VerticalAlignment = VerticalAlignment.Top; head.Children.Add(pill);
-            head.Children.Add(IconChip(glyph, tone, 44));
-            stack.Children.Add(head);
-            var t = Label(title, 15); t.FontWeight = FontWeights.SemiBold; t.Margin = new Thickness(0, 0, 0, 2); stack.Children.Add(t);
-            var s = Label(subtitle, 11.5, true); s.Margin = new Thickness(0, 0, 0, 10); stack.Children.Add(s);
-            var d = Label(description, 12, true); d.Margin = new Thickness(0, 0, 0, 10); stack.Children.Add(d);
-            foreach (var f in features)
+            var row = ActionRow(null, title, description, button);
+            var number = Text((steps.Count + 1).ToString(), 20, "TextSecondaryBrush", FontWeights.Medium);
+            number.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
+            number.Tag = Translator.SystemDataTag; number.Width = 32; number.VerticalAlignment = VerticalAlignment.Top;
+            row.Children.Insert(0, number);
+            var included = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+            foreach (var feature in features)
             {
-                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 5) };
-                row.Children.Add(GlyphIcon(Glyphs.Check, 11, tone + "Brush"));
-                var ft = Label(f, 11.5); ft.Margin = new Thickness(8, 0, 0, 0); row.Children.Add(ft);
-                stack.Children.Add(row);
+                var item = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 16, 4) };
+                var mark = GlyphIcon(Glyphs.Check, 14, "MutedBrush"); mark.Margin = new Thickness(0, 0, 6, 0);
+                item.Children.Add(mark);
+                item.Children.Add(Text(feature, 12, "TextSecondaryBrush"));
+                included.Children.Add(item);
             }
-            body.Children.Add(stack);
-            var card = Surface(body); card.Margin = new Thickness(0, 0, 14, 14);
-            return Mark(card, key);
+            row.Children.OfType<StackPanel>().First(p => Grid.GetColumn(p) == 1).Children.Add(included);
+            return Mark(row, key);
         }
 
-        grid.Children.Add(Automation("resources.check", Glyphs.Shield, "Info", "Passo 1", "Verificação de corrupção", "Verifique e repare os arquivos do Windows",
+        steps.Add(Automation("resources.check", "Verificação de corrupção",
             "Roda ChkDsk, SFC e DISM para encontrar e reparar arquivos corrompidos do Windows, e uma verificação final do SFC.",
             new[] { "Verificação do disco (ChkDsk)", "Arquivos do sistema (SFC)", "Imagem do Windows (DISM)" }, "Iniciar verificação", () =>
             {
                 if (Msg("A verificação completa pode levar 30 minutos ou mais. Você pode continuar usando o PC, mas evite jogos pesados enquanto ela roda. Iniciar?", "Verificação de corrupção", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
                     _ = RunLiveAsync("corrupcao");
             }));
-        grid.Children.Add(Automation("resources.runtimes", Glyphs.Package, "Accent", "Passo 2", "Runtimes e DirectX", "Tudo o que jogos e aplicativos precisam",
+        steps.Add(Automation("resources.runtimes", "Runtimes e DirectX",
             "Baixa e instala o Visual C++, o DirectX e o .NET Desktop Runtime pelo winget. Corrige erros de DLL faltando.",
             new[] { "Visual C++ 2010–2022", "DirectX (runtime)", ".NET Desktop Runtime" }, "Instalar runtimes", async () =>
             {
@@ -82,13 +78,13 @@ public partial class MainWindow
                 var progress = new Progress<string>(line => { OperationStatus.Text = line; _log.Write(line.StartsWith("[ERRO]") ? "ERROR" : "INFO", line); });
                 await ExecuteTrackedAsync("Instalando runtimes", async token => await Gaming.InstallRedistributablesAsync(ids, progress, token));
             }));
-        grid.Children.Add(Automation("resources.driver", Glyphs.Monitor, "Success", "Passo 3", "Reinstalação limpa do driver", "Driver de vídeo do zero, com DDU",
+        steps.Add(Automation("resources.driver", "Reinstalação limpa do driver",
             "Remove o driver de vídeo atual com o DDU, reinicia e abre o instalador do driver novo assim que você entrar no Windows.",
             new[] { "Remoção completa com DDU", "Ponto de restauração antes", "Instalador abre sozinho" }, "Abrir instalação limpa", () => NavigateTo("drivers")));
-        panel.Children.Add(grid);
+        panel.Children.Add(RowList(steps));
 
-        var note = Label("Depois de reinstalar o driver, os jogos recompilam os shaders: as primeiras partidas podem travar um pouco até o cache ser refeito.", 12, true);
-        note.Margin = new Thickness(4, 0, 0, 0);
+        var note = Text("Depois de reinstalar o driver, os jogos recompilam os shaders: as primeiras partidas podem travar um pouco até o cache ser refeito.", 13, "MutedBrush", wrap: true);
+        note.Margin = new Thickness(0, AppearanceService.Space(12), 0, 0); note.MaxWidth = 640; note.HorizontalAlignment = HorizontalAlignment.Left;
         panel.Children.Add(note);
         return panel;
     }
@@ -112,27 +108,32 @@ public partial class MainWindow
             (Glyphs.Apps, "Programas instalados", "Desinstalar programas", () => NavigateTo("apps")),
             (Glyphs.Power, "Aplicativos de inicialização", "O que abre com o Windows", () => NavigateTo("startup")),
         };
-        var grid = Responsive(new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -12, 0) }, 260, 3);
-        foreach (var (glyph, title, detail, run) in items) grid.Children.Add(ActionTile(glyph, title, detail, run));
-        panel.Children.Add(grid);
-        return Surface(panel);
+        panel.Children.Add(LinkGrid(items.Select(i => ActionTile(i.Glyph, i.Title, i.Detail, i.Run))));
+        return panel;
     }
 
-    private Button ActionTile(string glyph, string title, string detail, Action run)
+    /// <summary>Card único com atalhos em colunas: cada um só ganha fundo ao passar o mouse ou receber o foco.</summary>
+    private Border LinkGrid(IEnumerable<Button> tiles)
+    {
+        var grid = Responsive(new UniformGrid { Columns = 3 }, 240, 3);
+        foreach (var tile in tiles) grid.Children.Add(tile);
+        var card = HomeCard(grid); card.Padding = new Thickness(AppearanceService.Space(8));
+        return card;
+    }
+
+    /// <summary>Atalho de <see cref="LinkGrid"/>: ícone, título e um detalhe opcional.</summary>
+    private static Button ActionTile(string glyph, string title, string? detail, Action run)
     {
         var row = new DockPanel();
-        var chip = IconChip(glyph, "Accent", 36); DockPanel.SetDock(chip, Dock.Left); row.Children.Add(chip);
-        var arrow = GlyphIcon(Glyphs.ChevronRight, 11, "MutedBrush"); DockPanel.SetDock(arrow, Dock.Right); row.Children.Add(arrow);
-        var text = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        var t = new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-        t.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-        var d = new TextBlock { Text = detail, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
-        d.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-        text.Children.Add(t); text.Children.Add(d);
+        var icon = GlyphIcon(glyph, 18, "TextSecondaryBrush"); icon.Width = 20; icon.Margin = new Thickness(0, 0, 12, 0);
+        DockPanel.SetDock(icon, Dock.Left); row.Children.Add(icon);
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(Text(title, 14, "TextBrush", FontWeights.Medium));
+        if (detail != null) { var d = Text(detail, 13, "MutedBrush"); d.Margin = new Thickness(0, 2, 0, 0); text.Children.Add(d); }
         row.Children.Add(text);
-        var tile = new Button { Content = row, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 0, 12, 12) };
-        tile.SetResourceReference(Button.BackgroundProperty, "PanelBrush");
-        tile.SetResourceReference(Button.BorderBrushProperty, "BorderSubtleBrush");
+        var tile = new Button { Content = row, HorizontalContentAlignment = HorizontalAlignment.Stretch, MinHeight = 44, Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0) };
+        tile.SetResourceReference(StyleProperty, "GhostButton");
+        System.Windows.Automation.AutomationProperties.SetName(tile, Translator.Tr(title));
         tile.Click += (_, _) => run();
         return tile;
     }
@@ -169,41 +170,40 @@ public partial class MainWindow
         ("3DMark", "GPU", "Benchmark de placa de vídeo usado como referência mundial.", "https://store.steampowered.com/app/223850/3DMark/"),
     };
 
-    private Border LinksCard(string title, string subtitle, (string Name, string Category, string Description, string Url)[] links)
+    /// <summary>Lista de sites oficiais, agrupada pela categoria.</summary>
+    private StackPanel LinksCard(string title, string subtitle, (string Name, string Category, string Description, string Url)[] links)
     {
         var panel = new StackPanel();
         panel.Children.Add(SectionHeader(title, subtitle));
-        var grid = Responsive(new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -12, 0) }, 360, 2);
-        foreach (var (name, category, description, url) in links)
+        foreach (var group in links.GroupBy(l => l.Category))
         {
-            var row = new DockPanel();
-            var open = IconButton(Glyphs.OpenInNew, "Site oficial");
-            open.Click += (_, _) => OpenUrl(url);
-            DockPanel.SetDock(open, Dock.Right); row.Children.Add(open);
-            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-            var head = new StackPanel { Orientation = Orientation.Horizontal };
-            var t = Label(name, 13); t.FontWeight = FontWeights.SemiBold; t.Margin = new Thickness(0); t.Tag = Translator.SystemDataTag;
-            head.Children.Add(t);
-            var pill = Pill(category, "Info"); pill.Margin = new Thickness(8, 0, 0, 0); head.Children.Add(pill);
-            text.Children.Add(head);
-            var d = Label(description, 11.5, true); d.Margin = new Thickness(0, 3, 0, 0); text.Children.Add(d);
-            row.Children.Add(text);
-            var item = ListRow(row); item.Margin = new Thickness(0, 0, 12, 10);
-            grid.Children.Add(item);
+            panel.Children.Add(GroupTitle(group.Key));
+            var rows = new List<UIElement>();
+            foreach (var (name, _, description, url) in group)
+            {
+                var open = GhostButton("Abrir site", Glyphs.OpenInNew);
+                System.Windows.Automation.AutomationProperties.SetName(open, Translator.Tr("Abrir site") + ": " + name);
+                open.ToolTip = url;
+                open.Click += (_, _) => OpenUrl(url);
+                var row = BenchRow(null, name, description, open);
+                if (row.Children.OfType<StackPanel>().First().Children[0] is TextBlock label) label.Tag = Translator.SystemDataTag;
+                rows.Add(row);
+            }
+            var card = RowList(rows); card.Margin = new Thickness(0, 0, 0, AppearanceService.Space(16));
+            panel.Children.Add(card);
         }
-        panel.Children.Add(grid);
-        return Surface(panel);
+        return panel;
     }
 
     private UIElement BenchmarkCard()
     {
         var panel = new StackPanel();
-        var builtIn = new DockPanel();
         var run = IconButton(Glyphs.Play, "Rodar benchmark", primary: true);
         run.Click += (_, _) => _ = PrepareOperationAsync("benchmark");
-        DockPanel.SetDock(run, Dock.Right); builtIn.Children.Add(run);
-        builtIn.Children.Add(FeatureHeader(Glyphs.Speed, "Accent", "Benchmark do Qrztweaks", "Mede CPU, disco e tempo de inicialização para comparar antes e depois das otimizações. Os resultados ficam no Histórico.", "Integrado", "Success"));
-        var hero = Surface(builtIn); hero.SetResourceReference(Border.BackgroundProperty, "HeroBrush");
+        var history = GhostButton("Ver no Histórico");
+        history.Click += (_, _) => NavigateTo("history");
+        var hero = Lead("Benchmark do Qrztweaks", "Mede CPU, disco e tempo de inicialização para comparar antes e depois das otimizações. Os resultados ficam no Histórico.", null, run, history);
+        hero.Margin = new Thickness(0, 0, 0, AppearanceService.Space(24));
         panel.Children.Add(hero);
         panel.Children.Add(LinksCard("Ferramentas de estresse e benchmark", "Use para testar estabilidade depois de overclock ou para comparar com outros PCs.", Benchmarks));
         return panel;

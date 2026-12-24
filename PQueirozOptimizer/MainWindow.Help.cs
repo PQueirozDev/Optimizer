@@ -78,6 +78,11 @@ public partial class MainWindow
             var popup = new Popup { PlacementTarget = button, Placement = PlacementMode.Bottom, VerticalOffset = 6, StaysOpen = false, AllowsTransparency = true, PopupAnimation = AppearanceService.AnimationsEnabled ? PopupAnimation.Fade : PopupAnimation.None };
             popup.Child = HelpCard(title, help);
             popup.IsOpen = true;
+            // Esc fecha; o foco continua no "?", então quem usa o teclado segue de onde estava
+            void CloseOnEscape(object _, System.Windows.Input.KeyEventArgs e) { if (e.Key == System.Windows.Input.Key.Escape) { popup.IsOpen = false; e.Handled = true; } }
+            PreviewKeyDown += CloseOnEscape;
+            popup.Closed += (_, _) => PreviewKeyDown -= CloseOnEscape;
+            NavAnnounce(string.Join(" ", new[] { title, help.What, help.Risks, help.Undo }.Select(Translator.Tr)));
         };
         return button;
     }
@@ -101,7 +106,8 @@ public partial class MainWindow
             t.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
             panel.Children.Add(l); panel.Children.Add(t);
         }
-        var card = new Border { Child = panel, Padding = new Thickness(16, 14, 16, 16), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1) };
+        var card = new Border { Child = panel, Padding = new Thickness(20, 16, 20, 20), BorderThickness = new Thickness(1) };
+        card.SetResourceReference(Border.CornerRadiusProperty, "CardRadius");
         card.SetResourceReference(Border.BackgroundProperty, "CardElevatedBrush");
         card.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
         return card;

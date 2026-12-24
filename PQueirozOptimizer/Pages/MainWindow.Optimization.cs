@@ -1,7 +1,6 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
-using System.Windows.Media;
 using PQueirozOptimizer.Models;
 using PQueirozOptimizer.Services;
 
@@ -9,15 +8,77 @@ namespace PQueirozOptimizer;
 public partial class MainWindow
 {
     #region Optimization Page
-    private static string CategoryTone(string category) => category switch
+    // Intenção de cada categoria, na ordem da página
+    private static readonly (string Category, string Title, string Note)[] OptimizationGroups =
     {
-        "Desempenho" => "Accent",
-        "Limpeza" => "Info",
-        "Diagnóstico" => "Success",
-        "Manutenção" => "Warning",
-        "Segurança" => "Danger",
-        _ => "Accent",
+        ("Desempenho", "Ganhar desempenho", "Você escolhe cada ajuste antes de aplicar. Todos passam por ponto de restauração."),
+        ("Limpeza", "Limpar e remover o que sobra", "Mostra a lista antes. O que for apagado não volta pelo backup."),
+        ("Diagnóstico", "Medir e diagnosticar", "Só leitura: nenhum ajuste é alterado."),
+        ("Manutenção", "Reparar o Windows", "Ferramentas do próprio Windows. Começam assim que você clica."),
+        ("Segurança", "Voltar atrás", "Desfaz o que tem backup, tudo de uma vez ou item por item."),
     };
+
+    private readonly Dictionary<string, int> _optStepCounts = new();
+
+    /// <summary>Quantos ajustes a operação oferece neste PC (0 se não houver lista ou o script não puder ser lido).</summary>
+    private int OptStepCount(string operation)
+    {
+        if (_optStepCounts.TryGetValue(operation, out var known)) return known;
+        int count;
+        try { count = _powershell.GetSteps(operation).Count; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            _log.Write("WARN", "Não foi possível contar os ajustes: " + ex.Message);
+            return 0;
+        }
+        return _optStepCounts[operation] = count;
+    }
+
+    /// <summary>Linha de apoio: quantos ajustes, quanto demora e o que acontece com o que mudar.</summary>
+    private string OptimizationMeta(OptimizationDef opt)
+    {
+        var parts = new List<string>();
+        if (opt.Operation is "padrao" or "gamer" or "gamerservicos" or "debloat" && OptStepCount(opt.Operation) is > 0 and var count)
+            parts.Add(OptFmt("{0} ajustes para escolher", count));
+        parts.Add(Tr(opt.Operation switch
+        {
+            "sfc" or "dism" => "Demorado",
+            "quickclean" or "update" or "reparar" or "reverter" => "Rápido",
+            _ => "Alguns minutos",
+        }));
+        if (opt.Operation switch
+        {
+            "padrao" or "gamer" or "gamerservicos" => "Reversível pelo Histórico",
+            "debloat" => "Aplicativos removidos não voltam pelo backup",
+            "quickclean" => "Exclusão permanente",
+            _ => null,
+        } is { } undo) parts.Add(Tr(undo));
+        return string.Join(" · ", parts);
+    }
+
+    private Grid OptimizationRow(OptimizationDef opt)
+    {
+        var run = new Button
+        {
+            Content = opt.Operation switch
+            {
+                "padrao" or "gamer" or "gamerservicos" or "debloat" => "Revisar",
+                "quickclean" => "Analisar",
+                "reverter" => "Abrir",
+                _ => "Executar",
+            },
+            Tag = opt.Operation,
+            MinWidth = 92,
+        };
+        System.Windows.Automation.AutomationProperties.SetName(run, Tr((string)run.Content) + ": " + Tr(opt.Name));
+        run.Click += RunOperation_Click;
+        var row = BenchRow(OptimizationGlyph(opt.Id), opt.Name, opt.Description, run);
+        ((FrameworkElement)row.Children[0]).VerticalAlignment = VerticalAlignment.Top;
+        var meta = Text(OptimizationMeta(opt), 12, opt.Operation is "debloat" or "quickclean" ? "WarningBrush" : "TextSecondaryBrush", wrap: true);
+        meta.Margin = new Thickness(0, 6, 0, 0);
+        OptRowTexts(row).Children.Add(meta);
+        return row;
+    }
 
     private void ShowOptimization()
     {
@@ -35,120 +96,82 @@ public partial class MainWindow
         PageBadgeText.Text = $"{ProfileDisplayName(activeProfile.Name)} · {visibleOptimizations.Count} ativas";
 
         var root = new StackPanel();
+        var all = _currentOptCategory.Equals("todas", StringComparison.OrdinalIgnoreCase);
 
-        // 1. Perfil ativo
-        var profileGrid = new DockPanel();
-        var customizeBtn = IconButton(Glyphs.Settings, "Personalizar");
-        customizeBtn.Margin = new Thickness(16, 0, 0, 0); customizeBtn.VerticalAlignment = VerticalAlignment.Center;
-        customizeBtn.Click += (_, _) => NavigateTo("settings");
-        DockPanel.SetDock(customizeBtn, Dock.Right); profileGrid.Children.Add(customizeBtn);
-        var profileChip = OutlineChip(OptimizationIcons.For("padrao"), 44, primary: true); DockPanel.SetDock(profileChip, Dock.Left); profileGrid.Children.Add(profileChip);
-        var profileText = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var profileTitle = Label("Perfil ativo: " + ProfileDisplayName(activeProfile.Name), 15); profileTitle.FontWeight = FontWeights.SemiBold; profileTitle.Margin = new Thickness(0);
-        profileText.Children.Add(profileTitle);
-        var profileDesc = Label(string.IsNullOrWhiteSpace(activeProfile.Description)
-            ? $"Exibindo {visibleOptimizations.Count} de {ConfigService.AllOptimizations.Count} otimizações configuradas."
-            : activeProfile.Description, 12, true);
-        profileDesc.Margin = new Thickness(0, 3, 0, 0);
-        profileText.Children.Add(profileDesc);
-        profileGrid.Children.Add(profileText);
-        var profileCard = Surface(profileGrid);
-        profileCard.Padding = new Thickness(20, 16, 20, 16);
-        profileCard.SetResourceReference(Border.BackgroundProperty, "HeroBrush");
-        root.Children.Add(profileCard);
-
-        // 2. Filtro por categoria
-        var categoryRow = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
-        var categories = new[] { "todas", "Desempenho", "Limpeza", "Manutenção", "Diagnóstico", "Segurança" };
-        foreach (var cat in categories)
+        // 1. A recomendada: o único botão principal da página
+        var featured = all ? visibleOptimizations.FirstOrDefault(o => o.Id == "padrao") : null;
+        if (featured != null)
         {
-            var count = cat == "todas" ? visibleOptimizations.Count : visibleOptimizations.Count(o => o.Category.Equals(cat, StringComparison.OrdinalIgnoreCase));
-            var isSelected = _currentOptCategory.Equals(cat, StringComparison.OrdinalIgnoreCase);
-            var pill = new Button
-            {
-                Content = $"{(cat == "todas" ? "Todas" : cat)}  {count}",
-                Tag = cat,
-                Padding = new Thickness(14, 6, 14, 6),
-                Margin = new Thickness(0, 0, 8, 8),
-                FontSize = 13,
-            };
-            if (isSelected) Primary(pill);
-            else
-            {
-                pill.SetResourceReference(Button.BackgroundProperty, "CardBgBrush");
-                pill.SetResourceReference(Button.ForegroundProperty, "MutedBrush");
-                pill.SetResourceReference(Button.BorderBrushProperty, "BorderSubtleBrush");
-            }
-            pill.Click += (s, _) =>
-            {
-                _currentOptCategory = (s as Button)?.Tag?.ToString() ?? "todas";
-                ShowOptimization();
-            };
-            categoryRow.Children.Add(pill);
+            var review = IconButton(Glyphs.Lightning, "Revisar ajustes", primary: true);
+            review.Tag = featured.Operation; review.Click += RunOperation_Click;
+            var smart = SecondaryButton(Glyphs.Target, "Escolher pelo meu objetivo");
+            smart.Click += (_, _) => NavigateTo("smart");
+            var count = OptStepCount(featured.Operation);
+            var lead = Lead("Comece pela Versão Padrão", "Ajustes de energia, impressão, rede e armazenamento, revisados um a um. O app cria um ponto de restauração antes, e a volta fica no Histórico.",
+                count > 0 ? Reading("Ajustes neste PC", count.ToString(), null, 48).Panel : null, review, smart);
+            lead.Margin = new Thickness(0, 0, 0, 16);
+            root.Children.Add(lead);
         }
-        root.Children.Add(categoryRow);
 
-        var filteredList = _currentOptCategory.Equals("todas", StringComparison.OrdinalIgnoreCase)
-            ? visibleOptimizations
-            : visibleOptimizations.Where(o => o.Category.Equals(_currentOptCategory, StringComparison.OrdinalIgnoreCase)).ToList();
+        // 2. Filtro por intenção; o perfil decide o que aparece
+        var filterRow = new DockPanel { Margin = new Thickness(0, 0, 0, 0) };
+        var customize = GhostButton("Escolher o que aparece", Glyphs.Sliders);
+        customize.Margin = new Thickness(12, 0, 0, 0); customize.VerticalAlignment = VerticalAlignment.Top;
+        customize.ToolTip = Tr("Perfil ativo") + ": " + Tr(ProfileDisplayName(activeProfile.Name)) + (string.IsNullOrWhiteSpace(activeProfile.Description) ? "" : "\n" + Tr(activeProfile.Description));
+        customize.Click += (_, _) => NavigateTo("settings");
+        DockPanel.SetDock(customize, Dock.Right); filterRow.Children.Add(customize);
+        var categories = new[] { "todas" }.Concat(OptimizationGroups.Select(g => g.Category));
+        filterRow.Children.Add(OptChips(categories.Select(cat => (cat, $"{(cat == "todas" ? "Todas" : cat)}  {(cat == "todas" ? visibleOptimizations.Count : visibleOptimizations.Count(o => o.Category.Equals(cat, StringComparison.OrdinalIgnoreCase)))}")),
+            all ? "todas" : _currentOptCategory, cat => { _currentOptCategory = cat; ShowOptimization(); }));
+        root.Children.Add(filterRow);
 
-        if (filteredList.Count == 0)
+        // 3. Listas por intenção
+        var shown = 0;
+        foreach (var (category, title, note) in OptimizationGroups)
         {
-            var empty = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 12) };
-            var chip = IconChip(Glyphs.Info, "Accent", 52); chip.Margin = new Thickness(0, 0, 0, 14);
-            empty.Children.Add(chip);
-            var emptyTitle = Label("Nenhuma otimização nesta categoria", 15); emptyTitle.FontWeight = FontWeights.SemiBold; emptyTitle.HorizontalAlignment = HorizontalAlignment.Center;
-            empty.Children.Add(emptyTitle);
-            var emptySub = Label("Ative mais otimizações em Configurações ou veja todas as categorias.", 12.5, true); emptySub.HorizontalAlignment = HorizontalAlignment.Center;
-            empty.Children.Add(emptySub);
-            var btn = IconButton(Glyphs.ChevronRight, "Ver todas"); btn.HorizontalAlignment = HorizontalAlignment.Center; btn.Margin = new Thickness(0, 8, 0, 0);
+            if (!all && !_currentOptCategory.Equals(category, StringComparison.OrdinalIgnoreCase)) continue;
+            var items = visibleOptimizations.Where(o => o != featured && o.Category.Equals(category, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (items.Count == 0) continue;
+            shown += items.Count;
+            root.Children.Add(OptGroupTitle(title, note));
+            root.Children.Add(RowList(items.Select(OptimizationRow)));
+        }
+        if (shown == 0 && featured is null)
+        {
+            var btn = new Button { Content = "Ver todas" };
             btn.Click += (_, _) => { _currentOptCategory = "todas"; ShowOptimization(); };
-            empty.Children.Add(btn);
-            root.Children.Add(Surface(empty));
-        }
-        else
-        {
-            // 3. Cartões em duas colunas
-            var grid = Responsive(new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -14, 0) }, 360, 2);
-            foreach (var opt in filteredList)
-            {
-                var body = new DockPanel();
-
-                var footer = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
-                var execBtn = IconButton(Glyphs.ChevronRight, opt.Operation == "reverter" ? "Abrir" : "Revisar", primary: opt.Id is "padrao" or "gamer" or "quickclean");
-                execBtn.Tag = opt.Operation; execBtn.Click += RunOperation_Click; execBtn.Margin = new Thickness(0);
-                DockPanel.SetDock(execBtn, Dock.Right); footer.Children.Add(execBtn);
-                var categoryPill = Pill(opt.Category, CategoryTone(opt.Category));
-                categoryPill.HorizontalAlignment = HorizontalAlignment.Left;
-                footer.Children.Add(categoryPill);
-                DockPanel.SetDock(footer, Dock.Bottom); body.Children.Add(footer);
-
-                var head = new DockPanel();
-                var chip = OutlineChip(OptimizationIcons.For(opt.Id), 42, primary: opt.Id is "padrao" or "gamer" or "quickclean"); chip.VerticalAlignment = VerticalAlignment.Top;
-                DockPanel.SetDock(chip, Dock.Left); head.Children.Add(chip);
-                var text = new StackPanel { Margin = new Thickness(14, 0, 0, 0) };
-                var title = Label(opt.Name, 14.5); title.FontWeight = FontWeights.SemiBold; title.Margin = new Thickness(0, 1, 0, 4);
-                text.Children.Add(title);
-                var desc = Label(opt.Description, 12, true); desc.Margin = new Thickness(0); desc.LineHeight = 18;
-                text.Children.Add(desc);
-                head.Children.Add(text);
-                body.Children.Add(head);
-
-                var card = Surface(body);
-                card.Margin = new Thickness(0, 0, 14, 14);
-                card.Padding = new Thickness(20, 18, 20, 18);
-                grid.Children.Add(card);
-            }
-            root.Children.Add(grid);
+            var empty = EmptyState(Glyphs.Sliders, "Nenhuma otimização nesta categoria", "Ative mais otimizações em Configurações ou veja todas as categorias.", btn);
+            empty.Margin = new Thickness(0, 12, 0, 0);
+            root.Children.Add(empty);
         }
 
-        // O passo a passo completo (antes no Início) fica junto das otimizações
-        var fixAll = FixAllCard();
-        fixAll.Margin = new Thickness(0, 6, 0, 16);
-        root.Children.Add(fixAll);
+        // 4. O passo a passo completo, na ordem certa: aparece com qualquer filtro
+        root.Children.Add(OptGroupTitle("Otimização completa", "Siga na ordem para revisar, aplicar e conferir as otimizações recomendadas."));
+        root.Children.Add(OptimizationGuide());
 
         ContentHost.Children.Clear();
         ContentHost.Children.Add(root);
+    }
+
+    /// <summary>Os seis passos da otimização completa (como o "Fix All" do Paragon), numa lista numerada.</summary>
+    private Border OptimizationGuide()
+    {
+        var steps = new (string Title, string Detail, Action Run)[]
+        {
+            ("Limpeza", "Arquivos temporários seguros", () => _ = PrepareOperationAsync("quickclean")),
+            ("Driver de vídeo", "Instalação limpa recomendada", () => NavigateTo("drivers")),
+            ("Ajustes recomendados", "Revisados item por item", () => _ = PrepareOperationAsync("padrao")),
+            ("Serviços", "Segundo plano mais leve", () => NavigateTo("services")),
+            ("Perfis de jogos", "Presets dos jogos instalados", () => OpenGamingTab(1)),
+            ("BIOS", "Grupos de ajustes da placa", () => NavigateTo("bios")),
+        };
+        return RowList(steps.Select((step, i) =>
+        {
+            var open = GhostButton("Abrir");
+            System.Windows.Automation.AutomationProperties.SetName(open, Tr("Abrir") + ": " + Tr(step.Title));
+            open.Click += (_, _) => step.Run();
+            return OptNumberedRow(i + 1, step.Title, step.Detail, open);
+        }));
     }
     #endregion
 }

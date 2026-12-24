@@ -10,7 +10,7 @@ using PQueirozOptimizer.Services;
 namespace PQueirozOptimizer;
 
 /// <summary>
-/// Terceira linha do Início: o Windows e o espaço de cada disco, e o estado das otimizações (modo ativo, última
+/// Coluna de estado do Início: o Windows e o espaço de cada disco, e o estado das otimizações (modo ativo, última
 /// execução, ajustes confirmados na última análise e backup pendente). Tudo lido de arquivos e do Windows;
 /// o que nunca aconteceu aparece como "Nenhuma ainda", não como zero inventado.
 /// </summary>
@@ -18,55 +18,74 @@ public partial class MainWindow
 {
     internal sealed record HomeOptimizationStatus(string Mode, DateTime? LastRun, int? LastRunVerified, int? LastRunTotal, DateTime? AnalysisAt, int? Applied, int? Recommended, int PendingBackupItems, DateTime? BackupAt);
 
-    private UIElement AuroraStatusRow(SystemSnapshot snapshot)
-    {
-        var grid = HomeGrid(300);
-        grid.MaxColumns = 2;
-        _ = FillStatusRowAsync(grid, snapshot);
-        return grid;
-    }
+    /// <summary>Reserva os dois lugares na coluna e preenche quando a leitura termina.</summary>
+    private void AuroraStatusColumn(StackPanel column, SystemSnapshot snapshot, bool showHardware) => _ = FillStatusColumnAsync(column, snapshot, showHardware);
 
     /// <summary>Discos e arquivos do histórico são lidos fora da interface; os cards entram quando a leitura termina.</summary>
-    private async Task FillStatusRowAsync(Panel grid, SystemSnapshot snapshot)
+    private async Task FillStatusColumnAsync(StackPanel column, SystemSnapshot snapshot, bool showHardware)
     {
         var mode = _configService.Config.ActiveProfile;
+        // Enquanto lê, a coluna já existe na grade (senão as colunas mudariam de largura quando os cards chegassem)
+        var waiting = LoadingRows(Tr("Lendo os discos e o histórico…"), 2);
+        column.Children.Add(waiting);
         var (drives, status) = await Task.Run(() => (FixedDrives(), ReadOptimizationStatus(mode, SnapshotDirectory, SmartHistory.Default)));
         // O Início pode ter sido redesenhado (ou a página trocada) durante a leitura
-        if (!IsInContent(grid)) return;
-        grid.Children.Add(AuroraSystemCard(snapshot, drives));
-        grid.Children.Add(Mark(AuroraOptimizationCard(status), "home.status"));
+        if (!IsInContent(column)) return;
+        column.Children.Remove(waiting);
+        HomeStack(column, Mark(AuroraOptimizationCard(status), "home.status"));
+        HomeStack(column, AuroraSystemCard(snapshot, drives, showHardware));
     }
 
     // ================= Este PC =================
-    private Border AuroraSystemCard(SystemSnapshot snapshot, List<(string Name, double Free, double Total)> drives)
+    private Border AuroraSystemCard(SystemSnapshot snapshot, List<(string Name, double Free, double Total)> drives, bool showHardware)
     {
         var body = new StackPanel();
-        body.Children.Add(HomeBandTitle("Este PC", false));
-        var windows = string.IsNullOrWhiteSpace(snapshot.Build) ? snapshot.OperatingSystem : $"{snapshot.OperatingSystem} · build {snapshot.Build}";
-        body.Children.Add(StatusLine("Windows", windows, data: true));
-        body.Children.Add(StatusLine("Processador", ShortCpuName(snapshot.Processor), data: true));
-        body.Children.Add(StatusLine("Placa de vídeo", FirstGpu(snapshot.Graphics), data: true));
-        body.Children.Add(StatusLine("Memória", Gb(snapshot.MemoryGb), data: true));
-
-        var disks = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+        body.Children.Add(HomeCardTitle("Este PC"));
+        var windows = snapshot.OperatingSystem.Replace("Microsoft ", "");
+        if (!string.IsNullOrWhiteSpace(snapshot.Build)) windows += $" · build {snapshot.Build}";
+        body.Children.Add(HomeSpecRow("Windows", windows).Row);
+        body.Children.Add(HomeSpecRow("Tempo ligado", snapshot.UptimeText).Row);
+        // Processador, vídeo e memória já aparecem no painel; só voltam aqui quando ele está desligado nas preferências
+        if (showHardware)
+        {
+            body.Children.Add(HomeSpecRow("Processador", ShortCpuName(snapshot.Processor)).Row);
+            body.Children.Add(HomeSpecRow("Placa de vídeo", FirstGpu(snapshot.Graphics)).Row);
+            body.Children.Add(HomeSpecRow("Memória", Gb(snapshot.MemoryGb)).Row);
+        }
+        var disks = new StackPanel { Margin = new Thickness(0, AppearanceService.Space(8), 0, 0) };
         foreach (var drive in drives)
         {
             var used = drive.Total > 0 ? 100 - drive.Free * 100 / drive.Total : 0;
-            var line = new DockPanel { Margin = new Thickness(0, 6, 0, 0) };
-            var free = new TextBlock { Text = Tr($"{FormatGb(drive.Free)} livres de {FormatGb(drive.Total)}"), FontSize = 12, Tag = Translator.SystemDataTag };
-            free.SetResourceReference(TextBlock.ForegroundProperty, used >= 90 ? "WarningBrush" : "MutedBrush");
-            DockPanel.SetDock(free, Dock.Right); line.Children.Add(free);
-            var name = new TextBlock { Text = drive.Name, FontSize = 13, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
-            name.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-            line.Children.Add(name);
-            disks.Children.Add(line);
-            var bar = new ProgressBar { Value = used, Maximum = 100, Height = 8, Margin = new Thickness(0, 4, 0, 0) };
-            bar.SetResourceReference(ForegroundProperty, used >= 90 ? "WarningBrush" : "AccentBrush");
-            disks.Children.Add(bar);
+            disks.Children.Add(HomeDriveRow(drive.Name, null, Tr($"{FormatGb(drive.Free)} livres de {FormatGb(drive.Total)}"), used, used >= 90 ? "WarningBrush" : "AccentBrush"));
         }
-        if (disks.Children.Count == 0) disks.Children.Add(Label("Nenhum disco local lido.", 12, true));
+        if (disks.Children.Count == 0) disks.Children.Add(Text("Nenhum disco local lido.", 13, "MutedBrush", wrap: true));
         body.Children.Add(disks);
         return HomeCard(body);
+    }
+
+    /// <summary>Título de card (16) com uma ação opcional à direita, sem alterar a altura da linha.</summary>
+    private static DockPanel HomeCardTitle(string title, FrameworkElement? right = null)
+    {
+        var dock = new DockPanel { Margin = new Thickness(0, 0, 0, AppearanceService.Space(8)) };
+        if (right != null) { DockPanel.SetDock(right, Dock.Right); right.Margin = new Thickness(12, -6, -6, -6); right.VerticalAlignment = VerticalAlignment.Center; dock.Children.Add(right); }
+        var text = Text(title, 16, "TextBrush", FontWeights.SemiBold, wrap: true); text.VerticalAlignment = VerticalAlignment.Center;
+        dock.Children.Add(text);
+        return dock;
+    }
+
+    /// <summary>Unidade de disco: letra e nome, espaço livre e a régua do que está usado.</summary>
+    private static StackPanel HomeDriveRow(string name, string? detail, string free, double usedPercent, string tone)
+    {
+        var block = new StackPanel { Margin = new Thickness(0, AppearanceService.Space(6), 0, AppearanceService.Space(6)) };
+        var line = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        var space = HomeText(free, 12, tone is "AccentBrush" ? "MutedBrush" : tone); space.VerticalAlignment = VerticalAlignment.Center; space.Margin = new Thickness(12, 0, 0, 0);
+        DockPanel.SetDock(space, Dock.Right); line.Children.Add(space);
+        var letter = HomeText(name, 13, weight: FontWeights.Medium); DockPanel.SetDock(letter, Dock.Left); line.Children.Add(letter);
+        var more = HomeText(detail ?? "", 12, "MutedBrush"); more.Margin = new Thickness(8, 0, 0, 0); more.VerticalAlignment = VerticalAlignment.Center;
+        line.Children.Add(more);
+        block.Children.Add(line);
+        block.Children.Add(Gauge(usedPercent, tone));
+        return block;
     }
 
     private static string FormatGb(double gb) => gb >= 1000 ? (gb / 1024).ToString("0.0", CultureInfo.CurrentCulture) + " TB" : gb.ToString("0", CultureInfo.CurrentCulture) + " GB";
@@ -113,35 +132,17 @@ public partial class MainWindow
     private Border AuroraOptimizationCard(HomeOptimizationStatus status)
     {
         var body = new StackPanel();
-        var history = RoundIcon(Glyphs.History, "Histórico e reversão", () => NavigateTo("history"));
-        body.Children.Add(HomeBandTitle("Otimizações", false, history));
-        body.Children.Add(StatusLine("Modo ativo", ProfileDisplayName(status.Mode)));
-        body.Children.Add(StatusLine("Última otimização", status.LastRun is { } at
+        body.Children.Add(HomeCardTitle("Otimizações", QuietIcon(Glyphs.History, "Histórico e reversão", () => NavigateTo("history"))));
+        body.Children.Add(HomeSpecRow("Modo ativo", ProfileDisplayName(status.Mode), data: false).Row);
+        body.Children.Add(HomeSpecRow("Última otimização", status.LastRun is { } at
             ? Tr($"{at:dd/MM/yyyy HH:mm} · {status.LastRunVerified} de {status.LastRunTotal} confirmados")
-            : Tr("Nenhuma ainda"), data: status.LastRun is not null));
-        body.Children.Add(StatusLine("Ajustes em vigor", status.AnalysisAt is { } analyzed
+            : Tr("Nenhuma ainda")).Row);
+        body.Children.Add(HomeSpecRow("Ajustes em vigor", status.AnalysisAt is { } analyzed
             ? Tr($"{status.Applied} aplicados · {status.Recommended} recomendados (análise de {analyzed:dd/MM})")
-            : Tr("Analise o PC para saber"), data: status.AnalysisAt is not null));
-        body.Children.Add(StatusLine("Backup para desfazer", status.PendingBackupItems > 0
+            : Tr("Analise o PC para saber")).Row);
+        body.Children.Add(HomeSpecRow("Backup para desfazer", status.PendingBackupItems > 0
             ? Tr($"{status.PendingBackupItems} itens" + (status.BackupAt is { } b ? $" · {b:dd/MM/yyyy}" : ""))
-            : Tr("Nenhum pendente"), data: status.PendingBackupItems > 0));
-        var analyze = IconButton(Glyphs.Lightning, "Otimização inteligente");
-        analyze.Margin = new Thickness(0, 14, 0, 0); analyze.HorizontalAlignment = HorizontalAlignment.Left;
-        analyze.Click += (_, _) => NavigateTo("smart");
-        body.Children.Add(analyze);
+            : Tr("Nenhum pendente")).Row);
         return HomeCard(body);
-    }
-
-    private DockPanel StatusLine(string label, string value, bool data = false)
-    {
-        var line = new DockPanel { Margin = new Thickness(0, 7, 0, 0) };
-        var name = new TextBlock { Text = Tr(label), FontSize = 13, Margin = new Thickness(0, 0, 12, 0) };
-        name.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-        DockPanel.SetDock(name, Dock.Left); line.Children.Add(name);
-        var text = new TextBlock { Text = value, FontSize = 13, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Right, TextTrimming = TextTrimming.CharacterEllipsis };
-        if (data) text.Tag = Translator.SystemDataTag;
-        text.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-        line.Children.Add(text);
-        return line;
     }
 }

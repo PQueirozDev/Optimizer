@@ -9,9 +9,8 @@ using PQueirozOptimizer.Services;
 namespace PQueirozOptimizer;
 
 /// <summary>
-/// Início: visão geral do desempenho e da saúde do PC, no layout da referência — cards de processador, memória
-/// e placa de vídeo com número grande e atividade ao vivo, o card Meu PC com os indicadores, armazenamento,
-/// rede, atividade, acesso rápido, configurações rápidas e os jogos. Avisos e atualização no topo.
+/// Início: a leitura do sistema e a ordem dos blocos — avisos, painel de instrumentos, carga, acesso rápido,
+/// otimizações, este PC e atividade recente. As peças ficam em HomeAurora, HomeStatus e HomeCards.
 /// </summary>
 public partial class MainWindow
 {
@@ -85,7 +84,7 @@ public partial class MainWindow
                 var read = snapshot is null ? ReadSnapshotAsync() : Task.FromResult(snapshot);
                 // A leitura costuma ser rápida: o esqueleto só aparece se ela demorar
                 var both = Task.WhenAll(read, extras);
-                if (await Task.WhenAny(both, Task.Delay(150)) != both) root.Children.Add(HomeSkeleton());
+                if (await Task.WhenAny(both, Task.Delay(150)) != both) root.Children.Add(LoadingRows(Tr("Lendo o sistema…"), 5));
                 snapshot = await read;
                 StartupProfiler.Mark("snapshot-read");
             }
@@ -106,21 +105,22 @@ public partial class MainWindow
             _ = FillDashboardNoticesAsync(notices);
 
             var prefs = AppearanceService.Current;
-            var (score, headline, tone) = HealthScore(snapshot);
+            var (score, headline, _) = HealthScore(snapshot);
 
-            // 1. Saúde (nota, indicadores e ação principal) e o HUD com os medidores ao vivo
-            root.Children.Add(AuroraTopRow(snapshot, cpuInfo, score, headline, tone, prefs));
-            // 2. Carga de CPU e GPU (1, 5 ou 15 min) e o acesso rápido
-            if (prefs.DashboardLive || prefs.DashboardQuickActions) root.Children.Add(AuroraSecondRow(score, prefs));
+            // 1. Painel de instrumentos: saúde com a ação principal e os canais de CPU, GPU e RAM
+            root.Children.Add(AuroraPanel(snapshot, cpuInfo, score, headline, prefs));
+            // 2. Carga de CPU e GPU (1, 5 ou 15 min), na largura toda
+            if (prefs.DashboardLive) root.Children.Add(AuroraLoadCard());
 
             // Favoritos (Ctrl+K → estrela)
-            if (FavoritesRow() is { } favorites) root.Children.Add(favorites);
+            if (FavoritesRow() is { } favorites) { favorites.SetValue(MarginProperty, new Thickness(0, 0, 0, AppearanceService.Space(12))); root.Children.Add(favorites); }
 
-            // 3. Este PC (Windows e discos) e o estado das otimizações
-            if (prefs.DashboardStatus) root.Children.Add(AuroraStatusRow(snapshot));
-
-            // 4. Atividade recente (só as últimas três linhas)
-            if (prefs.DashboardActivity) root.Children.Add(RecentActivity());
+            // 3. Duas colunas: o que fazer (atalhos, atividade) e como está (otimizações, este PC)
+            var left = new StackPanel(); var right = new StackPanel();
+            if (prefs.DashboardQuickActions) HomeStack(left, AuroraQuickCard(score));
+            if (prefs.DashboardActivity) HomeStack(left, RecentActivity());
+            if (prefs.DashboardStatus) AuroraStatusColumn(right, snapshot, showHardware: !prefs.DashboardHardware);
+            if (left.Children.Count + right.Children.Count > 0) root.Children.Add(HomeColumns(left, right));
 
             // Primeira leitura já desenhada (o monitor atualiza a cada segundo depois)
             if (HardwareMonitorService.Shared.Latest is { } latest) foreach (var update in _homeLive) update(latest);
@@ -129,42 +129,9 @@ public partial class MainWindow
         catch (Exception ex)
         {
             root.Children.Clear();
-            root.Children.Add(Card("NÃO FOI POSSÍVEL CONSULTAR O SISTEMA", ex.Message, Glyphs.Warning, "WarningBrush"));
+            root.Children.Add(ErrorState("Não foi possível ler o sistema", ex.Message, RefreshHome));
             _log.Write("ERROR", ex.Message);
         }
-    }
-
-    private StackPanel HomeSectionTitle(string title, string subtitle)
-    {
-        var header = SectionHeader(title, subtitle);
-        header.Margin = new Thickness(0, AppearanceService.Space(8), 0, AppearanceService.Space(14));
-        return header;
-    }
-
-    /// <summary>Esqueleto estático enquanto o sistema é lido (sem brilho animado: nada fica redesenhando).</summary>
-    private UIElement HomeSkeleton()
-    {
-        var root = new StackPanel();
-        Border Bar(double width, double height, double top)
-        {
-            var bar = new Border { Width = width, Height = height, CornerRadius = new CornerRadius(Math.Min(6, height / 2)), Margin = new Thickness(0, top, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
-            bar.SetResourceReference(Border.BackgroundProperty, "PanelHoverBrush");
-            return bar;
-        }
-        var hero = new StackPanel();
-        hero.Children.Add(Bar(90, 12, 0)); hero.Children.Add(Bar(360, 26, 12)); hero.Children.Add(Bar(260, 12, 12)); hero.Children.Add(Bar(220, 38, 26));
-        var heroCard = HomeCard(hero, "HeroBrush");
-        heroCard.Margin = new Thickness(0, 0, 0, AppearanceService.Space(16));
-        root.Children.Add(heroCard);
-        var grid = HomeGrid(200);
-        for (var i = 0; i < 4; i++)
-        {
-            var card = new StackPanel();
-            card.Children.Add(Bar(70, 10, 0)); card.Children.Add(Bar(80, 26, 12)); card.Children.Add(Bar(110, 10, 10)); card.Children.Add(Bar(160, 34, 18));
-            grid.Children.Add(HomeCard(card));
-        }
-        root.Children.Add(grid);
-        return root;
     }
 
     /// <summary>
@@ -173,50 +140,22 @@ public partial class MainWindow
     /// </summary>
     private Border? NewLookBanner()
     {
-        // Identificador novo no visual Aurora: quem dispensou o convite de um tema anterior vê este uma vez
-        const string offerId = "redesign-aurora";
+        // Identificador novo no visual 4.0: quem dispensou o convite de um tema anterior vê este uma vez
+        const string offerId = "redesign-bancada";
         if (AppearanceService.Current.Theme == ThemeMode.Dark || _configService.IsTutorialCompleted(offerId)) return null;
-        var dock = new DockPanel();
         Border? card = null;
         void Done()
         {
             try { _configService.SetTutorialCompleted(offerId, true); }
             catch (System.IO.IOException ex) { _log.Write("WARN", "Preferências não foram salvas: " + ex.Message); }
         }
-        var apply = IconButton(Glyphs.Check, "Aplicar o tema", primary: true);
-        apply.Margin = new Thickness(12, 0, 0, 0);
+        // Botão comum: o principal do Início é o da saúde
+        var apply = IconButton(Glyphs.Check, "Aplicar o tema");
         apply.Click += (_, _) => { Done(); var next = AppearanceService.Current.Clone(); next.Theme = ThemeMode.Dark; SaveAppearance(next); };
-        var later = new Button { Content = "Agora não", Margin = new Thickness(8, 0, 0, 0) };
-        later.SetResourceReference(StyleProperty, "GhostButton");
+        var later = GhostButton("Agora não");
         later.Click += (_, _) => { Done(); if (card?.Parent is Panel parent) parent.Children.Remove(card); };
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { later, apply } };
-        DockPanel.SetDock(buttons, Dock.Right); dock.Children.Add(buttons);
-        var chip = IconChip(Glyphs.Palette, "Accent", 40); DockPanel.SetDock(chip, Dock.Left); dock.Children.Add(chip);
-        var text = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var title = Label("Novo visual do Qrztweaks", 14); title.FontWeight = FontWeights.SemiBold; title.Margin = new Thickness(0);
-        text.Children.Add(title);
-        var sub = Label("O tema Aurora (preto com azul) foi feito para o novo design. Seu tema atual continua disponível em Configurações → Aparência.", 12, true);
-        sub.Margin = new Thickness(0, 2, 0, 0);
-        text.Children.Add(sub);
-        dock.Children.Add(text);
-        card = Surface(dock);
-        card.SetResourceReference(Border.BackgroundProperty, "HeroBrush");
+        card = RowList(new UIElement[] { BenchRow(Glyphs.Palette, "Novo visual do Qrztweaks", "O tema padrão ganhou outro desenho: fundo preto, painéis chapados e leituras em fonte mono. Seu tema atual continua disponível em Configurações → Aparência.", later, apply) });
+        card.Margin = new Thickness(0, 0, 0, AppearanceService.Space(12));
         return card;
-    }
-
-    /// <summary>Atalho de reparo (usado no Meu PC): ícone, nome e seta, levando à página ou correção.</summary>
-    private void AddHealthLink(Panel panel, string title, string glyph, string page, string hint, string? fixId = null)
-    {
-        var button = new Button { HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(8), Margin = new Thickness(0, 3, 0, 0), ToolTip = hint };
-        button.SetResourceReference(StyleProperty, "GhostButton");
-        var row = new DockPanel();
-        row.Children.Add(IconChip(glyph, "Accent", 28));
-        var text = Label(title, 12.5); text.Margin = new Thickness(10, 0, 0, 0); text.VerticalAlignment = VerticalAlignment.Center;
-        text.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-        var arrow = GlyphIcon(Glyphs.ChevronRight, 10, "MutedBrush"); DockPanel.SetDock(arrow, Dock.Right);
-        row.Children.Add(arrow); row.Children.Add(text);
-        button.Content = row;
-        button.Click += (_, _) => { if (fixId != null) OpenFixById(fixId); else NavigateTo(page); };
-        panel.Children.Add(button);
     }
 }

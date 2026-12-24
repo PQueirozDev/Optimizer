@@ -42,12 +42,14 @@ public partial class MainWindow
 
     private IntPtr _trayIcon;
     private bool _trayShown, _trayHooked;
+    private WindowState _trayReturnState = WindowState.Normal; // maximizada volta maximizada
 
     private IntPtr Handle => new WindowInteropHelper(this).Handle;
 
     /// <summary>Chamado quando a janela muda de estado: minimizada com a opção ligada, vai para a bandeja.</summary>
     private void HandleTrayOnStateChanged()
     {
+        if (WindowState != WindowState.Minimized) _trayReturnState = WindowState;
         if (WindowState == WindowState.Minimized && _configService.Config.MinimizeToTray) HideToTray();
     }
 
@@ -73,7 +75,7 @@ public partial class MainWindow
     private void RestoreFromTray()
     {
         Show();
-        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        if (WindowState == WindowState.Minimized) WindowState = _trayReturnState;
         Activate();
         SetForegroundWindow(Handle);
         RemoveTrayIcon();
@@ -135,7 +137,7 @@ public partial class MainWindow
 
     private void ShowTrayMenu()
     {
-        var open = new MenuItem { Header = Services.Translator.Tr("Abrir o Qrztweaks") };
+        var open = new MenuItem { Header = Services.Translator.Tr("Abrir o Qrztweaks"), FontWeight = FontWeights.SemiBold };
         open.Click += (_, _) => RestoreFromTray();
         var exit = new MenuItem { Header = Services.Translator.Tr("Sair") };
         exit.Click += (_, _) => { RestoreFromTray(); Close(); };

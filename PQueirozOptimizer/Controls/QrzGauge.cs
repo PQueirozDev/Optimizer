@@ -34,7 +34,7 @@ public sealed class QrzGauge : FrameworkElement
         Loaded += (_, _) =>
         {
             if (Services.AppearanceService.AnimationsEnabled && IsVisible)
-                BeginAnimation(ProgressProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(600)) { EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut } });
+                BeginAnimation(ProgressProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(300)) { EasingFunction = new QuinticEase { EasingMode = EasingMode.EaseOut } });
             else Progress = 1;
         };
     }

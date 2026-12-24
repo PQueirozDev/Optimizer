@@ -11,48 +11,40 @@ namespace PQueirozOptimizer;
 public partial class MainWindow
 {
     // ================= Win32 Priority (Modo Jogo → Sistema) =================
-    private Border Win32PriorityCard()
+    private FrameworkElement Win32PriorityCard()
     {
-        var panel = new StackPanel();
         var service = new Win32PriorityService(_log);
         var current = Win32PriorityService.Current();
-        var head = new DockPanel();
+        FrameworkElement head = SectionHeader("Win32 Priority", $"Quanto o Windows favorece o programa em foco (o jogo). Valor atual: 0x{current:X2}. Vale na hora, sem reiniciar.", "win32priority");
         if (service.IsChanged)
         {
-            var restore = IconButton(Glyphs.Undo, "Restaurar original");
-            restore.VerticalAlignment = VerticalAlignment.Top;
-            restore.Click += (_, _) => { try { service.Restore(); ShowGaming(); } catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException) { ShowToast("Win32 Priority", ex.Message, "Danger"); } };
-            DockPanel.SetDock(restore, Dock.Right); head.Children.Add(restore);
+            var restore = GhostButton("Restaurar original", Glyphs.Undo);
+            restore.VerticalAlignment = VerticalAlignment.Top; restore.Margin = new Thickness(16, 0, 0, 0);
+            restore.Click += (_, _) => { try { service.Restore(); KeepScroll(ShowGaming); } catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException) { ShowToast("Win32 Priority", ex.Message, "Danger"); } };
+            var dock = new DockPanel();
+            DockPanel.SetDock(restore, Dock.Right); dock.Children.Add(restore); dock.Children.Add(head);
+            head = dock;
         }
-        head.Children.Add(SectionHeader("Win32 Priority", $"Quanto o Windows favorece o programa em foco (o jogo). Valor atual: 0x{current:X2}. Vale na hora, sem reiniciar.", "win32priority"));
-        panel.Children.Add(head);
-        var grid = Responsive(new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -10, 0) }, 260, 3);
+        var rows = new List<UIElement>();
         foreach (var level in Win32PriorityService.Levels)
         {
-            var selected = level.Value == current;
-            var tile = new Button { HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 0, 10, 10) };
-            var stack = new StackPanel();
-            var top = new DockPanel();
-            var code = Pill($"0x{level.Value:X2}", selected ? "Success" : "Info"); DockPanel.SetDock(code, Dock.Right); top.Children.Add(code);
-            ((TextBlock)code.Child).Tag = Translator.SystemDataTag;
-            var t = new TextBlock { Text = level.Label, FontSize = 13, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-            t.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-            top.Children.Add(t);
-            stack.Children.Add(top);
-            var d = new TextBlock { Text = level.Description, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) };
-            d.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-            stack.Children.Add(d);
-            tile.Content = stack;
-            tile.SetResourceReference(Button.BackgroundProperty, selected ? "AccentSoftBrush" : "PanelBrush");
-            tile.SetResourceReference(Button.BorderBrushProperty, selected ? "AccentBrush" : "BorderSubtleBrush");
-            tile.Click += (_, _) =>
+            var code = Text($"0x{level.Value:X2}", 13, level.Value == current ? "AccentTextBrush" : "MutedBrush");
+            code.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont"); code.Tag = Translator.SystemDataTag;
+            FrameworkElement action;
+            if (level.Value == current) action = Pill("Em uso", "Success");
+            else
             {
-                try { service.Set(level); ShowToast("Win32 Priority", $"{level.Label} aplicado.", "Success"); ShowGaming(); }
-                catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or System.Security.SecurityException) { ShowToast("Win32 Priority", ex.Message, "Danger"); }
-            };
-            grid.Children.Add(tile);
+                var use = new Button { Content = "Usar" };
+                System.Windows.Automation.AutomationProperties.SetName(use, Translator.Tr("Usar") + ": " + Translator.Tr(level.Label));
+                use.Click += (_, _) =>
+                {
+                    try { service.Set(level); ShowToast("Win32 Priority", $"{level.Label} aplicado.", "Success"); KeepScroll(ShowGaming); }
+                    catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or System.Security.SecurityException) { ShowToast("Win32 Priority", ex.Message, "Danger"); }
+                };
+                action = use;
+            }
+            rows.Add(BenchRow(null, level.Label, level.Description, code, action));
         }
-        panel.Children.Add(grid);
-        return Surface(panel);
+        return GamesSection(head, RowList(rows));
     }
 }

@@ -63,12 +63,11 @@ public partial class MainWindow
     }
 
     // ===================== Captura =====================
+    /// <summary>Aviso compacto do PresentMon: o que falta (ou que está pronto) e as ações, numa linha só.</summary>
     private Border PresentMonCard()
     {
-        var panel = new StackPanel();
         var tool = PresentMonTool.ToolPath();
-        var head = new DockPanel();
-        var pick = IconButton(Glyphs.Folder, tool is null ? "Escolher PresentMon" : "Trocar PresentMon");
+        var pick = tool is null ? IconButton(Glyphs.Folder, "Escolher PresentMon") : GhostButton("Trocar PresentMon", Glyphs.Folder);
         pick.Click += (_, _) =>
         {
             var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Escolha o PresentMon (PresentMon-2.x-x64.exe)", Filter = "PresentMon|PresentMon*.exe" };
@@ -76,17 +75,19 @@ public partial class MainWindow
             try { PresentMonTool.SetToolPath(dialog.FileName); ShowToast("PresentMon", "Pronto para capturar FPS e frametime.", "Success"); ShowPerformanceLab(); }
             catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException) { ShowToast("PresentMon", ex.Message, "Warning"); }
         };
-        DockPanel.SetDock(pick, Dock.Right); head.Children.Add(pick);
-        var download = IconButton(Glyphs.OpenInNew, "Baixar no GitHub oficial");
-        download.Margin = new Thickness(0, 0, 8, 0);
+        var download = GhostButton("Baixar no GitHub oficial", Glyphs.OpenInNew);
         download.Click += (_, _) => OpenUrl("https://github.com/GameTechDev/PresentMon/releases");
-        DockPanel.SetDock(download, Dock.Right); head.Children.Add(download);
-        head.Children.Add(BoostText(tool is null ? "PresentMon não configurado" : "PresentMon pronto",
-            tool is null
-                ? "FPS e frametime vêm do PresentMon, a ferramenta aberta da Intel que lê a apresentação real dos quadros. Sem ele, a captura grava só os sensores e não mostra FPS (nada é estimado)."
-                : "FPS, 1% low, 0,1% low e frametime são calculados dos quadros reais do jogo. O PresentMon roda a partir de uma cópia na pasta protegida do app."));
-        panel.Children.Add(head);
-        return Surface(panel);
+        var actions = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+        foreach (var b in tool is null ? new[] { pick, download } : new[] { pick }) { b.Margin = new Thickness(0, 0, 8, 0); actions.Children.Add(b); }
+        var text = BenchRow(tool is null ? Glyphs.Warning : Glyphs.Check, tool is null ? "PresentMon não configurado" : "PresentMon pronto", tool is null
+            ? "FPS e frametime vêm do PresentMon, a ferramenta aberta da Intel que lê a apresentação real dos quadros. Sem ele, a captura grava só os sensores e não mostra FPS (nada é estimado)."
+            : "FPS, 1% low, 0,1% low e frametime são calculados dos quadros reais do jogo. O PresentMon roda a partir de uma cópia na pasta protegida do app.");
+        text.Margin = new Thickness(0);
+        if (text.Children[0] is TextBlock icon) icon.SetResourceReference(TextBlock.ForegroundProperty, tool is null ? "WarningBrush" : "SuccessBrush");
+        var card = HomeCard(GamesSplit(text, actions, 820, 24, 0, 12));
+        card.Padding = new Thickness(AppearanceService.Space(20), AppearanceService.Space(16), AppearanceService.Space(20), AppearanceService.Space(16));
+        card.Margin = new Thickness(0, 0, 0, AppearanceService.Space(24));
+        return card;
     }
 
     private static List<string> WindowProcesses()
@@ -116,93 +117,114 @@ public partial class MainWindow
 
     private void RenderPerfCapture(StackPanel body)
     {
-        body.Children.Add(PresentMonCard());
-        var setup = new StackPanel();
-        setup.Children.Add(SectionHeader("Nova captura", "Abra o jogo, escolha o processo e comece a gravar. Volte ao jogo: a captura continua em segundo plano e para sozinha no tempo escolhido."));
-        var row = new WrapPanel();
-        var process = new ComboBox { Width = 260, IsEditable = true, Margin = new Thickness(0, 0, 10, 10), ToolTip = "Processo do jogo (ex.: cs2.exe)" };
+        var configured = PresentMonTool.ToolPath() != null;
+        // Gravando: só a leitura ao vivo e o botão de parar; o formulário volta quando a captura termina
+        if (_capture is { } session) { body.Children.Add(PerfLiveCard(session)); return; }
+        _liveFeed = null; _liveStatus = null;
+        if (!configured) body.Children.Add(PresentMonCard());
+
+        var process = new ComboBox { IsEditable = true, ToolTip = "Processo do jogo (ex.: cs2.exe)" };
         System.Windows.Automation.AutomationProperties.SetName(process, "Processo do jogo");
         foreach (var n in WindowProcesses()) process.Items.Add(n);
-        var refresh = IconButton(Glyphs.Refresh, "Atualizar lista"); refresh.Margin = new Thickness(0, 0, 10, 10);
-        refresh.Click += (_, _) => { process.Items.Clear(); foreach (var n in WindowProcesses()) process.Items.Add(n); };
-        var duration = new ComboBox { Width = 120, Margin = new Thickness(0, 0, 10, 10) };
+        var refresh = QuietIcon(Glyphs.Refresh, "Atualizar lista", () => { process.Items.Clear(); foreach (var n in WindowProcesses()) process.Items.Add(n); });
+        refresh.Margin = new Thickness(4, 0, 0, 0);
+        var game = new DockPanel();
+        DockPanel.SetDock(refresh, Dock.Right); game.Children.Add(refresh); game.Children.Add(process);
+        var duration = new ComboBox();
         System.Windows.Automation.AutomationProperties.SetName(duration, "Duração");
         foreach (var s in new[] { 30, 60, 120, 300 }) duration.Items.Add(new ComboBoxItem { Content = s >= 60 ? $"{s / 60} min" : $"{s} s", Tag = s });
         duration.SelectedIndex = 1;
-        var label = new TextBox { Width = 220, Margin = new Thickness(0, 0, 10, 10), Text = "", ToolTip = "Nome do teste (ex.: Antes da Otimização inteligente)" };
+        var label = new TextBox { Height = 36, Padding = new Thickness(12, 7, 12, 7), ToolTip = "Nome do teste (ex.: Antes da Otimização inteligente)" };
         System.Windows.Automation.AutomationProperties.SetName(label, "Nome do teste");
-        // Cada campo com o rótulo em cima: sem isso as caixas vazias não diziam o que preencher
-        StackPanel Field(string caption, FrameworkElement input)
-        {
-            var field = new StackPanel { Margin = new Thickness(0, 0, 0, 0) };
-            var c = Label(caption, 11, true); c.Margin = new Thickness(0, 0, 0, 4); field.Children.Add(c);
-            field.Children.Add(input);
-            return field;
-        }
-        refresh.VerticalAlignment = VerticalAlignment.Bottom;
-        row.Children.Add(Field("Processo do jogo", process)); row.Children.Add(Field(" ", refresh)); row.Children.Add(Field("Duração", duration)); row.Children.Add(Field("Nome do teste (opcional)", label));
-        setup.Children.Add(row);
-        var start = IconButton(Glyphs.Play, _capture is null ? "Iniciar captura" : "Parar captura", primary: true);
-        start.HorizontalAlignment = HorizontalAlignment.Left;
-        setup.Children.Add(start);
-        body.Children.Add(Surface(setup));
+        // Passos numerados: a ordem de preencher fica clara e cada caixa vazia diz o que espera
+        var fields = HomeGrid(200);
+        fields.AllowedColumns = null; fields.MaxColumns = 3; fields.ColumnGap = 4; fields.RowGap = 0; fields.Margin = new Thickness(0, 16, -12, 0);
+        fields.Children.Add(GamesField("1. Processo do jogo", game));
+        fields.Children.Add(GamesField("2. Duração", duration));
+        fields.Children.Add(GamesField("3. Nome do teste (opcional)", label));
 
-        var live = new StackPanel();
-        live.Children.Add(SectionHeader("Ao vivo", "Valores lidos a cada segundo. FPS só aparece com o PresentMon capturando o processo escolhido."));
-        var charts = new UniformGrid { Columns = 2 };
-        (LineChart Chart, TextBlock Value) Chart(string title, double? max, string unit, string brush)
-        {
-            var p = new StackPanel { Margin = new Thickness(0, 0, 12, 12) };
-            var top = new DockPanel();
-            var value = Label("—", 14); value.FontWeight = FontWeights.SemiBold; value.Margin = new Thickness(0); DockPanel.SetDock(value, Dock.Right);
-            top.Children.Add(value);
-            var t = Label(title, 12.5, true); t.Margin = new Thickness(0); top.Children.Add(t);
-            p.Children.Add(top);
-            var chart = new LineChart { Height = 90, Maximum = max, Unit = unit, StrokeKey = brush, Margin = new Thickness(0, 6, 0, 0) };
-            p.Children.Add(chart);
-            charts.Children.Add(p);
-            return (chart, value);
-        }
-        var fps = Chart("FPS", null, "", "AccentBrush");
-        var cpu = Chart("CPU", 100, "%", "InfoBrush");
-        var gpu = Chart("GPU", 100, "%", "SuccessBrush");
-        var temp = Chart("Temperatura da GPU", null, "°C", "WarningBrush");
-        live.Children.Add(charts);
-        var status = Label(_capture is null ? "Parado." : "Gravando...", 12.5, true);
-        live.Children.Add(status);
-        body.Children.Add(Surface(live));
-        var resultHost = new StackPanel();
-        body.Children.Add(resultHost);
-        if (_lastPerfResult is { } previous && _capture is null) resultHost.Children.Add(PerfResultCard(previous));
-
-        void Feed(PerfSample s)
-        {
-            fps.Chart.Push(s.Fps); cpu.Chart.Push(s.Cpu); gpu.Chart.Push(s.Gpu); temp.Chart.Push(s.GpuTemp);
-            fps.Value.Text = s.Fps is { } f ? $"{f:0}" : "—"; cpu.Value.Text = s.Cpu is { } c ? $"{c:0}%" : "—";
-            gpu.Value.Text = s.Gpu is { } g ? $"{g:0}%" : "—"; temp.Value.Text = s.GpuTemp is { } t ? $"{t:0} °C" : "indisponível";
-        }
-        if (_capture is not null) foreach (var s in _capture.Samples.TakeLast(60)) Feed(s);
-        // A captura escreve sempre nos controles da página que está na tela (ela é redesenhada ao iniciar e ao voltar)
-        _liveFeed = Feed; _liveStatus = status; _liveResultHost = resultHost;
-
+        var start = IconButton(Glyphs.Play, "Iniciar captura", primary: true);
         start.Click += async (_, _) =>
         {
-            // Parar à mão também entrega o resultado ao experimento A/B que iniciou a captura
-            if (_capture is not null) { await StopCaptureAsync(_captureLabel); start.IsEnabled = true; ShowPerformanceLab(); return; }
             var name = (process.Text ?? "").Trim();
             if (name.Length > 0 && !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name += ".exe";
             if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) { ShowToast("Laboratório de desempenho", "Nome de processo inválido.", "Warning"); return; }
             var seconds = (int)((ComboBoxItem)duration.SelectedItem).Tag;
-            start.IsEnabled = false;
-            await StartCaptureAsync(name.Length == 0 ? null : name, seconds, label.Text);
-            start.IsEnabled = true;
-            ShowPerformanceLab();
+            SetBusy(start, true);
+            try { await StartCaptureAsync(name.Length == 0 ? null : name, seconds, label.Text); }
+            finally { SetBusy(start, false); }
+            if (_currentPage == "perflab") ShowPerformanceLab();
         };
+        body.Children.Add(GamesLead("Nova captura", "Abra o jogo, escolha o processo e comece a gravar. Volte ao jogo: a captura continua em segundo plano e para sozinha no tempo escolhido.", null, fields, start));
+
+        if (_lastPerfResult is { } previous)
+        {
+            body.Children.Add(GroupTitle("Último resultado"));
+            body.Children.Add(PerfResultCard(previous));
+        }
+        if (configured) body.Children.Add(PresentMonCard());
+    }
+
+    /// <summary>Captura em andamento: FPS grande, tempo decorrido e só os gráficos que já receberam alguma leitura.</summary>
+    private Border PerfLiveCard(PerfCaptureSession session)
+    {
+        var (bigPanel, big) = Reading("FPS agora", "--", "FPS", 48);
+        var charts = HomeGrid(240);
+        charts.AllowedColumns = null; charts.MaxColumns = 2; charts.Margin = new Thickness(0, 16, 0, 0);
+        (LineChart Chart, TextBlock Value, StackPanel Box) Chart(string title, double? max, string unit, string brush)
+        {
+            var box = new StackPanel { Visibility = Visibility.Collapsed };
+            var top = new DockPanel();
+            var value = Text("--", 14, "TextBrush", FontWeights.Medium); value.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont"); value.Tag = Translator.SystemDataTag;
+            DockPanel.SetDock(value, Dock.Right); top.Children.Add(value);
+            top.Children.Add(Text(title, 13, "MutedBrush"));
+            box.Children.Add(top);
+            var chart = new LineChart { Height = 90, Maximum = max, Unit = unit, StrokeKey = brush, Margin = new Thickness(0, 6, 0, 0) };
+            box.Children.Add(chart);
+            charts.Children.Add(box);
+            return (chart, value, box);
+        }
+        var fps = Chart("FPS", null, "", "ChartLineBrush");
+        var cpu = Chart("CPU", 100, "%", "ChartLineBrush");
+        var gpu = Chart("GPU", 100, "%", "ChartSecondaryBrush");
+        var temp = Chart("Temperatura da GPU", null, "°C", "ChartSecondaryBrush");
+        var gauge = Gauge(0); gauge.Margin = new Thickness(0, 16, 0, 0);
+        System.Windows.Automation.AutomationProperties.SetName(gauge, Tr("Tempo da captura"));
+        var status = Text("Gravando...", 13, "MutedBrush", wrap: true); status.Margin = new Thickness(0, 8, 0, 0);
+
+        static void Push((LineChart Chart, TextBlock Value, StackPanel Box) target, double? value, string text)
+        {
+            target.Chart.Push(value);
+            if (value is null) { target.Value.Text = "--"; return; }
+            target.Value.Text = text; target.Box.Visibility = Visibility.Visible;
+        }
+        void Feed(PerfSample s)
+        {
+            big.Text = s.Fps is { } f ? $"{f:0}" : "--";
+            Push(fps, s.Fps, $"{s.Fps:0}"); Push(cpu, s.Cpu, $"{s.Cpu:0}%"); Push(gpu, s.Gpu, $"{s.Gpu:0}%"); Push(temp, s.GpuTemp, $"{s.GpuTemp:0} °C");
+            gauge.Value = Math.Min(100, 100.0 * session.Samples.Count / Math.Max(1, _captureSeconds));
+        }
+        foreach (var s in session.Samples.TakeLast(60)) Feed(s);
+        // A captura escreve sempre nos controles da página que está na tela (ela é redesenhada ao iniciar e ao voltar)
+        _liveFeed = Feed; _liveStatus = status;
+
+        var stop = IconButton(Glyphs.Stop, "Parar captura", primary: true);
+        stop.Click += async (_, _) =>
+        {
+            // Parar à mão também entrega o resultado ao experimento A/B que iniciou a captura
+            SetBusy(stop, true);
+            try { await StopCaptureAsync(_captureLabel); }
+            finally { SetBusy(stop, false); }
+            if (_currentPage == "perflab") ShowPerformanceLab();
+        };
+        var controls = new StackPanel();
+        controls.Children.Add(gauge); controls.Children.Add(status); controls.Children.Add(charts);
+        return GamesLead("Gravando", "Valores lidos a cada segundo. FPS só aparece com o PresentMon capturando o processo escolhido.", bigPanel, controls, stop);
     }
 
     private Action<PerfSample>? _liveFeed;
     private TextBlock? _liveStatus;
-    private Panel? _liveResultHost;
+    private int _captureSeconds = 60;
     private string _captureLabel = "";
     private Action<PerfResult>? _captureFinished;
     private Task<PerfSample>? _captureTick;
@@ -216,7 +238,7 @@ public partial class MainWindow
             HardwareMonitorService.Shared.Sampled += KeepMonitorAlive;
             _log.Write("INFO", $"Laboratório de desempenho: captura iniciada ({process ?? "só sensores"}, {seconds} s)");
             var started = DateTime.Now;
-            _captureLabel = label;
+            _captureLabel = label; _captureSeconds = seconds;
             _captureFinished = finished;
             _captureTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _captureTimer.Tick += async (_, _) =>
@@ -238,6 +260,8 @@ public partial class MainWindow
                 if (elapsed >= seconds + 2 || _capture.PresentMonExited && elapsed > 3)
                 {
                     await StopCaptureAsync(label);
+                    // Terminou sozinha com a página aberta: redesenha para mostrar o resultado e devolver o formulário
+                    if (_currentPage == "perflab" && _perfTab is "capture" or "lab") KeepScroll(ShowPerformanceLab);
                 }
             };
             _captureTimer.Start();
@@ -254,7 +278,6 @@ public partial class MainWindow
     private async Task<PerfResult?> StopCaptureAsync(string label)
     {
         var status = _liveStatus;
-        var resultHost = _currentPage == "perflab" && _perfTab == "capture" ? _liveResultHost : null;
         var session = _capture;
         if (session is null) return null;
         var finished = _captureFinished; _captureFinished = null;
@@ -280,7 +303,6 @@ public partial class MainWindow
             _lastPerfResult = result;
             _log.Write("SUCCESS", $"Laboratório de desempenho: captura salva ({result.Source}" + (result.AverageFps is { } f ? $", {f:0} FPS médio" : "") + ")");
             if (status != null) status.Text = "Captura concluída e salva no histórico.";
-            if (resultHost != null) { resultHost.Children.Clear(); resultHost.Children.Add(PerfResultCard(result)); }
             ShowToast("Laboratório de desempenho", result.HasFrames ? $"FPS médio {result.AverageFps:0} · 1% low {result.Low1Fps:0}" : "Captura salva (sem FPS: só sensores).", "Success");
             finished?.Invoke(result);
             return result;
@@ -293,38 +315,55 @@ public partial class MainWindow
         finally { session.Dispose(); }
     }
 
+    /// <summary>Resultado: FPS médio, 1% e 0,1% low em destaque; o resto em linhas, e só o que foi medido.</summary>
     private Border PerfResultCard(PerfResult r)
     {
         var panel = new StackPanel();
         panel.Children.Add(SectionHeader(r.Label, $"{r.StartedAt:dd/MM/yyyy HH:mm} · {r.DurationSeconds:0} s · {r.Process ?? "sem processo"} · fonte: {r.Source}"));
-        var grid = new UniformGrid { Columns = 4 };
-        string N(double? v, string fmt = "0") => v is { } x ? x.ToString(fmt) : "—";
-        void Metric(string title, string value, string glyph) => grid.Children.Add(Card(title, value, glyph));
-        Metric("FPS médio", N(r.AverageFps), Glyphs.Speed);
-        Metric("FPS mínimo", N(r.MinimumFps), Glyphs.SpeedLow);
-        Metric("1% low", N(r.Low1Fps), Glyphs.SpeedMedium);
-        Metric("0,1% low", N(r.Low01Fps), Glyphs.SpeedLow);
-        Metric("Frametime médio", r.AverageFrametimeMs is { } a ? $"{a:0.0} ms" : "—", Glyphs.Clock);
-        Metric("Frametime P95 / P99", r.P95FrametimeMs is { } p95 ? $"{p95:0.0} / {r.P99FrametimeMs:0.0} ms" : "—", Glyphs.Clock);
-        Metric("CPU / GPU", $"{N(r.CpuAvg)}% / {N(r.GpuAvg)}%", Glyphs.Chip);
-        Metric("RAM", r.RamAvg is { } ram ? $"{ram:0}%" : "—", Glyphs.Memory);
-        Metric("Temperatura da GPU", r.GpuTempMax is { } t ? $"{t:0} °C máx." : "indisponível", Glyphs.Warning);
-        Metric("Clock / potência da GPU", r.GpuClockAvg is { } gc ? $"{gc:0} MHz · {N(r.GpuPowerAvg)} W" : "indisponível", Glyphs.Video);
-        Metric("Clock da CPU (estimado)", r.CpuClockAvg is { } cc ? $"{cc:0} MHz" : "—", Glyphs.Chip);
-        Metric("Limite de desempenho", r.LimitedSeconds is { } ls ? (ls == 0 ? "não detectado" : $"{ls} s com limite") : "—", Glyphs.Shield);
-        panel.Children.Add(grid);
+        if (r.HasFrames) panel.Children.Add(PerfReadings(r));
+        else
+        {
+            var none = Text("Sem FPS: a captura não teve quadros do PresentMon (ferramenta não configurada, processo errado ou menos de 100 quadros). Os números de FPS não são estimados a partir de outras métricas.", 13, "TextSecondaryBrush", wrap: true);
+            none.Margin = new Thickness(0, 0, 0, 16);
+            panel.Children.Add(none);
+        }
+
+        var details = HomeGrid(280);
+        details.AllowedColumns = null; details.MaxColumns = 2; details.ColumnGap = 32; details.RowGap = 0; details.Margin = new Thickness(0, 16, 0, 0);
+        void Metric(string title, string? value) { if (value != null) details.Children.Add(DetailRow("", title, value, systemValue: false)); }
+        Metric("FPS mínimo", r.MinimumFps is { } min ? $"{min:0}" : null);
+        Metric("Frametime médio", r.AverageFrametimeMs is { } a ? $"{a:0.0} ms" : null);
+        Metric("Frametime P95 / P99", r.P95FrametimeMs is { } p95 ? $"{p95:0.0} / {r.P99FrametimeMs:0.0} ms" : null);
+        Metric("Uso de CPU", r.CpuAvg is { } cpu ? $"{cpu:0}%" : null);
+        Metric("Uso de GPU", r.GpuAvg is { } gpu ? $"{gpu:0}%" : null);
+        Metric("RAM", r.RamAvg is { } ram ? $"{ram:0}%" : null);
+        Metric("Temperatura da GPU", r.GpuTempMax is { } t ? $"{t:0} °C máx." : null);
+        Metric("Clock / potência da GPU", r.GpuClockAvg is { } gc ? $"{gc:0} MHz" + (r.GpuPowerAvg is { } w ? $" · {w:0} W" : "") : null);
+        Metric("Clock da CPU (estimado)", r.CpuClockAvg is { } cc ? $"{cc:0} MHz" : null);
+        Metric("Limite de desempenho", r.LimitedSeconds is { } ls ? (ls == 0 ? "não detectado" : $"{ls} s com limite") : null);
+        if (details.Children.Count > 0) panel.Children.Add(details);
         if (PerfResultCharts(r) is { } charts) panel.Children.Add(charts);
-        if (!r.HasFrames) panel.Children.Add(Label("Sem FPS: a captura não teve quadros do PresentMon (ferramenta não configurada, processo errado ou menos de 100 quadros). Os números de FPS não são estimados a partir de outras métricas.", 12.5, true));
-        if (r.ThrottleReasons.Count > 0) panel.Children.Add(Label("Redução de clock informada pelo driver: " + string.Join(", ", r.ThrottleReasons), 12.5, true));
-        panel.Children.Add(Label("CPU sem temperatura: ler a temperatura da CPU exige um driver de kernel que o Qrztweaks não instala.", 11, true));
-        var actions = new WrapPanel();
-        void Action(string glyph, string text, Action click) { var b = IconButton(glyph, text); b.Margin = new Thickness(0, 0, 8, 0); b.Click += (_, _) => click(); actions.Children.Add(b); }
-        Action(Glyphs.Save, "Exportar CSV", () => ExportPerf(r, "csv"));
-        Action(Glyphs.Save, "Exportar JSON", () => ExportPerf(r, "json"));
-        Action(Glyphs.Print, "Relatório PDF", () => PrintPerfReport(r, null));
-        Action(Glyphs.Speed, "Comparar", () => { _compareB = r.Id; _perfTab = "compare"; ShowPerformanceLab(); });
+        void Note(string text) { var n = Text(text, 13, "MutedBrush", wrap: true); n.Margin = new Thickness(0, 8, 0, 0); panel.Children.Add(n); }
+        if (r.ThrottleReasons.Count > 0) Note("Redução de clock informada pelo driver: " + string.Join(", ", r.ThrottleReasons));
+        Note("CPU sem temperatura: ler a temperatura da CPU exige um driver de kernel que o Qrztweaks não instala.");
+        var actions = new WrapPanel { Margin = new Thickness(0, 16, 0, -8) };
+        void Action(Button b, Action click) { b.Margin = new Thickness(0, 0, 8, 8); b.Click += (_, _) => click(); actions.Children.Add(b); }
+        Action(IconButton(Glyphs.Speed, "Comparar"), () => { _compareB = r.Id; _perfTab = "compare"; ShowPerformanceLab(); });
+        Action(GhostButton("Relatório PDF", Glyphs.Print), () => PrintPerfReport(r, null));
+        Action(GhostButton("Exportar CSV", Glyphs.Save), () => ExportPerf(r, "csv"));
+        Action(GhostButton("Exportar JSON", Glyphs.Save), () => ExportPerf(r, "json"));
         panel.Children.Add(actions);
         return Surface(panel);
+    }
+
+    /// <summary>As três leituras que decidem se o jogo está fluido, sempre na mesma ordem.</summary>
+    private static WrapPanel PerfReadings(PerfResult r)
+    {
+        string N(double? v) => v is { } x ? $"{x:0}" : "--";
+        var average = Reading("FPS médio", N(r.AverageFps), "FPS", 48).Panel;
+        var low1 = Reading("1% low", N(r.Low1Fps), "FPS", 30).Panel; low1.VerticalAlignment = VerticalAlignment.Bottom;
+        var low01 = Reading("0,1% low", N(r.Low01Fps), "FPS", 30).Panel; low01.VerticalAlignment = VerticalAlignment.Bottom;
+        return GamesReadings(average, low1, low01);
     }
 
     /// <summary>
@@ -334,13 +373,13 @@ public partial class MainWindow
     private UIElement? PerfResultCharts(PerfResult r)
     {
         if (r.Samples.Count < 5) return null;
-        var grid = Responsive(new UniformGrid { Columns = 2, Margin = new Thickness(0, 12, -12, 4) }, 300, 2);
+        var grid = Responsive(new UniformGrid { Columns = 2, Margin = new Thickness(0, 12, -12, 4) }, 280, 2);
         void Chart(string title, IEnumerable<double?> values, string unit, string strokeKey, double? maximum = null)
         {
             var list = values.ToList();
             if (list.All(v => v is null)) return;
             var box = new StackPanel { Margin = new Thickness(0, 0, 12, 8) };
-            box.Children.Add(Label(title, 12, true));
+            box.Children.Add(Text(title, 13, "MutedBrush"));
             var chart = new LineChart { Height = 110, Capacity = list.Count, SecondsPerSample = 1, Unit = unit, StrokeKey = strokeKey, Maximum = maximum, ShowEndDot = false, Margin = new Thickness(0, 4, 0, 0) };
             chart.SetValues(list);
             box.Children.Add(chart);
@@ -398,39 +437,50 @@ public partial class MainWindow
     private void RenderPerfHistory(StackPanel body)
     {
         var results = PerfLabStore.Default.List();
-        var panel = new StackPanel();
-        var head = new DockPanel();
         var import = IconButton(Glyphs.Upload, "Importar CSV");
         import.ToolTip = "Importar um log do PresentMon ou do CapFrameX";
         import.Click += async (_, _) => await ImportFrameCsvAsync();
-        DockPanel.SetDock(import, Dock.Right); head.Children.Add(import);
-        head.Children.Add(SectionHeader("Histórico de testes", results.Count == 0 ? "Nenhum teste salvo ainda." : $"{results.Count} teste(s). Os arquivos ficam em %LocalAppData%\\PQueirozOptimizer\\PerformanceLab."));
-        panel.Children.Add(head);
+        if (results.Count == 0)
+        {
+            body.Children.Add(EmptyState(Glyphs.History, "Nenhum teste salvo ainda.", "Grave uma captura ou importe um log do PresentMon ou do CapFrameX.", PerfGoCapture()));
+            var row = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 12, 0, 0) };
+            import.Margin = new Thickness(0); row.Children.Add(import);
+            body.Children.Add(row);
+            return;
+        }
+        var head = GamesHead("Histórico de testes", $"{results.Count} teste(s). Os arquivos ficam em %LocalAppData%\\PQueirozOptimizer\\PerformanceLab.", import);
+        head.Margin = new Thickness(0, 0, 0, 12);
+        var rows = new List<UIElement>();
         foreach (var r in results)
         {
-            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal };
-            var open = IconButton(Glyphs.Info, "Ver"); open.Click += (_, _) => { _lastPerfResult = r; _perfTab = "capture"; ShowPerformanceLab(); };
-            var delete = new Button { Content = GlyphIcon(Glyphs.Delete, 12, "DangerBrush"), Padding = new Thickness(8, 5, 8, 5), Margin = new Thickness(6, 0, 0, 0), ToolTip = "Excluir" };
-            delete.SetResourceReference(StyleProperty, "GhostButton");
-            System.Windows.Automation.AutomationProperties.SetName(delete, "Excluir " + r.Label);
-            delete.Click += (_, _) =>
+            var open = GhostButton("Ver"); open.Click += (_, _) => { _lastPerfResult = r; _perfTab = "capture"; ShowPerformanceLab(); };
+            System.Windows.Automation.AutomationProperties.SetName(open, Tr("Ver") + " " + r.Label);
+            var delete = QuietIcon(Glyphs.Delete, "Excluir", () =>
             {
                 if (Msg($"Excluir o teste \"{r.Label}\"?", "Laboratório de desempenho", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-                PerfLabStore.Default.Delete(r.Id); ShowPerformanceLab();
-            };
-            buttons.Children.Add(open); buttons.Children.Add(delete);
-            DockPanel.SetDock(buttons, Dock.Right); row.Children.Add(buttons);
-            var text = new StackPanel();
-            var t = Label(r.Label, 13); t.FontWeight = FontWeights.SemiBold; t.Margin = new Thickness(0); t.Tag = Translator.SystemDataTag;
-            text.Children.Add(t);
-            var d = Label($"{r.StartedAt:dd/MM/yyyy HH:mm} · {r.Process ?? "-"} · {r.DurationSeconds:0} s · " + (r.HasFrames ? $"{r.AverageFps:0} FPS · 1% low {r.Low1Fps:0}" : Translator.Tr("sem FPS")) + (r.LabPhase is { } ph ? $" · Lab {(ph == "after" ? "depois" : "antes")}" : ""), 12, true);
-            d.Margin = new Thickness(0, 2, 0, 0); d.Tag = Translator.SystemDataTag;
-            text.Children.Add(d);
-            row.Children.Add(text);
-            panel.Children.Add(row);
+                PerfLabStore.Default.Delete(r.Id);
+                if (_lastPerfResult?.Id == r.Id) _lastPerfResult = null;
+                KeepScroll(ShowPerformanceLab);
+            });
+            System.Windows.Automation.AutomationProperties.SetName(delete, Tr("Excluir") + " " + r.Label);
+            // FPS em coluna de largura fixa: os números ficam alinhados e dá para comparar descendo a lista
+            var fps = new StackPanel { Width = 96 };
+            var number = Text(r.HasFrames ? $"{r.AverageFps:0} FPS" : Tr("sem FPS"), 14, r.HasFrames ? "TextBrush" : "MutedBrush", FontWeights.Medium);
+            number.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont"); number.TextAlignment = TextAlignment.Right; number.Tag = Translator.SystemDataTag;
+            fps.Children.Add(number);
+            if (r.HasFrames) { var low = Text($"1% low {r.Low1Fps:0}", 12, "MutedBrush"); low.TextAlignment = TextAlignment.Right; low.Tag = Translator.SystemDataTag; fps.Children.Add(low); }
+            rows.Add(GamesData(BenchRow(null, r.Label, $"{r.StartedAt:dd/MM/yyyy HH:mm} · {r.Process ?? "-"} · {r.DurationSeconds:0} s" +
+                (r.LabPhase is { } ph ? " · Lab " + (ph == "after" ? L("depois", "after") : L("antes", "before")) : ""), fps, open, delete), detailToo: true));
         }
-        body.Children.Add(Surface(panel));
+        body.Children.Add(GamesSection(head, RowList(rows)));
+    }
+
+    /// <summary>Ação dos estados vazios: leva à aba de captura.</summary>
+    private Button PerfGoCapture()
+    {
+        var go = IconButton(Glyphs.Play, "Gravar um teste", primary: true);
+        go.Click += (_, _) => { _perfTab = "capture"; ShowPerformanceLab(); };
+        return go;
     }
 
     private async Task ImportFrameCsvAsync()
@@ -456,94 +506,154 @@ public partial class MainWindow
     private void RenderPerfCompare(StackPanel body)
     {
         var results = PerfLabStore.Default.List();
-        var panel = new StackPanel();
-        panel.Children.Add(SectionHeader("Comparação antes/depois", "Escolha dois testes. A comparação mostra a diferença absoluta e percentual e avisa quando as condições não são as mesmas."));
-        if (results.Count < 2) { panel.Children.Add(Label("Grave pelo menos dois testes para comparar.", 13, true)); body.Children.Add(Surface(panel)); return; }
+        if (results.Count < 2) { body.Children.Add(EmptyState(Glyphs.Speed, "Comparação antes/depois", "Grave pelo menos dois testes para comparar.", PerfGoCapture())); return; }
         ComboBox Pick(string? selectedId, string name)
         {
-            var box = new ComboBox { Width = 360, Margin = new Thickness(0, 0, 12, 10) };
-            System.Windows.Automation.AutomationProperties.SetName(box, name);
-            foreach (var r in results) box.Items.Add(new ComboBoxItem { Content = new TextBlock { Text = $"{r.StartedAt:dd/MM HH:mm} · {r.Label}", Tag = Translator.SystemDataTag }, Tag = r.Id });
+            var box = new ComboBox();
+            System.Windows.Automation.AutomationProperties.SetName(box, Tr(name));
+            foreach (var r in results) box.Items.Add(new ComboBoxItem { Content = new TextBlock { Text = $"{r.StartedAt:dd/MM HH:mm} · {r.Label}", Tag = Translator.SystemDataTag, TextTrimming = TextTrimming.CharacterEllipsis }, Tag = r.Id });
             box.SelectedIndex = Math.Max(0, results.ToList().FindIndex(r => r.Id == selectedId));
             return box;
         }
         _compareB ??= results[0].Id;
         _compareA ??= results.FirstOrDefault(r => r.Id != _compareB)?.Id;
         var a = Pick(_compareA, "Antes"); var b = Pick(_compareB, "Depois");
-        var pickers = new WrapPanel();
-        pickers.Children.Add(Label("Antes", 12.5, true)); pickers.Children.Add(a); pickers.Children.Add(Label("Depois", 12.5, true)); pickers.Children.Add(b);
-        panel.Children.Add(pickers);
-        a.SelectionChanged += (_, _) => { _compareA = (string)((ComboBoxItem)a.SelectedItem).Tag; ShowPerformanceLab(); };
-        b.SelectionChanged += (_, _) => { _compareB = (string)((ComboBoxItem)b.SelectedItem).Tag; ShowPerformanceLab(); };
+        a.SelectionChanged += (_, _) => { _compareA = (string)((ComboBoxItem)a.SelectedItem).Tag; KeepScroll(ShowPerformanceLab); };
+        b.SelectionChanged += (_, _) => { _compareB = (string)((ComboBoxItem)b.SelectedItem).Tag; KeepScroll(ShowPerformanceLab); };
         var before = results.First(r => r.Id == (string)((ComboBoxItem)a.SelectedItem).Tag);
         var after = results.First(r => r.Id == (string)((ComboBoxItem)b.SelectedItem).Tag);
-        body.Children.Add(Surface(panel));
 
-        foreach (var warning in PerfMetrics.ConditionDifferences(before, after)) body.Children.Add(NoticeCard("Condições diferentes", warning, "Warning"));
-        var table = new Grid();
-        foreach (var w in new[] { 2.2, 1, 1, 1.4 }) table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(w, GridUnitType.Star) });
-        var r0 = 0;
-        void Cell(string text, int col, bool bold = false, string brush = "TextBrush")
+        // Cada lado: a escolha do teste e, logo embaixo, as três leituras na mesma posição
+        StackPanel Side(string name, ComboBox pick, PerfResult r)
         {
-            var tb = new TextBlock { Text = text, FontSize = 13, Margin = new Thickness(0, 6, 8, 6), FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap };
-            tb.SetResourceReference(TextBlock.ForegroundProperty, brush);
-            Grid.SetRow(tb, r0); Grid.SetColumn(tb, col); table.Children.Add(tb);
+            var side = new StackPanel();
+            var field = GamesField(name, pick); field.Margin = new Thickness(0, 0, 0, 16); side.Children.Add(field);
+            if (r.HasFrames) side.Children.Add(PerfReadings(r));
+            else side.Children.Add(Text("Este teste não tem FPS: só sensores.", 13, "MutedBrush", wrap: true));
+            return side;
         }
-        table.RowDefinitions.Add(new RowDefinition());
-        Cell("Métrica", 0, true); Cell("Antes", 1, true); Cell("Depois", 2, true); Cell("Diferença", 3, true);
+        var top = new StackPanel();
+        var intro = GamesHead("Comparação antes/depois", "Escolha dois testes. A comparação mostra a diferença absoluta e percentual e avisa quando as condições não são as mesmas."); intro.Margin = new Thickness(0, 0, 0, 16);
+        top.Children.Add(intro);
+        top.Children.Add(GamesSplit(Side("Antes", a, before), Side("Depois", b, after), 600, 32, 1, 24));
+        var hero = HomeCard(top, "HeroBrush"); hero.Padding = new Thickness(AppearanceService.Space(24)); hero.Margin = new Thickness(0, 0, 0, AppearanceService.Space(12));
+        body.Children.Add(hero);
+
+        var warnings = PerfMetrics.ConditionDifferences(before, after).ToList();
+        if (warnings.Count > 0)
+        {
+            var list = RowList(warnings.Select(w =>
+            {
+                var row = BenchRow(Glyphs.Warning, "Condições diferentes", w);
+                if (row.Children[0] is TextBlock icon) icon.SetResourceReference(TextBlock.ForegroundProperty, "WarningBrush");
+                return (UIElement)row;
+            }));
+            list.Margin = new Thickness(0, 0, 0, AppearanceService.Space(12));
+            body.Children.Add(list);
+        }
+
+        var table = new Grid();
+        foreach (var w in new[] { 1.6, 1, 1, 1.6 }) table.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(w, GridUnitType.Star) });
+        var line = 0;
+        void Cell(string text, int col, string brush = "TextBrush", bool head = false)
+        {
+            var tb = Text(text, head ? 12 : 13, brush, wrap: true); tb.Margin = new Thickness(col == 0 ? 0 : 12, 8, 0, 8);
+            // Números à direita e em fonte mono: as casas ficam uma embaixo da outra
+            if (col > 0) { tb.TextAlignment = TextAlignment.Right; if (!head) tb.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont"); }
+            Grid.SetRow(tb, line); Grid.SetColumn(tb, col); table.Children.Add(tb);
+        }
+        table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        Cell("Métrica", 0, "MutedBrush", true); Cell("Antes", 1, "MutedBrush", true); Cell("Depois", 2, "MutedBrush", true); Cell("Diferença", 3, "MutedBrush", true);
         var deltas = PerfMetrics.Compare(before, after);
         foreach (var d in deltas)
         {
-            r0++; table.RowDefinitions.Add(new RowDefinition());
+            line++; table.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var rule = Hairline(); rule.VerticalAlignment = VerticalAlignment.Top; Grid.SetRow(rule, line); Grid.SetColumnSpan(rule, 4); table.Children.Add(rule);
             var better = d.Absolute == 0 ? (bool?)null : d.Absolute > 0 == d.HigherIsBetter;
-            Cell(d.Metric, 0); Cell($"{d.Before:0.#} {d.Unit}", 1); Cell($"{d.After:0.#} {d.Unit}", 2);
+            Cell(d.Metric, 0, "TextSecondaryBrush"); Cell($"{d.Before:0.#} {d.Unit}", 1); Cell($"{d.After:0.#} {d.Unit}", 2);
             // Melhor/pior vai em texto e símbolo, não só na cor
-            Cell($"{(better == true ? "▲ melhor" : better == false ? "▼ pior" : "=")} {d.Absolute:+0.#;-0.#;0} {d.Unit}" + (d.Percent is { } p ? $" ({p:+0.#;-0.#;0}%)" : ""), 3, false, better == true ? "SuccessBrush" : better == false ? "DangerBrush" : "MutedBrush");
+            Cell($"{(better == true ? "▲ melhor" : better == false ? "▼ pior" : "=")} {d.Absolute:+0.#;-0.#;0} {d.Unit}" + (d.Percent is { } p ? $" ({p:+0.#;-0.#;0}%)" : ""), 3, better == true ? "SuccessBrush" : better == false ? "DangerBrush" : "MutedBrush");
         }
         var tablePanel = new StackPanel();
-        tablePanel.Children.Add(table);
-        if (deltas.Count == 0) tablePanel.Children.Add(Label("Os dois testes não têm métricas em comum.", 13, true));
-        tablePanel.Children.Add(Label("Uma única gravação de cada lado não prova ganho: diferenças de poucos por cento estão dentro da variação normal. Para decidir sobre um ajuste, use o Laboratório de otimização (várias gravações e teste estatístico).", 12, true));
-        var print = IconButton(Glyphs.Print, "Relatório PDF da comparação"); print.Click += (_, _) => PrintPerfReport(after, before);
+        if (deltas.Count > 0) tablePanel.Children.Add(table);
+        else tablePanel.Children.Add(Text("Os dois testes não têm métricas em comum.", 13, "MutedBrush", wrap: true));
+        var caution = Text("Uma única gravação de cada lado não prova ganho: diferenças de poucos por cento estão dentro da variação normal. Para decidir sobre um ajuste, use o Laboratório de otimização (várias gravações e teste estatístico).", 13, "MutedBrush", wrap: true);
+        caution.Margin = new Thickness(0, 12, 0, 16); tablePanel.Children.Add(caution);
+        var print = IconButton(Glyphs.Print, "Relatório PDF da comparação"); print.HorizontalAlignment = HorizontalAlignment.Left; print.Margin = new Thickness(0);
+        print.Click += (_, _) => PrintPerfReport(after, before);
         tablePanel.Children.Add(print);
-        body.Children.Add(Surface(tablePanel));
+        var tableCard = Surface(tablePanel); tableCard.Margin = new Thickness(0, 0, 0, AppearanceService.Space(24));
+        body.Children.Add(tableCard);
 
-        var cond = new StackPanel();
-        cond.Children.Add(SectionHeader("Condições dos testes"));
+        var conditions = new List<UIElement>();
         foreach (var (title, r) in new[] { ("Antes", before), ("Depois", after) })
-            if (r.Conditions is { } c) { var l = Label($"{Translator.Tr(title)}: {c.Cpu} · {c.Gpu} (driver {c.GpuDriver}) · {c.Windows} build {c.Build} · {c.Resolution} {c.RefreshHz} Hz · {Translator.Tr(c.PowerPlan)}", 12, true); l.Tag = Translator.SystemDataTag; cond.Children.Add(l); }
-        body.Children.Add(Surface(cond));
+            if (r.Conditions is { } c)
+            {
+                var row = BenchRow(null, title, $"{c.Cpu} · {c.Gpu} (driver {c.GpuDriver}) · {c.Windows} build {c.Build} · {c.Resolution} {c.RefreshHz} Hz · {Translator.Tr(c.PowerPlan)}");
+                row.Children.OfType<StackPanel>().First().Children.OfType<TextBlock>().Last().Tag = Translator.SystemDataTag;
+                conditions.Add(row);
+            }
+        if (conditions.Count > 0) body.Children.Add(GamesSection(GroupTitle("Condições dos testes"), RowList(conditions)));
     }
 
     // ===================== Laboratório de otimização =====================
+    /// <summary>Os quatro passos do experimento, com o atual em destaque e o andamento embaixo de cada um.</summary>
+    private static Border LabSteps(int current, params string[] states)
+    {
+        var grid = HomeGrid(170);
+        grid.AllowedColumns = new[] { 1, 2, 4 }; grid.MaxColumns = 4; grid.ColumnGap = 16; grid.RowGap = 16;
+        var titles = new[] { "Grave a referência", "Aplique um ajuste reversível", "Grave depois", "Mantenha ou reverta" };
+        for (var i = 0; i < titles.Length; i++)
+        {
+            var step = new StackPanel();
+            var bar = new Border { Height = 2, Margin = new Thickness(0, 0, 0, 10) };
+            bar.SetResourceReference(Border.BackgroundProperty, i == current ? "AccentBrush" : i < current ? "MutedBrush" : "BorderStrongBrush");
+            step.Children.Add(bar);
+            var row = new DockPanel();
+            FrameworkElement mark = i < current ? GlyphIcon(Glyphs.Check, 14, "SuccessBrush") : Text($"{i + 1}", 13, i == current ? "AccentBrush" : "MutedBrush", FontWeights.SemiBold);
+            mark.Margin = new Thickness(0, 1, 8, 0); mark.VerticalAlignment = VerticalAlignment.Top; row.Children.Add(mark);
+            row.Children.Add(Text(titles[i], 13, i == current ? "TextBrush" : "MutedBrush", i == current ? FontWeights.SemiBold : FontWeights.Normal, wrap: true));
+            step.Children.Add(row);
+            if (i < states.Length && states[i].Length > 0) { var s = Text(states[i], 13, "MutedBrush", wrap: true); s.Margin = new Thickness(22, 2, 0, 0); step.Children.Add(s); }
+            if (i == current) System.Windows.Automation.AutomationProperties.SetItemStatus(step, Translator.Tr("Passo atual"));
+            grid.Children.Add(step);
+        }
+        var card = HomeCard(grid);
+        card.Margin = new Thickness(0, 0, 0, AppearanceService.Space(12));
+        return card;
+    }
+
     private void RenderLab(StackPanel body)
     {
-        var intro = new StackPanel();
-        intro.Children.Add(SectionHeader("Laboratório de otimização", "Mede o efeito de um ajuste por vez: grave a mesma cena algumas vezes, aplique o ajuste, grave de novo e compare. Uma diferença só conta como ganho se for consistente e maior que 3%."));
-        intro.Children.Add(Label("1. Grave a referência  ·  2. Aplique um ajuste reversível  ·  3. Grave depois  ·  4. Mantenha ou reverta", 12.5, true));
-        body.Children.Add(Surface(intro));
-
+        const string about = "Mede o efeito de um ajuste por vez: grave a mesma cena algumas vezes, aplique o ajuste, grave de novo e compare. Uma diferença só conta como ganho se for consistente e maior que 3%.";
         if (_lab is null)
         {
-            var setup = new StackPanel();
+            body.Children.Add(LabSteps(0));
             // Só ajustes reversíveis, que valem sem reiniciar (o experimento fica na memória e não sobrevive a um reinício)
             var tweaks = TweakCatalog.All.Where(t => !t.OneOff && !t.RequiresReboot && !t.Revert.StartsWith("Não reversível", StringComparison.Ordinal) && !t.Revert.StartsWith("Reinstale", StringComparison.Ordinal)).ToList();
-            var tweakBox = new ComboBox { Width = 360, Margin = new Thickness(0, 0, 12, 10) };
+            var tweakBox = new ComboBox();
             System.Windows.Automation.AutomationProperties.SetName(tweakBox, "Ajuste a testar");
             foreach (var t in tweaks) tweakBox.Items.Add(new ComboBoxItem { Content = t.Name, Tag = t.Id });
             tweakBox.SelectedIndex = 0;
-            var process = new ComboBox { Width = 240, IsEditable = true, Margin = new Thickness(0, 0, 12, 10) };
+            var process = new ComboBox { IsEditable = true };
             System.Windows.Automation.AutomationProperties.SetName(process, "Processo do jogo");
             foreach (var n in WindowProcesses()) process.Items.Add(n);
-            var duration = new ComboBox { Width = 120, Margin = new Thickness(0, 0, 12, 10) };
+            var duration = new ComboBox();
+            System.Windows.Automation.AutomationProperties.SetName(duration, "Duração");
             foreach (var s in new[] { 30, 60, 90 }) duration.Items.Add(new ComboBoxItem { Content = $"{s} s", Tag = s });
             duration.SelectedIndex = 1;
-            var row = new WrapPanel();
-            row.Children.Add(tweakBox); row.Children.Add(process); row.Children.Add(duration);
-            setup.Children.Add(row);
-            if (PresentMonTool.ToolPath() is null) setup.Children.Add(Label("Sem o PresentMon, o Lab não mede FPS e o resultado fica limitado ao uso de CPU. Configure-o na aba Captura.", 12.5, true));
+            var fields = HomeGrid(200);
+            fields.AllowedColumns = null; fields.MaxColumns = 3; fields.ColumnGap = 4; fields.RowGap = 0; fields.Margin = new Thickness(0, 16, -12, 0);
+            fields.Children.Add(GamesField("Ajuste a testar", tweakBox)); fields.Children.Add(GamesField("Processo do jogo", process)); fields.Children.Add(GamesField("Duração de cada gravação", duration));
+            var controls = new StackPanel(); controls.Children.Add(fields);
+            if (PresentMonTool.ToolPath() is null)
+            {
+                var limited = new DockPanel();
+                var icon = GlyphIcon(Glyphs.Warning, 16, "WarningBrush"); icon.VerticalAlignment = VerticalAlignment.Top; icon.Margin = new Thickness(0, 1, 8, 0); limited.Children.Add(icon);
+                limited.Children.Add(Text("Sem o PresentMon, o Lab não mede FPS e o resultado fica limitado ao uso de CPU. Configure-o na aba Captura.", 13, "TextSecondaryBrush", wrap: true));
+                controls.Children.Add(limited);
+            }
             var begin = IconButton(Glyphs.Play, "Começar experimento", primary: true);
-            begin.HorizontalAlignment = HorizontalAlignment.Left;
             begin.Click += (_, _) =>
             {
                 var name = (process.Text ?? "").Trim();
@@ -553,43 +663,47 @@ public partial class MainWindow
                 _lab = new LabExperiment { TweakId = tweakId, Process = name, Seconds = (int)((ComboBoxItem)duration.SelectedItem).Tag };
                 ShowPerformanceLab();
             };
-            setup.Children.Add(begin);
-            body.Children.Add(Surface(setup));
+            body.Children.Add(GamesLead("Laboratório de otimização", about, null, controls, begin));
             return;
         }
 
         var lab = _lab;
         var tweak = TweakCatalog.Find(lab.TweakId)!;
-        var panel = new StackPanel();
-        panel.Children.Add(SectionHeader($"Experimento: {tweak.Name}", $"Processo {lab.Process} · {lab.Seconds} s por gravação · mínimo de {OptimizationLab.MinimumRuns} gravações em cada fase. Repita sempre a mesma cena, com as mesmas configurações do jogo."));
-        var progress = new WrapPanel();
-        var before = Pill($"Antes: {lab.Before.Count}/{OptimizationLab.MinimumRuns}", lab.Before.Count >= OptimizationLab.MinimumRuns ? "Success" : "Accent"); before.Margin = new Thickness(0, 0, 8, 8);
-        var after = Pill($"Depois: {lab.After.Count}/{OptimizationLab.MinimumRuns}", lab.After.Count >= OptimizationLab.MinimumRuns ? "Success" : "Accent"); after.Margin = new Thickness(0, 0, 8, 8);
-        var applied = Pill(lab.Applied ? "Ajuste aplicado" : "Ajuste ainda não aplicado", lab.Applied ? "Warning" : "Info"); applied.Margin = new Thickness(0, 0, 8, 8);
-        progress.Children.Add(before); progress.Children.Add(applied); progress.Children.Add(after);
-        panel.Children.Add(progress);
-        var status = Label(_capture is null ? "" : "Gravando... volte ao jogo.", 12.5, true);
-        panel.Children.Add(status);
-        _liveFeed = null; _liveStatus = status; _liveResultHost = null;
-        var actions = new WrapPanel();
-        void Act(string glyph, string text, bool primary, bool enabled, Func<Task> click) { var b = IconButton(glyph, text, primary); b.IsEnabled = enabled && _capture is null; b.Margin = new Thickness(0, 0, 8, 8); b.Click += async (_, _) => await click(); actions.Children.Add(b); }
-        Act(Glyphs.Play, "Gravar referência", !lab.Applied && lab.Before.Count < OptimizationLab.MinimumRuns, !lab.Applied, () => RecordLabRunAsync(status));
-        Act(Glyphs.Lightning, "Aplicar o ajuste", lab.Before.Count >= OptimizationLab.MinimumRuns && !lab.Applied, lab.Before.Count >= OptimizationLab.MinimumRuns && !lab.Applied, async () =>
+        var enoughBefore = lab.Before.Count >= OptimizationLab.MinimumRuns;
+        var enoughAfter = lab.After.Count >= OptimizationLab.MinimumRuns;
+        body.Children.Add(LabSteps(!lab.Applied ? (enoughBefore ? 1 : 0) : enoughAfter ? 3 : 2,
+            $"Antes: {lab.Before.Count}/{OptimizationLab.MinimumRuns}", lab.Applied ? "Ajuste aplicado" : "Ajuste ainda não aplicado", $"Depois: {lab.After.Count}/{OptimizationLab.MinimumRuns}", ""));
+
+        var status = Text(_capture is null ? "" : "Gravando... volte ao jogo.", 13, "TextSecondaryBrush", wrap: true); status.Margin = new Thickness(0, 12, 0, 0);
+        _liveFeed = null; _liveStatus = status;
+        var actions = new List<Button>();
+        void Act(Button b, Func<Task> click)
         {
-            if (Msg($"Aplicar \"{tweak.Name}\"? Ele fica no backup e pode ser revertido no fim do experimento.", "Laboratório de otimização", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-            var outcome = await RunLiveAsync(tweak.Operation, new[] { tweak.Step });
-            // Só conta como aplicado se o Windows confirmar o novo estado; senão, as gravações "depois" não mediriam nada
-            if (outcome is LiveOutcome.Completed or LiveOutcome.CompletedWithFailures)
-            {
-                if (await TweakStateAsync(tweak) == TweakState.Applied) lab.Applied = true;
-                else ShowToast("Laboratório de otimização", "O ajuste não foi confirmado no Windows. Veja o registro da execução; o experimento continua sem o ajuste.", "Warning");
-            }
-            _perfTab = "lab"; NavigateTo("perflab");
-        });
-        Act(Glyphs.Play, "Gravar depois", lab.Applied && lab.After.Count < OptimizationLab.MinimumRuns, lab.Applied, () => RecordLabRunAsync(status));
-        Act(Glyphs.Cancel, "Encerrar experimento", false, true, () => { _lab = null; ShowPerformanceLab(); return Task.CompletedTask; });
-        panel.Children.Add(actions);
-        body.Children.Add(Surface(panel));
+            b.Click += async (_, _) => { SetBusy(b, true); try { await click(); } finally { SetBusy(b, false); } };
+            actions.Add(b);
+        }
+        if (_capture != null)
+            Act(IconButton(Glyphs.Stop, "Parar captura", primary: true), async () => { await StopCaptureAsync(_captureLabel); if (_currentPage == "perflab") ShowPerformanceLab(); });
+        else if (!lab.Applied)
+        {
+            if (enoughBefore)
+                Act(IconButton(Glyphs.Lightning, "Aplicar o ajuste", primary: true), async () =>
+                {
+                    if (Msg($"Aplicar \"{tweak.Name}\"? Ele fica no backup e pode ser revertido no fim do experimento.", "Laboratório de otimização", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                    var outcome = await RunLiveAsync(tweak.Operation, new[] { tweak.Step });
+                    // Só conta como aplicado se o Windows confirmar o novo estado; senão, as gravações "depois" não mediriam nada
+                    if (outcome is LiveOutcome.Completed or LiveOutcome.CompletedWithFailures)
+                    {
+                        if (await TweakStateAsync(tweak) == TweakState.Applied) lab.Applied = true;
+                        else ShowToast("Laboratório de otimização", "O ajuste não foi confirmado no Windows. Veja o registro da execução; o experimento continua sem o ajuste.", "Warning");
+                    }
+                    _perfTab = "lab"; NavigateTo("perflab");
+                });
+            Act(IconButton(Glyphs.Play, "Gravar referência", primary: !enoughBefore), () => RecordLabRunAsync(status));
+        }
+        else Act(IconButton(Glyphs.Play, "Gravar depois", primary: !enoughAfter), () => RecordLabRunAsync(status));
+        if (_capture is null) Act(GhostButton("Encerrar experimento", Glyphs.Cancel), () => { _lab = null; ShowPerformanceLab(); return Task.CompletedTask; });
+        body.Children.Add(GamesLead($"Experimento: {tweak.Name}", $"Processo {lab.Process} · {lab.Seconds} s por gravação · mínimo de {OptimizationLab.MinimumRuns} gravações em cada fase. Repita sempre a mesma cena, com as mesmas configurações do jogo.", null, status, actions.ToArray()));
 
         if (lab.Before.Count > 0 && lab.After.Count > 0)
         {
@@ -602,24 +716,27 @@ public partial class MainWindow
                 LabVerdict.NoProvenDifference => ("Sem diferença comprovada", "Info"),
                 _ => ("Dados insuficientes", "Warning"),
             };
-            result.Children.Add(SectionHeader("Resultado"));
-            var verdict = Pill(title, tone); verdict.HorizontalAlignment = HorizontalAlignment.Left; verdict.Margin = new Thickness(0, 0, 0, 10);
-            result.Children.Add(verdict);
+            result.Children.Add(GamesHead("Resultado", null, Pill(title, tone)));
             if (outcome.Verdict != LabVerdict.InsufficientData)
             {
-                var stats = Label($"{outcome.Metric}: {outcome.MeanBefore:0.#} → {outcome.MeanAfter:0.#} ({outcome.DeltaPercent:+0.#;-0.#;0}%)" + (outcome.PValue is { } p ? $" · p = {p:0.###}" : "") +
-                    $" · variação {outcome.CvBefore:0.#}% / {outcome.CvAfter:0.#}%" + (outcome.Low1DeltaPercent is { } l ? $" · 1% low {l:+0.#;-0.#;0}%" : ""), 13);
-                stats.Tag = Translator.SystemDataTag;
+                var numbers = GamesReadings(Reading("Antes", $"{outcome.MeanBefore:0.#}", null, 30).Panel, Reading("Depois", $"{outcome.MeanAfter:0.#}", null, 30).Panel,
+                    Reading("Diferença", $"{outcome.DeltaPercent:+0.#;-0.#;0}", "%", 30, tone == "Info" ? "TextBrush" : tone + "Brush").Panel);
+                numbers.Margin = new Thickness(0, 16, 0, -4);
+                result.Children.Add(numbers);
+                var stats = Text(outcome.Metric + (outcome.PValue is { } p ? $" · p = {p:0.###}" : "") +
+                    L($" · variação {outcome.CvBefore:0.#}% / {outcome.CvAfter:0.#}%", $" · variation {outcome.CvBefore:0.#}% / {outcome.CvAfter:0.#}%") + (outcome.Low1DeltaPercent is { } l ? $" · 1% low {l:+0.#;-0.#;0}%" : ""), 13, "MutedBrush", wrap: true);
+                stats.Margin = new Thickness(0, 8, 0, 0); stats.Tag = Translator.SystemDataTag;
                 result.Children.Add(stats);
             }
-            result.Children.Add(Label(outcome.Recommendation, 13));
-            foreach (var w in outcome.Warnings) result.Children.Add(NoticeCard("Atenção", w, "Warning"));
-            if (lab.Applied && lab.After.Count >= OptimizationLab.MinimumRuns)
+            var advice = Text(outcome.Recommendation, 13, "TextBrush", wrap: true); advice.Margin = new Thickness(0, 12, 0, 0);
+            result.Children.Add(advice);
+            foreach (var w in outcome.Warnings) result.Children.Add(Notice(w, "Warning"));
+            if (lab.Applied && enoughAfter && _capture is null)
             {
-                var keep = IconButton(Glyphs.Check, "Manter", primary: outcome.Verdict == LabVerdict.LikelyGain);
+                var gain = outcome.Verdict == LabVerdict.LikelyGain;
+                var keep = IconButton(Glyphs.Check, "Manter", primary: gain);
                 keep.Click += (_, _) => { _log.Write("INFO", $"Laboratório de otimização: ajuste mantido ({tweak.Name}, {outcome.DeltaPercent:+0.#;-0.#;0}%)"); _lab = null; ShowPerformanceLab(); };
-                var revert = IconButton(Glyphs.Undo, "Reverter o ajuste", primary: outcome.Verdict != LabVerdict.LikelyGain);
-                revert.Margin = new Thickness(8, 0, 0, 0);
+                var revert = IconButton(Glyphs.Undo, "Reverter o ajuste", primary: !gain);
                 revert.Click += async (_, _) =>
                 {
                     var o = await RunLiveAsync("reverter", new[] { tweak.Step });
@@ -629,8 +746,8 @@ public partial class MainWindow
                     else ShowToast("Laboratório de otimização", "A reversão não foi confirmada. Confira no Histórico.", "Warning");
                     _perfTab = "lab"; NavigateTo("perflab");
                 };
-                var decision = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-                decision.Children.Add(keep); decision.Children.Add(revert);
+                var decision = new WrapPanel { Margin = new Thickness(0, 16, 0, -8) };
+                foreach (var b in gain ? new[] { keep, revert } : new[] { revert, keep }) { b.Margin = new Thickness(0, 0, 8, 8); decision.Children.Add(b); }
                 result.Children.Add(decision);
             }
             body.Children.Add(Surface(result));

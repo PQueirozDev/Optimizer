@@ -14,180 +14,183 @@ namespace PQueirozOptimizer;
 public partial class MainWindow
 {
     #region Settings Page
+    private int _settingsTab;
+    private static readonly (string Glyph, string Title)[] SettingsTabs =
+    {
+        (Glyphs.Settings, "Geral"), (Glyphs.Palette, "Aparência"), (Glyphs.Home, "Tela inicial"), (Glyphs.Sliders, "Modos"), (Glyphs.CloudDownload, "Atualizações"),
+    };
+
+    /// <summary>
+    /// Configurações em abas. Todas as seções são montadas, mas só a aba aberta aparece: assim os atalhos "Atualizações" e
+    /// "Código aberto" (ScrollToSection) encontram a seção e a página troca sozinha para a aba certa.
+    /// </summary>
     private void ShowSettings()
     {
         PageTitle.Text = "Configurações";
         PageBadge.Visibility = Visibility.Collapsed;
-        var root = new StackPanel { MaxWidth = 980, HorizontalAlignment = HorizontalAlignment.Left };
-        root.Children.Add(ProjectSection());
+        var root = new StackPanel();
+        var tabHost = new Border();
+        root.Children.Add(tabHost);
+        var sections = new[] { GeneralSettings(), AppearanceSection(), HomeSettings(), ModesSettings(), UpdateSettings() };
 
-        // 1. Profile Manager Header
-        var profileSection = Surface(new StackPanel());
-        profileSection.Margin = new Thickness(0, 0, 0, 24);
-
-        var profileStack = new StackPanel();
-
-        var secTitle = new TextBlock
+        void Select(int tab)
         {
-            Text = "Modos e perfis de visualização",
-            FontSize = 16,
-            FontWeight = FontWeights.SemiBold
-        };
-        secTitle.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
-        secTitle.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-
-        var secDesc = new TextBlock
-        {
-            Text = "Personalize quais otimizações deseja visualizar no aplicativo. Você pode alternar entre os perfis prontos ou salvar seus próprios modos personalizados.",
-            FontSize = 13,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 4, 0, 18)
-        };
-        secDesc.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-
-        profileStack.Children.Add(secTitle);
-        profileStack.Children.Add(secDesc);
-
-        // Profile selector row
-        var selectorRow = new WrapPanel { Margin = new Thickness(0, 0, 0, 16) };
-        var selectLabel = new TextBlock
-        {
-            Text = "Perfil Selecionado:",
-            FontSize = 13,
-            FontWeight = FontWeights.Medium,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 10, 8)
-        };
-        selectLabel.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-        selectorRow.Children.Add(selectLabel);
-
-        var profileCombo = new ComboBox
-        {
-            Width = 260,
-            Margin = new Thickness(0, 0, 12, 8)
-        };
-
-        var allProfiles = _configService.Config.Profiles;
-        foreach (var p in allProfiles)
-        {
-            profileCombo.Items.Add(ProfileDisplayName(p.Name) + (p.Name == _configService.Config.ActiveProfile ? " (Ativo)" : ""));
+            var hadFocus = tabHost.IsKeyboardFocusWithin;
+            _settingsTab = Math.Clamp(tab, 0, sections.Length - 1);
+            var bar = Tabs(SettingsTabs, _settingsTab, chosen =>
+            {
+                if (chosen == _settingsTab) return;
+                Select(chosen);
+                ContentScroll.ScrollToTop();
+                RiseIn(sections[chosen]);
+            });
+            tabHost.Child = bar;
+            // A barra é refeita: quem navega pelo teclado continua na mesma aba
+            if (hadFocus && bar.Child is Panel buttons) buttons.Children[_settingsTab].Focus();
+            for (var i = 0; i < sections.Length; i++) sections[i].Visibility = i == _settingsTab ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        for (var i = 0; i < sections.Length; i++)
+        {
+            var index = i;
+            sections[i].RequestBringIntoView += (_, e) =>
+            {
+                if (index == _settingsTab || e.TargetObject is not FrameworkElement target) return;
+                e.Handled = true;
+                Select(index);
+                Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () => target.BringIntoView());
+            };
+            root.Children.Add(sections[i]);
+        }
+        Select(_settingsTab);
+
+        ContentHost.Children.Clear();
+        ContentHost.Children.Add(ReadingColumn(root, 880));
+    }
+
+    /// <summary>Coluna alinhada à esquerda que ocupa a largura toda até <paramref name="maxWidth"/> (linhas de texto não ficam longas demais).</summary>
+    private static Grid ReadingColumn(UIElement content, double maxWidth)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MaxWidth = maxWidth });
+        grid.Children.Add(content);
+        return grid;
+    }
+
+    /// <summary>Grupo de configurações: título e nota fora do card e as linhas separadas por fio dentro dele.</summary>
+    private static StackPanel SettingsGroup(string title, string? note, params FrameworkElement[] rows)
+    {
+        var group = new StackPanel { Margin = new Thickness(0, AppearanceService.Space(8), 0, AppearanceService.Space(16)) };
+        group.Children.Add(Text(title, 14, "TextBrush", FontWeights.SemiBold, wrap: true));
+        if (note != null) { var n = Text(note, 13, "MutedBrush", wrap: true); n.Margin = new Thickness(0, 2, 0, 0); n.MaxWidth = 620; n.HorizontalAlignment = HorizontalAlignment.Left; group.Children.Add(n); }
+        foreach (var row in rows) row.Margin = new Thickness(0, AppearanceService.Space(12), 0, AppearanceService.Space(12));
+        var card = RowList(rows); card.Margin = new Thickness(0, AppearanceService.Space(12), 0, 0);
+        group.Children.Add(card);
+        return group;
+    }
+
+    // ================= Geral =================
+    private FrameworkElement GeneralSettings()
+    {
+        var panel = new StackPanel();
+        if (_configService.LastLoadError is { } loadError)
+        {
+            var warning = ErrorState("As preferências salvas não puderam ser lidas", loadError);
+            warning.Margin = new Thickness(0, 0, 0, AppearanceService.Space(16));
+            panel.Children.Add(warning);
+        }
+
+        var languages = new[] { ("pt", "Português (PT)"), ("en", "English (EN)") };
+        var language = Segmented(languages.Select(l => l.Item2).ToArray(), Math.Max(0, Array.FindIndex(languages, l => l.Item1 == _loc.CurrentLanguage)), i => ChangeLanguage(languages[i].Item1));
+        // Nome do idioma sempre na própria língua, nunca traduzido
+        foreach (var option in ((Panel)language.Child).Children.OfType<Button>()) if (option.Content is TextBlock label) label.Tag = Translator.SystemDataTag;
+
+        var startup = new Button { Content = "Abrir Inicialização", Margin = new Thickness(0) };
+        startup.Click += (_, _) => NavigateTo("startup");
+        var tray = Switch(_configService.Config.MinimizeToTray, on => SavePreference(() => _configService.SaveMinimizeToTray(on)));
+
+        panel.Children.Add(SettingsGroup("Idioma e janela", null,
+            SettingRow("Idioma", _loc.T("Traduz todo o aplicativo (menus, páginas, drivers e mensagens) para o idioma selecionado.",
+                "Translates the entire app (menus, pages, drivers and messages) to the selected language."), language),
+            SettingRow("Minimizar para a bandeja", "Ao minimizar, o app sai da barra de tarefas e fica só como ícone perto do relógio. Clique no ícone para abrir de novo.", tray),
+            SettingRow("Inicialização do Windows", "Escolha os programas, as tarefas e os serviços que abrem com o PC.", startup)));
+
+        panel.Children.Add(SettingsGroup("Monitor e avisos", null, MonitorIntervalRow(), SuccessNoticesRow(), OnlineArtRow()));
+
+        var replay = new Button { Content = "Rever tutoriais", Margin = new Thickness(0) };
+        replay.Click += (_, _) => ReplayTutorials();
+        panel.Children.Add(SettingsGroup("Tutoriais e cópia das preferências", null,
+            SettingRow("Tutoriais", "Mostra de novo o tour da primeira abertura e libera os tutoriais curtos de cada página (Recursos, Modo Jogo, Rede, Serviços e BIOS).", replay),
+            PreferencesBackupRow()));
+        return panel;
+    }
+
+    /// <summary>Grava uma preferência; com o arquivo bloqueado, avisa em vez de fechar o app.</summary>
+    private void SavePreference(Action save)
+    {
+        try { save(); }
+        catch (IOException ex) { ShowToast("Preferências", ex.Message, "Warning"); }
+    }
+
+    // ================= Modos de exibição =================
+    private FrameworkElement ModesSettings()
+    {
+        var panel = new StackPanel();
+        var allProfiles = _configService.Config.Profiles;
+        var profileCombo = new ComboBox { Width = 220, Margin = new Thickness(0, 0, 8, 0) };
+        System.Windows.Automation.AutomationProperties.SetName(profileCombo, Translator.Tr("Modo"));
+        foreach (var p in allProfiles)
+            profileCombo.Items.Add(ProfileDisplayName(p.Name) + (p.Name == _configService.Config.ActiveProfile ? " (Ativo)" : ""));
         var activeIndex = allProfiles.FindIndex(p => p.Name.Equals(_configService.Config.ActiveProfile, StringComparison.OrdinalIgnoreCase));
         profileCombo.SelectedIndex = activeIndex >= 0 ? activeIndex : 0;
-        selectorRow.Children.Add(profileCombo);
 
-        var applyBtn = IconButton(Glyphs.Check, "Ativar Este Perfil");
-        applyBtn.Margin = new Thickness(0, 0, 8, 8);
-        selectorRow.Children.Add(applyBtn);
+        var applyBtn = new Button { Content = "Ativar", Margin = new Thickness(0, 0, 8, 0) };
+        var deleteBtn = DangerButton(Glyphs.Delete, "Excluir");
+        deleteBtn.Margin = new Thickness(0);
+        var selector = new StackPanel { Orientation = Orientation.Horizontal, Children = { profileCombo, applyBtn, deleteBtn } };
+        panel.Children.Add(SettingsGroup("Modos de exibição", "Um modo define quais otimizações aparecem no aplicativo. Trocar de modo não altera nada no Windows.",
+            SettingRow("Modo", "Escolha um modo pronto ou um que você salvou.", selector)));
 
-        var deleteBtn = IconButton(Glyphs.Delete, "Excluir Perfil");
-        deleteBtn.Margin = new Thickness(0, 0, 8, 8);
-        selectorRow.Children.Add(deleteBtn);
+        // Otimizações do modo: um card só, em duas colunas quando há espaço
+        var selectAllBtn = GhostButton("Marcar todas"); selectAllBtn.Margin = new Thickness(0);
+        var deselectAllBtn = GhostButton("Desmarcar todas"); deselectAllBtn.Margin = new Thickness(0);
+        panel.Children.Add(GroupTitle("Otimizações exibidas", null, new StackPanel { Orientation = Orientation.Horizontal, Children = { selectAllBtn, deselectAllBtn } }));
 
-        profileStack.Children.Add(selectorRow);
-
-        // Checklist of optimizations
-        var checkListBorder = new Border
-        {
-            CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(16),
-            Margin = new Thickness(0, 0, 0, 18)
-        };
-        checkListBorder.SetResourceReference(Border.BackgroundProperty, "PanelBrush");
-        checkListBorder.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
-
-        var checkListStack = new StackPanel();
-
-        var checkHeaderDock = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-        var checkListTitle = new TextBlock
-        {
-            Text = "Otimizações exibidas neste modo:",
-            FontSize = 14,
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        checkListTitle.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-        DockPanel.SetDock(checkListTitle, Dock.Left);
-        checkHeaderDock.Children.Add(checkListTitle);
-
-        var quickBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var selectAllBtn = new Button { Content = "Marcar Todas", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0), FontSize = 12 };
-        var deselectAllBtn = new Button { Content = "Desmarcar Todas", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0), FontSize = 12 };
-        quickBtns.Children.Add(selectAllBtn);
-        quickBtns.Children.Add(deselectAllBtn);
-        DockPanel.SetDock(quickBtns, Dock.Right);
-        checkHeaderDock.Children.Add(quickBtns);
-        checkListStack.Children.Add(checkHeaderDock);
-
-        // Populate checkboxes
         var checkBoxes = new Dictionary<string, CheckBox>();
-        var currentProfile = _configService.GetActiveProfile();
-        var selectedProfile = (profileCombo.SelectedIndex >= 0 && profileCombo.SelectedIndex < allProfiles.Count)
-            ? allProfiles[profileCombo.SelectedIndex]
-            : currentProfile;
-
-        var optGrid = new UniformGrid { Columns = 2 };
+        var selectedProfile = profileCombo.SelectedIndex >= 0 && profileCombo.SelectedIndex < allProfiles.Count ? allProfiles[profileCombo.SelectedIndex] : _configService.GetActiveProfile();
+        var optGrid = Responsive(new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -24, 0) }, 300, 2);
         foreach (var opt in ConfigService.AllOptimizations)
         {
+            var content = new StackPanel();
+            content.Children.Add(Text(opt.Name, 14, "TextBrush", FontWeights.Medium, wrap: true));
+            var detail = Text(opt.Description, 13, "MutedBrush", wrap: true); detail.Margin = new Thickness(0, 2, 0, 0);
+            content.Children.Add(detail);
             var cb = new CheckBox
             {
+                Content = content, VerticalContentAlignment = VerticalAlignment.Top, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 24, 8),
                 IsChecked = selectedProfile.EnabledOptimizations.Contains(opt.Id, StringComparer.OrdinalIgnoreCase),
-                Margin = new Thickness(0, 6, 12, 6)
             };
-
-            var cbContent = new StackPanel();
-            var cbTitle = new TextBlock { Text = opt.Name, FontSize = 13, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center };
-            cbTitle.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-            var cbDesc = new TextBlock { Text = opt.Description, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
-            cbDesc.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-
-            var cbHead = new StackPanel { Orientation = Orientation.Horizontal };
-            var cbIcon = GlyphIcon(OptimizationGlyph(opt.Id), 12, "AccentBrush"); cbIcon.Margin = new Thickness(0, 0, 8, 0);
-            cbHead.Children.Add(cbIcon); cbHead.Children.Add(cbTitle);
-            cbContent.Children.Add(cbHead);
-            cbContent.Children.Add(cbDesc);
-            cb.Content = cbContent;
-
+            System.Windows.Automation.AutomationProperties.SetName(cb, Translator.Tr(opt.Name));
             checkBoxes[opt.Id] = cb;
             optGrid.Children.Add(cb);
         }
-        checkListStack.Children.Add(optGrid);
-        checkListBorder.Child = checkListStack;
-        profileStack.Children.Add(checkListBorder);
+        panel.Children.Add(HomeCard(optGrid));
 
-        // Save current changes or Save as new profile row
-        var saveRow = new WrapPanel { Margin = new Thickness(0, 16, 0, 0) };
-        var saveCurrentBtn = IconButton(Glyphs.Check, "Salvar alterações no perfil", primary: true);
-        saveCurrentBtn.Margin = new Thickness(0, 0, 24, 8);
-        saveCurrentBtn.VerticalAlignment = VerticalAlignment.Center;
-        saveRow.Children.Add(saveCurrentBtn);
-
-        var newProfileBox = new TextBox
-        {
-            Width = 220,
-            ToolTip = "Digite o nome do novo perfil"
-        };
-        // Texto de exemplo enquanto a caixa está vazia
-        var placeholder = new TextBlock { Text = "Nome do novo modo…", IsHitTestVisible = false, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 13 };
-        placeholder.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-        newProfileBox.TextChanged += (_, _) => placeholder.Visibility = string.IsNullOrEmpty(newProfileBox.Text) ? Visibility.Visible : Visibility.Collapsed;
-        var newProfileField = new Grid { Margin = new Thickness(0, 0, 8, 8), VerticalAlignment = VerticalAlignment.Center };
-        newProfileField.Children.Add(newProfileBox);
-        newProfileField.Children.Add(placeholder);
-        saveRow.Children.Add(newProfileField);
-
-        var saveAsNewBtn = IconButton(Glyphs.Document, "Salvar como novo modo");
-        saveAsNewBtn.Margin = new Thickness(0, 0, 8, 8);
-        saveAsNewBtn.VerticalAlignment = VerticalAlignment.Center;
-        saveRow.Children.Add(saveAsNewBtn);
-
-        profileStack.Children.Add(saveRow);
+        // Salvar: por cima do modo escolhido (principal) ou com outro nome
+        var saveCurrentBtn = IconButton(Glyphs.Save, "Salvar alterações", primary: true);
+        var newProfileBox = new TextBox { Width = 220, Margin = new Thickness(0, 0, 8, 8) };
+        QrzUi.SetHint(newProfileBox, "Nome do novo modo…");
+        System.Windows.Automation.AutomationProperties.SetName(newProfileBox, Translator.Tr("Nome do novo modo…"));
+        var saveAsNewBtn = new Button { Content = "Salvar como novo modo", Margin = new Thickness(0, 0, 24, 8) };
+        var saveStack = new StackPanel();
+        saveStack.Children.Add(new WrapPanel { Margin = new Thickness(0, 0, 0, -8), Children = { newProfileBox, saveAsNewBtn, saveCurrentBtn } });
         // "Padrão" e "Modo Completo" sempre mostram tudo: alterar a lista deles não sobreviveria à próxima abertura
-        var fixedHint = Label("Este modo sempre exibe todas as otimizações. Para personalizar, marque o que quiser e salve como novo modo.", 12, true);
-        fixedHint.Margin = new Thickness(0, 4, 0, 0);
-        profileStack.Children.Add(fixedHint);
+        var fixedHint = Text("Este modo sempre exibe todas as otimizações. Para personalizar, marque o que quiser e salve como novo modo.", 13, "MutedBrush", wrap: true);
+        fixedHint.Margin = new Thickness(0, 12, 0, 0);
+        saveStack.Children.Add(fixedHint);
+        var saveCard = HomeCard(saveStack, "HeroBrush"); saveCard.Margin = new Thickness(0, AppearanceService.Space(12), 0, 0);
+        panel.Children.Add(saveCard);
+
         void RefreshProfileActions(OptimizationProfile prof)
         {
             deleteBtn.IsEnabled = !prof.IsBuiltIn;
@@ -195,31 +198,15 @@ public partial class MainWindow
             fixedHint.Visibility = saveCurrentBtn.IsEnabled ? Visibility.Collapsed : Visibility.Visible;
         }
 
-        // Actions wiring
         profileCombo.SelectionChanged += (_, _) =>
         {
-            if (profileCombo.SelectedIndex >= 0 && profileCombo.SelectedIndex < _configService.Config.Profiles.Count)
-            {
-                var prof = _configService.Config.Profiles[profileCombo.SelectedIndex];
-                RefreshProfileActions(prof);
-                foreach (var kv in checkBoxes)
-                {
-                    kv.Value.IsChecked = prof.EnabledOptimizations.Contains(kv.Key, StringComparer.OrdinalIgnoreCase);
-                }
-            }
+            if (SelectedProfile() is not { } prof) return;
+            RefreshProfileActions(prof);
+            foreach (var kv in checkBoxes) kv.Value.IsChecked = prof.EnabledOptimizations.Contains(kv.Key, StringComparer.OrdinalIgnoreCase);
         };
-
         RefreshProfileActions(selectedProfile);
-
-        selectAllBtn.Click += (_, _) =>
-        {
-            foreach (var cb in checkBoxes.Values) cb.IsChecked = true;
-        };
-
-        deselectAllBtn.Click += (_, _) =>
-        {
-            foreach (var cb in checkBoxes.Values) cb.IsChecked = false;
-        };
+        selectAllBtn.Click += (_, _) => { foreach (var cb in checkBoxes.Values) cb.IsChecked = true; };
+        deselectAllBtn.Click += (_, _) => { foreach (var cb in checkBoxes.Values) cb.IsChecked = false; };
 
         OptimizationProfile? SelectedProfile() =>
             profileCombo.SelectedIndex >= 0 && profileCombo.SelectedIndex < _configService.Config.Profiles.Count ? _configService.Config.Profiles[profileCombo.SelectedIndex] : null;
@@ -280,86 +267,43 @@ public partial class MainWindow
             if (Msg($"Deseja realmente excluir o perfil '{ProfileDisplayName(prof.Name)}'?", "Confirmar Exclusão", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
                 SaveAndConfirm(() => _configService.DeleteProfile(prof.Name), $"Perfil '{ProfileDisplayName(prof.Name)}' excluído.", "Excluído");
         };
+        return panel;
+    }
 
-        profileSection.Child = profileStack;
-        root.Children.Add(profileSection);
-
-        // 2. Aparência (tema, roxo, densidade, cards, animações) e tutoriais
-        root.Children.Insert(0, AppearanceSection());
-        root.Children.Add(TutorialsSection());
-        root.Children.Add(WindowBehaviorSection());
-        root.Children.Add(PreferencesSection());
-
-        // 3. Language Section (App-wide language switch)
-        var langSection = Surface(new StackPanel());
-        langSection.Margin = new Thickness(0, 0, 0, 24);
-
-        var langStack = new StackPanel();
-        var langTitle = new TextBlock
-        {
-            Text = "Language / Idioma",
-            FontSize = 16,
-            FontWeight = FontWeights.SemiBold,
-            Tag = Translator.SystemDataTag
-        };
-        langTitle.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
-        langTitle.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-
-        var langDesc = new TextBlock
-        {
-            Text = _loc.T(
-                "Traduz todo o aplicativo (menus, páginas, drivers e mensagens) para o idioma selecionado.",
-                "Translates the entire app (menus, pages, drivers and messages) to the selected language."),
-            FontSize = 13,
-            TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(0, 4, 0, 16)
-        };
-        langDesc.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-
-        langStack.Children.Add(langTitle);
-        langStack.Children.Add(langDesc);
-
-        var langBtns = new WrapPanel();
-        foreach (var (code, name) in new[] { ("pt", "Português (PT)"), ("en", "English (EN)") })
-        {
-            var button = IconButton(Glyphs.Check, name, primary: _loc.CurrentLanguage == code);
-            // Nome do idioma sempre na própria língua, nunca traduzido
-            if (button.Content is StackPanel { Children.Count: > 1 } content && content.Children[1] is TextBlock label) label.Tag = Translator.SystemDataTag;
-            button.Click += (_, _) => ChangeLanguage(code);
-            langBtns.Children.Add(button);
-        }
-        langStack.Children.Add(langBtns);
-
-        langSection.Child = langStack;
-        root.Children.Add(langSection);
-        root.Children.Add(UpdatesSection());
-
-        ContentHost.Children.Clear();
-        ContentHost.Children.Add(root);
+    // ================= Atualizações e código aberto =================
+    private FrameworkElement UpdateSettings()
+    {
+        var panel = new StackPanel();
+        panel.Children.Add(UpdatesSection());
+        panel.Children.Add(ProjectSection());
+        return panel;
     }
 
     /// <summary>Versão instalada e verificação manual de atualizações (a automática roda ao abrir o app).</summary>
     private Border UpdatesSection()
     {
-        var stack = new StackPanel();
-        var title = Label(_loc.T("Atualizações", "Updates"), 17.5);
-        title.Margin = new Thickness(0);
-        stack.Children.Add(title);
-        var desc = Label(_loc.T(
-            $"Versão instalada: {AppVersion}. O aplicativo procura novas versões ao abrir; use o botão para verificar agora.",
-            $"Installed version: {AppVersion}. The app looks for new versions on startup; use the button to check now."), 12.5, true);
-        desc.TextWrapping = TextWrapping.Wrap; desc.Margin = new Thickness(0, 4, 0, 16);
-        stack.Children.Add(desc);
-
         var check = IconButton(Glyphs.Refresh, _loc.T("Verificar atualizações", "Check for updates"), primary: true);
-        var status = Label("", 12.5, true);
-        status.TextWrapping = TextWrapping.Wrap; status.VerticalAlignment = VerticalAlignment.Center; status.Margin = new Thickness(14, 0, 0, 0);
+        check.Margin = new Thickness(0);
+        var (reading, _) = Reading(_loc.T("Versão instalada", "Installed version"), AppVersion);
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var left = new StackPanel { Children = { reading } };
+        var status = Text(_loc.T("O aplicativo procura novas versões ao abrir.", "The app looks for new versions on startup."), 13, "MutedBrush", wrap: true);
+        status.Margin = new Thickness(0, 8, 0, 0);
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(status, System.Windows.Automation.AutomationLiveSetting.Polite);
+        left.Children.Add(status);
+        grid.Children.Add(left);
+        var notes = GhostButton("Ver novidades"); notes.Margin = new Thickness(0, 0, 8, 0);
+        notes.Click += (_, _) => NavigateTo("patchnotes");
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { notes, check } };
+        Grid.SetColumn(actions, 1); grid.Children.Add(actions);
+        StackWhenNarrow(grid, actions);
         check.Click += async (_, _) => await CheckForUpdateManuallyAsync(check, status);
-        stack.Children.Add(new DockPanel { Children = { check, status } });
-        DockPanel.SetDock(check, Dock.Left);
 
-        var section = Surface(stack);
-        section.Margin = new Thickness(0, 0, 0, 24);
+        var section = HomeCard(grid, "HeroBrush");
+        section.Padding = new Thickness(AppearanceService.Space(24));
+        section.Margin = new Thickness(0, AppearanceService.Space(8), 0, AppearanceService.Space(24));
         section.Tag = "section:updates";
         return section;
     }
@@ -367,35 +311,23 @@ public partial class MainWindow
     /// <summary>Código aberto: onde ver o código, relatar um problema, contribuir e falar com a comunidade.</summary>
     private Border ProjectSection()
     {
-        var stack = new StackPanel();
-        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 16) };
-        var badge = Pill("Licença MIT", "Success"); badge.Margin = new Thickness(12, 0, 0, 0);
-        DockPanel.SetDock(badge, Dock.Right); header.Children.Add(badge);
-        var chip = IconChip(Glyphs.Document, "Accent", 40); DockPanel.SetDock(chip, Dock.Left); header.Children.Add(chip);
-        var titles = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var title = Label("Gratuito e de código aberto", 17.5); title.FontWeight = FontWeights.Bold; title.Margin = new Thickness(0);
-        titles.Children.Add(title);
-        var subtitle = Label("Todos os recursos liberados, sem chave, conta ou plano. Você pode ler, modificar e compartilhar o código.", 12.5, true);
-        subtitle.Margin = new Thickness(0, 3, 0, 0);
-        titles.Children.Add(subtitle);
-        header.Children.Add(titles);
-        stack.Children.Add(header);
-
-        var actions = new WrapPanel();
-        void Add(string glyph, string text, string url, bool primary = false)
+        Grid Link(string glyph, string title, string detail, string action, string url)
         {
-            var button = IconButton(glyph, text, primary: primary);
+            var button = IconButton(Glyphs.OpenInNew, action); button.Margin = new Thickness(0);
             button.Click += (_, _) => OpenUrl(url);
-            actions.Children.Add(button);
+            return BenchRow(glyph, title, detail, button);
         }
-        Add(Glyphs.OpenInNew, "Ver o código no GitHub", ProjectLinks.Repository, primary: true);
-        Add(Glyphs.Warning, "Relatar problema ou sugerir", ProjectLinks.Issues);
-        Add(Glyphs.Repair, "Como contribuir", ProjectLinks.Contributing);
-        Add(Glyphs.OpenInNew, "Comunidade no Discord", ProjectLinks.Discord);
-        stack.Children.Add(actions);
-
-        var card = Surface(stack);
-        card.Margin = new Thickness(0, 0, 0, 24);
+        var stack = new StackPanel();
+        stack.Children.Add(SectionHeader("Gratuito e de código aberto", "Licença MIT: todos os recursos liberados, sem chave, conta ou plano. Você pode ler, modificar e compartilhar o código."));
+        var rows = new[]
+        {
+            Link(Glyphs.Code, "Código no GitHub", "Leia o código e baixe as versões.", "Abrir GitHub", ProjectLinks.Repository),
+            Link(Glyphs.Bug, "Problemas e sugestões", "Relate um erro ou peça um recurso.", "Abrir lista", ProjectLinks.Issues),
+            Link(Glyphs.Edit, "Como contribuir", "Passo a passo para enviar uma mudança.", "Abrir guia", ProjectLinks.Contributing),
+            Link(Glyphs.Discord, "Comunidade no Discord", "Tire dúvidas e converse com outros usuários.", "Abrir Discord", ProjectLinks.Discord),
+        };
+        foreach (var row in rows) { stack.Children.Add(Hairline()); stack.Children.Add(row); }
+        var card = HomeCard(stack);
         card.Tag = "section:project";
         return card;
     }

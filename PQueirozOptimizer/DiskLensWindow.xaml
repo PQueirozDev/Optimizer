@@ -1,103 +1,154 @@
 <Window x:Class="PQueirozOptimizer.DiskLensWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:PQueirozOptimizer"
- Title="DiskLens · Qrztweaks" Width="1120" Height="820" MinWidth="860" MinHeight="650" WindowStartupLocation="CenterOwner"
+ Title="DiskLens · Qrztweaks" Width="1120" Height="820" MinWidth="760" MinHeight="600" WindowStartupLocation="CenterOwner"
  Background="{DynamicResource BackgroundBrush}" Foreground="{DynamicResource TextBrush}" FontFamily="{StaticResource UiFont}"
  Icon="pack://application:,,,/Qrztweaks;component/Assets/app.ico" UseLayoutRounding="True">
  <Window.Resources>
   <DataTemplate x:Key="SelectCell"><Grid>
-   <CheckBox IsChecked="{Binding Selected, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding SelectVisibility, Mode=OneTime}" Click="Selection_Changed" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0"/>
+   <CheckBox IsChecked="{Binding Selected, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding SelectVisibility, Mode=OneTime}" Click="Selection_Changed" Width="20" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0"/>
    <TextBlock Text="Protegido" Visibility="{Binding ProtectedVisibility, Mode=OneTime}" Foreground="{DynamicResource MutedBrush}" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="Pasta do Windows, de programas ou unidade sem Lixeira: o DiskLens não limpa este local."/>
   </Grid></DataTemplate>
+  <!-- Abas iguais às das páginas do app -->
   <Style TargetType="TabControl">
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabControl"><DockPanel>
-    <TabPanel DockPanel.Dock="Top" IsItemsHost="True" Background="Transparent" Margin="0,0,0,4"/>
-    <Border Background="{DynamicResource BackgroundBrush}"><ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/></Border>
+    <Border DockPanel.Dock="Top" Background="{DynamicResource CardBgBrush}" CornerRadius="8" Padding="4,4,2,4" HorizontalAlignment="Left"><TabPanel IsItemsHost="True" Background="Transparent"/></Border>
+    <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/>
    </DockPanel></ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType="TabItem">
-   <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+   <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/><Setter Property="FontSize" Value="13"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
-    <Border x:Name="TabBorder" CornerRadius="8" Padding="14,10" Margin="0,0,6,0" Background="{DynamicResource PanelBrush}">
-     <ContentPresenter ContentSource="Header"/>
+    <!-- Peso e cursor ficam na borda: no TabItem seriam herdados pelo conteúdo da aba -->
+    <Border x:Name="TabBorder" TextElement.FontWeight="Medium" Cursor="Hand" CornerRadius="6" MinHeight="32" Padding="12,0" Margin="0,0,2,0" Background="Transparent" BorderBrush="Transparent" BorderThickness="2">
+     <ContentPresenter ContentSource="Header" VerticalAlignment="Center">
+      <ContentPresenter.Resources><Style TargetType="TextBlock"><Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TabItem}}"/></Style></ContentPresenter.Resources>
+     </ContentPresenter>
     </Border>
-    <ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource AccentSoftBrush}"/><Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/></Trigger></ControlTemplate.Triggers>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource NavHoverBrush}"/><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/></Trigger>
+     <Trigger Property="IsSelected" Value="True"><Setter TargetName="TabBorder" Property="Background" Value="{DynamicResource SecondaryFillBrush}"/><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/><Setter TargetName="TabBorder" Property="TextElement.FontWeight" Value="SemiBold"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="TabBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
+    </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <Style x:Key="GridCard" TargetType="Border">
+   <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/><Setter Property="CornerRadius" Value="12"/><Setter Property="Padding" Value="8,4"/>
+  </Style>
   <Style TargetType="DataGrid">
-   <Setter Property="Background" Value="{DynamicResource CardBgBrush}"/><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-   <Setter Property="BorderThickness" Value="0"/><Setter Property="RowBackground" Value="{DynamicResource CardBgBrush}"/>
-   <Setter Property="AlternatingRowBackground" Value="{DynamicResource BackgroundBrush}"/><Setter Property="GridLinesVisibility" Value="None"/>
+   <Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/><Setter Property="FontSize" Value="13"/>
+   <Setter Property="BorderThickness" Value="0"/><Setter Property="GridLinesVisibility" Value="Horizontal"/><Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource BorderSubtleBrush}"/>
    <Setter Property="HeadersVisibility" Value="Column"/><Setter Property="AutoGenerateColumns" Value="False"/>
-   <Setter Property="CanUserAddRows" Value="False"/><Setter Property="CanUserDeleteRows" Value="False"/><Setter Property="RowHeight" Value="34"/>
+   <Setter Property="CanUserAddRows" Value="False"/><Setter Property="CanUserDeleteRows" Value="False"/><Setter Property="CanUserResizeRows" Value="False"/><Setter Property="RowHeight" Value="36"/>
    <Setter Property="EnableRowVirtualization" Value="True"/><Setter Property="SelectionMode" Value="Single"/>
   </Style>
+  <Style TargetType="DataGridRow">
+   <Setter Property="Background" Value="Transparent"/>
+   <Style.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource NavHoverBrush}"/></Trigger></Style.Triggers>
+  </Style>
   <Style TargetType="DataGridColumnHeader">
-   <Setter Property="Background" Value="{DynamicResource BackgroundBrush}"/><Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
-   <Setter Property="Padding" Value="10,10"/><Setter Property="BorderThickness" Value="0"/>
+   <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/><Setter Property="FontSize" Value="12"/><Setter Property="Padding" Value="8,10"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridColumnHeader">
+    <Grid Background="Transparent">
+     <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}">
+      <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"/>
+      <Path x:Name="SortArrow" Data="M 0,4 L 4,0 L 8,4" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5" Margin="6,0,0,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" Visibility="Collapsed"/>
+     </StackPanel>
+     <Thumb x:Name="PART_RightHeaderGripper" HorizontalAlignment="Right" Width="8" Cursor="SizeWE"><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="Transparent"/></ControlTemplate></Thumb.Template></Thumb>
+    </Grid>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/></Trigger>
+     <Trigger Property="SortDirection" Value="Ascending"><Setter TargetName="SortArrow" Property="Visibility" Value="Visible"/></Trigger>
+     <Trigger Property="SortDirection" Value="Descending"><Setter TargetName="SortArrow" Property="Visibility" Value="Visible"/><Setter TargetName="SortArrow" Property="RenderTransform"><Setter.Value><RotateTransform Angle="180"/></Setter.Value></Setter></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType="DataGridCell">
-   <Setter Property="BorderThickness" Value="0"/><Setter Property="Padding" Value="8,0"/>
-   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridCell"><Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ContentPresenter VerticalAlignment="Center"/></Border></ControlTemplate></Setter.Value></Setter>
-   <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+   <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DataGridCell">
+    <Border x:Name="CellBorder" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Padding="7,0"><ContentPresenter VerticalAlignment="Center"/></Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsSelected" Value="True"><Setter TargetName="CellBorder" Property="Background" Value="{DynamicResource NavSelectedBrush}"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="CellBorder" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <Style x:Key="PathText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+   <Setter Property="TextTrimming" Value="CharacterEllipsis"/><Setter Property="Tag" Value="dado-do-sistema"/><Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+  </Style>
+  <Style x:Key="SizeText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Setter Property="FontFamily" Value="{StaticResource MonoFont}"/></Style>
  </Window.Resources>
  <Grid Margin="26">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <DockPanel>
-   <Button x:Name="CancelButton" Content="Cancelar" DockPanel.Dock="Right" Click="Cancel_Click" IsEnabled="False" Style="{StaticResource GhostButton}"/>
-   <StackPanel><TextBlock Text="DiskLens" FontSize="30" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}"/>
-    <TextBlock Text="Entenda seu armazenamento. Revise antes de limpar." Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"/></StackPanel>
-  </DockPanel>
-  <Grid Grid.Row="1" Margin="0,22,0,14">
+  <StackPanel>
+   <TextBlock Text="DiskLens" FontSize="24" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}"/>
+   <TextBlock Text="Entenda seu armazenamento. Revise antes de limpar." FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"/>
+  </StackPanel>
+  <Grid Grid.Row="1" Margin="0,20,0,0">
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="20"/></Grid.RowDefinitions>
    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-   <TextBox x:Name="PathBox" VerticalContentAlignment="Center" ToolTip="Pasta ou unidade para analisar"/>
-   <Button x:Name="BrowseButton" Grid.Column="1" Content="Escolher pasta" Click="Browse_Click" Margin="10,0,0,0"/>
-   <Button x:Name="ScanButton" Grid.Column="2" Content="Analisar" Click="Scan_Click" IsDefault="True" Style="{StaticResource PrimaryButton}" Margin="10,0,0,0"/>
-   <Button x:Name="DuplicateButton" Grid.Column="3" Content="Buscar duplicados" Click="Duplicates_Click" IsEnabled="False" Margin="10,0,0,0"/>
+   <TextBox x:Name="PathBox" local:QrzUi.Hint="Pasta ou unidade para analisar" ToolTip="Pasta ou unidade para analisar"/>
+   <Button x:Name="BrowseButton" Grid.Column="1" Content="Escolher pasta" Click="Browse_Click" Margin="8,0,0,0"/>
+   <!-- Durante a análise, Cancelar ocupa o lugar de Analisar -->
+   <Button x:Name="ScanButton" Grid.Column="2" Content="Analisar" MinWidth="88" Click="Scan_Click" IsDefault="True" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0"/>
+   <Button x:Name="CancelButton" Grid.Column="2" Content="Cancelar" MinWidth="88" Click="Cancel_Click" Visibility="Collapsed" Margin="8,0,0,0"/>
+   <Button x:Name="DuplicateButton" Grid.Column="3" Content="Buscar duplicados" Click="Duplicates_Click" IsEnabled="False" Margin="8,0,0,0"/>
+   <ProgressBar x:Name="ProgressBar" Grid.Row="1" Grid.ColumnSpan="4" Height="8" VerticalAlignment="Center" Visibility="Collapsed"/>
   </Grid>
-  <Border Grid.Row="2" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16" Margin="0,0,0,16">
-   <StackPanel><TextBlock x:Name="SummaryText" Text="Escolha uma pasta ou uma unidade para começar." FontSize="16" FontWeight="SemiBold"/>
-    <TextBlock x:Name="DetailText" Text="A análise lê tamanhos; a busca de duplicados compara o conteúdo com SHA-256." Foreground="{DynamicResource MutedBrush}" Margin="0,5,0,0" TextWrapping="Wrap"/>
-   </StackPanel>
-  </Border>
-  <TabControl x:Name="Tabs" Grid.Row="3">
+  <StackPanel x:Name="SummaryPanel" Grid.Row="2" Visibility="Collapsed" Margin="0,0,0,16">
+   <TextBlock x:Name="SummaryText" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+   <TextBlock x:Name="DetailText" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+  </StackPanel>
+  <TabControl x:Name="Tabs" Grid.Row="3" Visibility="Hidden">
    <TabItem Header="Mapa de espaço">
     <Grid Margin="0,12,0,0"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-     <DockPanel Margin="0,0,0,10"><Button x:Name="UpButton" Content="Subir" DockPanel.Dock="Right" Click="Up_Click" IsEnabled="False"/>
-      <TextBlock x:Name="MapPath" Text="Clique em uma pasta no mapa para explorar." TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+     <DockPanel Margin="0,0,0,8"><Button x:Name="UpButton" Content="Subir" DockPanel.Dock="Right" Click="Up_Click" IsEnabled="False" Margin="12,0,0,0"/>
+      <TextBlock x:Name="MapPath" Text="Clique em uma pasta no mapa para explorar." FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
      </DockPanel>
-     <Border Grid.Row="1" Background="{DynamicResource CardBgBrush}" CornerRadius="12" ClipToBounds="True"><Canvas x:Name="MapCanvas" SizeChanged="Map_SizeChanged"/></Border>
+     <Border Grid.Row="1" Background="{DynamicResource CardBgBrush}" CornerRadius="12" Padding="8"><Canvas x:Name="MapCanvas" ClipToBounds="True" SizeChanged="Map_SizeChanged"/></Border>
     </Grid>
    </TabItem>
    <TabItem Header="Pastas gigantes">
-    <DataGrid x:Name="FoldersGrid" Margin="0,12,0,0" IsReadOnly="True" MouseDoubleClick="Folder_DoubleClick">
-     <DataGrid.Columns><DataGridTextColumn Header="Pasta (duplo clique para explorar)" Binding="{Binding Path}" Width="*"/><DataGridTextColumn Header="Tamanho lógico" Binding="{Binding SizeText}" Width="145"/></DataGrid.Columns>
-    </DataGrid>
+    <Border Margin="0,12,0,0" Style="{StaticResource GridCard}">
+     <DataGrid x:Name="FoldersGrid" IsReadOnly="True" MouseDoubleClick="Folder_DoubleClick" PreviewKeyDown="Grid_KeyDown">
+      <DataGrid.Columns><DataGridTextColumn Header="Pasta (duplo clique para explorar)" Binding="{Binding Path}" ElementStyle="{StaticResource PathText}" Width="*"/><DataGridTextColumn Header="Tamanho lógico" Binding="{Binding SizeText}" SortMemberPath="Size" ElementStyle="{StaticResource SizeText}" Width="145"/></DataGrid.Columns>
+     </DataGrid>
+    </Border>
    </TabItem>
    <TabItem Header="Arquivos grandes">
-    <DataGrid x:Name="FilesGrid" Margin="0,12,0,0" MouseDoubleClick="File_DoubleClick">
-     <DataGrid.Columns><DataGridTemplateColumn Header="Limpar" Width="86" CellTemplate="{StaticResource SelectCell}"/>
-      <DataGridTextColumn Header="Arquivo" Binding="{Binding File.Path}" Width="*" IsReadOnly="True"/><DataGridTextColumn Header="Tamanho" Binding="{Binding File.SizeText}" Width="130" IsReadOnly="True"/>
-     </DataGrid.Columns>
-    </DataGrid>
+    <Border Margin="0,12,0,0" Style="{StaticResource GridCard}">
+     <DataGrid x:Name="FilesGrid" MouseDoubleClick="File_DoubleClick" PreviewKeyDown="Grid_KeyDown">
+      <DataGrid.Columns><DataGridTemplateColumn Header="Limpar" Width="86" CellTemplate="{StaticResource SelectCell}"/>
+       <DataGridTextColumn Header="Arquivo" Binding="{Binding File.Path}" ElementStyle="{StaticResource PathText}" Width="*" IsReadOnly="True"/><DataGridTextColumn Header="Tamanho" Binding="{Binding File.SizeText}" SortMemberPath="File.Size" ElementStyle="{StaticResource SizeText}" Width="130" IsReadOnly="True"/>
+      </DataGrid.Columns>
+     </DataGrid>
+    </Border>
    </TabItem>
    <TabItem x:Name="DuplicatesTab" Header="Duplicados">
     <Grid Margin="0,12,0,0"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-     <TextBlock x:Name="DuplicatesText" Text="Inicie a busca após analisar. Nenhum arquivo é marcado automaticamente." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,10"/>
-     <DataGrid x:Name="DuplicatesGrid" Grid.Row="1" MouseDoubleClick="File_DoubleClick">
-      <DataGrid.Columns><DataGridTemplateColumn Header="Limpar" Width="86" CellTemplate="{StaticResource SelectCell}"/>
-       <DataGridTextColumn Header="Grupo" Binding="{Binding Group}" Width="65" IsReadOnly="True"/><DataGridTextColumn Header="Arquivo" Binding="{Binding File.Path}" Width="*" IsReadOnly="True"/>
-       <DataGridTextColumn Header="Tamanho" Binding="{Binding File.SizeText}" Width="115" IsReadOnly="True"/>
-       <DataGridTextColumn Header="Cópia preservada" Binding="{Binding KeepPath}" Width="210" IsReadOnly="True"/>
-      </DataGrid.Columns>
-     </DataGrid>
+     <TextBlock x:Name="DuplicatesText" Text="Inicie a busca após analisar. Nenhum arquivo é marcado automaticamente." FontSize="13" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+     <Border x:Name="DuplicatesCard" Grid.Row="1" Style="{StaticResource GridCard}" Visibility="Collapsed">
+      <DataGrid x:Name="DuplicatesGrid" MouseDoubleClick="File_DoubleClick" PreviewKeyDown="Grid_KeyDown">
+       <DataGrid.Columns><DataGridTemplateColumn Header="Limpar" Width="86" CellTemplate="{StaticResource SelectCell}"/>
+        <DataGridTextColumn Header="Grupo" Binding="{Binding Group}" Width="65" IsReadOnly="True"/><DataGridTextColumn Header="Arquivo" Binding="{Binding File.Path}" ElementStyle="{StaticResource PathText}" Width="*" IsReadOnly="True"/>
+        <DataGridTextColumn Header="Tamanho" Binding="{Binding File.SizeText}" SortMemberPath="File.Size" ElementStyle="{StaticResource SizeText}" Width="115" IsReadOnly="True"/>
+        <DataGridTextColumn Header="Cópia preservada" Binding="{Binding KeepPath}" ElementStyle="{StaticResource PathText}" Width="210" IsReadOnly="True"/>
+       </DataGrid.Columns>
+      </DataGrid>
+     </Border>
     </Grid>
    </TabItem>
   </TabControl>
-  <StackPanel Grid.Row="4" Margin="0,16,0,0">
-   <ProgressBar x:Name="ProgressBar" Height="3" IsIndeterminate="True" Visibility="Collapsed" Margin="0,0,0,10"/>
-   <DockPanel><Button x:Name="CleanButton" Content="Revisar e enviar à Lixeira" DockPanel.Dock="Right" Click="Clean_Click" IsEnabled="False"/>
-    <TextBlock x:Name="StatusText" Text="Nenhum arquivo é removido durante a análise." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,14,0"/>
-   </DockPanel>
-  </StackPanel>
+  <!-- Sem análise carregada: começar, analisando, erro, cancelada ou limpeza concluída -->
+  <Border x:Name="StatePanel" Grid.Row="3" Background="{DynamicResource CardBgBrush}" CornerRadius="12" Padding="32">
+   <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="520">
+    <TextBlock x:Name="StateIcon" Style="{StaticResource IconText}" FontSize="32" HorizontalAlignment="Center"/>
+    <TextBlock x:Name="StateTitle" Text="Escolha uma pasta ou uma unidade para começar." FontSize="16" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap" Margin="0,16,0,0" AutomationProperties.LiveSetting="Polite"/>
+    <TextBlock x:Name="StateText" Text="A análise lê tamanhos; a busca de duplicados compara o conteúdo com SHA-256." FontSize="13" Foreground="{DynamicResource MutedBrush}" TextAlignment="Center" TextWrapping="Wrap" MaxHeight="80" TextTrimming="CharacterEllipsis" Margin="0,6,0,0"/>
+    <Button x:Name="StateButton" Content="Tentar de novo" Click="Scan_Click" HorizontalAlignment="Center" Margin="0,16,0,0" Visibility="Collapsed"/>
+   </StackPanel>
+  </Border>
+  <DockPanel Grid.Row="4" Margin="0,16,0,0">
+   <Button x:Name="CleanButton" Content="Revisar e enviar à Lixeira" DockPanel.Dock="Right" Click="Clean_Click" IsEnabled="False" Style="{StaticResource DangerButton}" Margin="0"/>
+   <TextBlock x:Name="StatusText" Text="Nenhum arquivo é removido durante a análise." FontSize="13" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,16,0" AutomationProperties.LiveSetting="Polite"/>
+  </DockPanel>
  </Grid>
 </Window>

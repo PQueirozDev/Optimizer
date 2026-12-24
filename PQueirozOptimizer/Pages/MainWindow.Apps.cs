@@ -22,141 +22,165 @@ public partial class MainWindow
         PageBadge.Visibility = Visibility.Collapsed;
         var root = new StackPanel();
         root.Children.Add(Tabs(new[] { (Glyphs.Lightning, "Otimizar aplicativos"), (Glyphs.Delete, "Desinstalar") }, _appsTab, tab => { _appsTab = tab; ShowApps(); AnimatePageIn(); }));
-        if (_appsTab == 0) root.Children.Add(AppOptimizerCard());
-        else root.Children.Add(UninstallCard());
+        if (_appsTab == 0) AddAppOptimizer(root);
+        else AddUninstaller(root);
         ContentHost.Children.Clear();
         ContentHost.Children.Add(root);
     }
 
-    private Border AppOptimizerCard()
+    private void AddAppOptimizer(StackPanel root)
     {
-        var panel = new StackPanel();
-        panel.Children.Add(SectionHeader("Otimizador de aplicativos", "Aplicativos que ficam abertos enquanto você joga também usam GPU e CPU. Cada ajuste é reversível: desmarque para voltar ao que era."));
+        root.Children.Add(SectionHeader("Otimizador de aplicativos", "Aplicativos que ficam abertos enquanto você joga também usam GPU e CPU. Cada ajuste é reversível: desmarque para voltar ao que era."));
         var service = new AppOptimizerService(_log);
+        var checks = new List<(AppTweak Tweak, CheckBox Check, Func<Task<string?>> Apply)>();
+        var total = Text("", 14, "TextBrush", FontWeights.Medium, wrap: true); total.VerticalAlignment = VerticalAlignment.Center;
+        var applyAll = IconButton(Glyphs.Check, "Aplicar todos", primary: true);
+        void RefreshTotal()
+        {
+            var on = checks.Count(c => c.Check.IsChecked == true);
+            total.Text = checks.Count == 0 ? "Nenhum dos aplicativos desta lista está instalado." : OptFmt("{0} de {1} ajustes aplicados", on, checks.Count);
+            applyAll.IsEnabled = on < checks.Count;
+        }
+        var missing = new List<UIElement>();
         foreach (var tweak in AppOptimizerService.Tweaks)
         {
-            var installed = AppOptimizerService.IsInstalled(tweak);
-            var applied = installed && service.IsApplied(tweak);
-            var check = new CheckBox { IsChecked = applied, IsEnabled = installed };
-            var row = ChoiceRow(check, $"{tweak.App} — {tweak.Title}", tweak.Description, !installed ? "Não instalado" : applied ? "Aplicado" : "Padrão", !installed ? "Warning" : applied ? "Success" : "Info");
-            var reverting = false;
+            if (!AppOptimizerService.IsInstalled(tweak)) { missing.Add(BenchRow(null, $"{tweak.App} — {tweak.Title}", null)); continue; }
+            var applied = service.IsApplied(tweak);
+            var check = new CheckBox { IsChecked = applied };
+            // O interruptor já diz que está no padrão: o selo aparece só no que foi mudado
+            var row = ChoiceRow(check, $"{tweak.App} — {tweak.Title}", tweak.Description, applied ? "Aplicado" : "", applied ? "Success" : "Info");
+            var syncing = false;
             var busy = false;
+            void Sync(bool on) { syncing = true; check.IsChecked = on; syncing = false; }
             // Fora da thread da tela (arquivos, registro, processos) e sem redesenhar a página:
-            // antes o interruptor travava, pulava a animação e a rolagem voltava ao topo
-            async void Run(bool apply)
+            // antes o interruptor travava, pulava a animação e a rolagem voltava ao topo. Devolve o motivo se falhar.
+            async Task<string?> Change(bool apply)
             {
-                if (reverting || busy) return;
                 busy = true;
                 var wasFocusable = check.Focusable;
                 check.IsHitTestVisible = false;
                 check.Focusable = false;
-                var ok = false;
+                string? error = null;
                 Interlocked.Increment(ref _pendingSystemMutations);
                 await _systemTweakGate.WaitAsync();
-                try
+                try { await Task.Run(() => { if (apply) service.Apply(tweak); else service.Revert(tweak); }); }
+                catch (Exception ex) when (ex is IOException or InvalidDataException or InvalidOperationException or UnauthorizedAccessException or System.Security.SecurityException or System.Text.Json.JsonException)
                 {
-                    await Task.Run(() => { if (apply) service.Apply(tweak); else service.Revert(tweak); });
-                    ok = true;
-                    ShowToast(tweak.App, apply ? "Ajuste aplicado. Reabra o app para valer." : "Configuração original restaurada.", "Success");
-                }
-                catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException or System.Security.SecurityException or System.Text.Json.JsonException)
-                {
-                    ShowToast(tweak.App, ex.Message, "Danger");
+                    error = ex.Message;
+                    _log.Write("ERROR", $"{tweak.App} — {tweak.Title}: {ex.Message}");
                 }
                 finally
                 {
                     _systemTweakGate.Release();
-                    if (!ok) { reverting = true; check.IsChecked = !apply; reverting = false; }
-                    try
-                    {
-                        var now = service.IsApplied(tweak);
-                        SetChoiceRowPill(check, now ? "Aplicado" : "Padrão", now ? "Success" : "Info");
-                    }
+                    // O interruptor mostra o que ficou de fato, não o que foi pedido
+                    var now = error is null ? apply : !apply;
+                    try { now = service.IsApplied(tweak); }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
                     {
                         _log.Write("WARN", $"Não foi possível reler {tweak.Title}: {ex.Message}");
                     }
+                    Sync(now);
+                    SetChoiceRowPill(check, now ? "Aplicado" : "", now ? "Success" : "Info");
                     check.IsHitTestVisible = true;
                     check.Focusable = wasFocusable;
                     busy = false;
                     Interlocked.Decrement(ref _pendingSystemMutations);
+                    RefreshTotal();
                 }
+                return error;
+            }
+            async void Run(bool apply)
+            {
+                if (syncing || busy) return;
+                if (_operationRunning) { Sync(!apply); OperationStatus.Text = "Aguarde a operação em andamento."; return; }
+                var error = await Change(apply);
+                ShowToast(tweak.App, error ?? (apply ? "Ajuste aplicado. Reabra o app para valer." : "Configuração original restaurada."), error is null ? "Success" : "Danger");
             }
             check.Checked += (_, _) => Run(true);
             check.Unchecked += (_, _) => Run(false);
-            panel.Children.Add(row);
+            checks.Add((tweak, check, () => Change(true)));
+            root.Children.Add(row);
         }
-        return Surface(panel);
+        if (missing.Count > 0)
+        {
+            root.Children.Add(OptGroupTitle("Não instalados", "Os ajustes aparecem aqui em cima quando o aplicativo estiver no PC."));
+            var list = RowList(missing); list.Opacity = 0.7;
+            root.Children.Add(list);
+        }
+        applyAll.Click += async (_, _) =>
+        {
+            if (_operationRunning || PendingSystemMutations > 0) { OperationStatus.Text = "Aguarde a operação em andamento."; return; }
+            var pending = checks.Where(c => c.Check.IsChecked != true).ToList();
+            if (pending.Count == 0 || Msg(Tr("Aplicar estes ajustes? Cada um volta ao original ao desmarcar.") + "\n\n• " + string.Join("\n• ", pending.Select(p => $"{p.Tweak.App} — {Tr(p.Tweak.Title)}")),
+                    "Aplicar todos", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            // Um por vez, como operação única: uma falha não impede os outros, e no fim aparece quem não foi e por quê
+            var failures = new List<string>();
+            SetBusy(applyAll, true);
+            try
+            {
+                await ExecuteTrackedAsync("Otimizando aplicativos", async token =>
+                {
+                    foreach (var (tweak, _, apply) in pending)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        if (await apply() is { } error) failures.Add($"{tweak.App}: {Tr(error)}");
+                    }
+                    if (failures.Count > 0) throw new InvalidOperationException(OptFmt("{0} de {1} não concluídos.", failures.Count, pending.Count));
+                });
+            }
+            finally { SetBusy(applyAll, false); RefreshTotal(); }
+            if (failures.Count > 0) Msg(Tr("Estes não foram concluídos; os outros continuam valendo:") + "\n\n• " + string.Join("\n• ", failures), "Aplicar todos", MessageBoxButton.OK, MessageBoxImage.Warning);
+        };
+        RefreshTotal();
+        root.Children.Add(OptPin(ActionBar(total, applyAll)));
     }
 
-    private Border UninstallCard()
+    private void AddUninstaller(StackPanel root)
     {
-        var panel = new StackPanel();
-        var head = new DockPanel();
-        var auto = IconButton(Glyphs.Shield, "Remoção automática", primary: true);
-        auto.VerticalAlignment = VerticalAlignment.Top;
-        auto.Click += (_, _) => _ = PrepareOperationAsync("debloat");
-        DockPanel.SetDock(auto, Dock.Right); head.Children.Add(auto);
-        head.Children.Add(SectionHeader("Desinstalar programas", "Programas da área de trabalho abrem o desinstalador do fabricante; aplicativos da Loja são removidos direto. A remoção automática tira os aplicativos que vêm com o Windows e quase ninguém usa."));
-        panel.Children.Add(head);
-
-        var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-        var searchField = new Grid { Width = 280, Margin = new Thickness(12, 0, 0, 0) };
-        var search = new TextBox { Text = _appsSearch, Height = 38 };
-        var hint = new TextBlock { Text = "Buscar programa…", IsHitTestVisible = false, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 13, Visibility = _appsSearch.Length == 0 ? Visibility.Visible : Visibility.Collapsed };
-        hint.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-        searchField.Children.Add(search); searchField.Children.Add(hint);
-        DockPanel.SetDock(searchField, Dock.Right); bar.Children.Add(searchField);
-        var types = new StackPanel { Orientation = Orientation.Horizontal };
-        foreach (var (store, title) in new[] { (false, "Área de trabalho"), (true, "Microsoft Store") })
-        {
-            var b = new Button { Content = title, Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 0), FontSize = 13 };
-            if (_appsStore == store) Primary(b);
-            b.Click += (_, _) => { _appsStore = store; ShowApps(); };
-            types.Children.Add(b);
-        }
-        bar.Children.Add(types);
-        panel.Children.Add(bar);
-
+        root.Children.Add(SectionHeader("Desinstalar programas", "Programas da área de trabalho abrem o desinstalador do fabricante; aplicativos da Loja são removidos direto."));
         var list = new StackPanel();
-        list.Children.Add(Label("Lendo os programas instalados...", 12.5, true));
-        panel.Children.Add(list);
         List<InstalledApp>? apps = null;
+        root.Children.Add(OptToolbar(
+            OptChips(new[] { (false, "Área de trabalho"), (true, "Microsoft Store") }, _appsStore, store => { _appsStore = store; ShowApps(); }),
+            OptSearch(_appsSearch, "Buscar programa…", text => { _appsSearch = text; Render(); })));
+        list.Children.Add(LoadingRows("Lendo os programas instalados...", 6));
+        root.Children.Add(list);
+
+        var auto = IconButton(Glyphs.Shield, "Remoção automática");
+        auto.Click += (_, _) => _ = PrepareOperationAsync("debloat");
+        root.Children.Add(OptPin(ActionBar(Text("Tira de uma vez os aplicativos que vêm com o Windows e quase ninguém usa. Você revisa a lista antes.", 13, "TextSecondaryBrush", wrap: true), auto)));
+
         void Render()
         {
             list.Children.Clear();
             if (apps is null) return;
             var q = _appsSearch.Trim();
             var visible = apps.Where(a => q.Length == 0 || a.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || a.Publisher.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (visible.Count == 0) { list.Children.Add(EmptyState(Glyphs.Search, "Nada encontrado", "Tente outro nome ou troque entre Área de trabalho e Microsoft Store.")); return; }
-            foreach (var app in visible.Take(150))
+            if (visible.Count == 0) { list.Children.Add(HomeCard(EmptyState(Glyphs.Search, "Nada encontrado", "Tente outro nome ou troque entre Área de trabalho e Microsoft Store."))); return; }
+            list.Children.Add(RowList(visible.Take(150).Select(app =>
             {
-                var row = new DockPanel();
-                var remove = IconButton(Glyphs.Delete, "Desinstalar");
+                var remove = GhostButton("Desinstalar", Glyphs.Delete);
+                System.Windows.Automation.AutomationProperties.SetName(remove, Tr("Desinstalar") + ": " + app.Name);
                 remove.Click += async (_, _) =>
                 {
                     if (Msg($"Desinstalar \"{app.Name}\"?", "Desinstalar", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-                    if (await ExecuteTrackedAsync("Desinstalando " + app.Name, async _ => await new AppOptimizerService(_log).UninstallAsync(app)) && _currentPage == "apps") ShowApps();
+                    SetBusy(remove, true);
+                    try
+                    {
+                        if (await ExecuteTrackedAsync("Desinstalando " + app.Name, async _ => await new AppOptimizerService(_log).UninstallAsync(app)) && _currentPage == "apps") KeepScroll(ShowApps);
+                    }
+                    finally { SetBusy(remove, false); }
                 };
-                DockPanel.SetDock(remove, Dock.Right); row.Children.Add(remove);
-                var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-                var t = Label(app.Name, 13); t.FontWeight = FontWeights.SemiBold; t.Margin = new Thickness(0); t.Tag = Translator.SystemDataTag;
-                text.Children.Add(t);
-                var d = Label(string.Join(" · ", new[] { app.Publisher, app.Version }.Where(s => s.Length > 0)), 11.5, true); d.Margin = new Thickness(0, 2, 0, 0); d.Tag = Translator.SystemDataTag;
-                text.Children.Add(d);
-                row.Children.Add(text);
-                list.Children.Add(ListRow(row));
-            }
-            if (visible.Count > 150) list.Children.Add(Label($"Mostrando 150 de {visible.Count}. Use a busca para encontrar os outros.", 12, true));
+                return OptSystemRow(BenchRow(null, app.Name, string.Join(" · ", new[] { app.Publisher, app.Version }.Where(s => s.Length > 0)), remove), detail: true);
+            })));
+            if (visible.Count > 150) { var more = Text($"Mostrando 150 de {visible.Count}. Use a busca para encontrar os outros.", 13, "MutedBrush", wrap: true); more.Margin = new Thickness(0, 12, 0, 0); list.Children.Add(more); }
         }
-        search.TextChanged += (_, _) => { _appsSearch = search.Text; hint.Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; Render(); };
         _ = LoadApps();
         async Task LoadApps()
         {
             try { apps = _appsStore ? await AppOptimizerService.StoreAppsAsync() : await Task.Run(AppOptimizerService.DesktopApps); }
-            catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or System.Text.Json.JsonException) { list.Children.Clear(); list.Children.Add(Label("Não foi possível listar os programas: " + ex.Message, 12.5, true)); return; }
+            catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or System.Text.Json.JsonException) { list.Children.Clear(); list.Children.Add(ErrorState("Não foi possível listar os programas", ex.Message, ShowApps)); return; }
             Render();
         }
-        return Surface(panel);
     }
 }

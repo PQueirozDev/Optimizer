@@ -4,8 +4,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
-using System.Windows.Shapes;
 using PQueirozOptimizer.Services;
 
 namespace PQueirozOptimizer;
@@ -22,6 +20,7 @@ public partial class MainWindow
     private List<TutorialStep>? _tutorialSteps;
     private string? _tutorialId;
     private int _tutorialIndex;
+    private Button? _tutorialNext;
     private readonly Dictionary<string, FrameworkElement> _tutorialMarks = new();
 
     /// <summary>Marca um elemento da página para o tutorial dela encontrar (chamado ao montar a página).</summary>
@@ -41,7 +40,6 @@ public partial class MainWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _log.Write("WARN", "Preferências não foram salvas: " + ex.Message); }
     }
 
-    /// <summary>Tour da primeira abertura, pelos principais pontos da interface.</summary>
     /// <summary>
     /// Tour da primeira abertura. Passeia pelas páginas de verdade (Início, Otimização inteligente, Perfis,
     /// Laboratório, Histórico) só para mostrar: nenhum passo aplica nada nem pede administrador.
@@ -50,14 +48,14 @@ public partial class MainWindow
     {
         new(() => null, "Bem-vindo ao Qrztweaks!", "Seu novo centro de controle para personalização, monitoramento e otimização do Windows. Vamos conhecer as ferramentas e aprender a usá-las com segurança. Nada é alterado durante o tutorial.", "dashboard"),
         new(() => Marked("home.hud") ?? Marked("home.primary"), "Painel inicial", "A saúde do PC, o processador, a placa de vídeo, a memória e o disco, com uso ao vivo. O que o Windows não informa aparece como indisponível, nunca estimado.", "dashboard"),
-        new(() => TopTabFor("smart"), "Menu de otimizações", "Otimização inteligente, ajustes revisados item por item, serviços, aplicativos, inicialização e drivers.", "dashboard"),
+        new(() => TopTabFor("smart"), "Menu lateral", "As páginas ficam aqui, em cinco categorias; clique numa para abrir a lista dela. Em Otimizar estão a Otimização inteligente, os ajustes item por item, serviços, aplicativos, inicialização e drivers.", "dashboard"),
         new(() => Marked("smart.goals"), "Otimização inteligente", "Escolha o objetivo e clique em Analisar: o app só lê o sistema e sugere ajustes. Cada um mostra o risco (Seguro, Moderado ou Arriscado), os efeitos e como desfazer. Nada é aplicado sem você revisar e confirmar.", "smart"),
         new(() => Marked("smart.goals"), "Cuidado com os ajustes avançados", "Itens Moderados e Arriscados podem ter efeito colateral: um recurso do Windows deixa de funcionar ou é preciso reiniciar. Leia o aviso de cada um; na dúvida, deixe desmarcado.", "smart"),
         new(() => Marked("profiles.head"), "Perfis", "Um perfil guarda um objetivo, os ajustes escolhidos e os jogos. Use para aplicar a mesma configuração de novo ou trocar entre o modo competitivo e o uso diário.", "profiles"),
         new(() => Marked("perflab.tabs"), "Monitoramento e FPS", "Grave uma partida para medir FPS médio, 1% low e frametime, e compare antes e depois de um ajuste. Sem dados confiáveis, a comparação avisa em vez de dar um veredito.", "perflab"),
         new(() => Marked("history.backup"), "Desfazer alterações", "Tudo o que o app altera tem backup. Aqui você desfaz um ajuste específico ou restaura tudo de uma vez. Pontos de restauração ficam em Ferramentas.", "history"),
-        new(() => SearchHost, "Busca rápida", "Pressione Ctrl+K e digite o que procura para abrir qualquer página ou recurso.", "dashboard"),
-        new(() => AvatarButton, "Sua conta e configurações", "Configurações, tema, código-fonte e atualizações ficam neste menu. O tutorial pode ser refeito em Configurações → Tutoriais.", "dashboard"),
+        new(() => SearchHost, "Busca rápida", "Pressione Ctrl+K e digite o que procura para abrir qualquer página ou ação. Ctrl+D marca a função como favorita.", "dashboard"),
+        new(() => AvatarButton, "Menu do app", "Configurações, atualizações, novidades e código-fonte ficam neste menu; tema e idioma, nos botões ao lado. O tutorial pode ser refeito em Configurações → Tutoriais.", "dashboard"),
         new(() => null, "Tudo pronto!", "Comece pelo painel inicial ou pela Otimização inteligente. Bom jogo!", "dashboard"),
     };
 
@@ -164,9 +162,19 @@ public partial class MainWindow
         _tutorialSteps = null; _tutorialId = null; _tutorialNavigating = false;
         TutorialLayer.SizeChanged -= TutorialLayerResized;
         DpiChanged -= TutorialDpiChanged;
-        var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(200));
-        fade.Completed += (_, _) => { TutorialLayer.Visibility = Visibility.Collapsed; TutorialLayer.Children.Clear(); TutorialLayer.BeginAnimation(OpacityProperty, null); };
-        TutorialLayer.BeginAnimation(OpacityProperty, fade);
+        void Hide()
+        {
+            if (_tutorialSteps != null) return; // outro tutorial começou durante a saída
+            TutorialLayer.Visibility = Visibility.Collapsed; TutorialLayer.Children.Clear(); TutorialLayer.BeginAnimation(OpacityProperty, null);
+        }
+        if (AppearanceService.AnimationsEnabled)
+        {
+            var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(200));
+            fade.Completed += (_, _) => Hide();
+            TutorialLayer.BeginAnimation(OpacityProperty, fade);
+        }
+        else Hide();
+        ContentScroll.Focus();
         if (wasWelcome && completed) ShowToast("Tutorial concluído", "Reveja quando quiser em Configurações → Tutoriais.", "Success");
         // O tour pode terminar em outra página: volta ao Início
         if (wasWelcome && _currentPage != "dashboard") NavigateTo("dashboard");
@@ -192,110 +200,111 @@ public partial class MainWindow
         {
             // A camada do tutorial fica por cima da página (irmã, não ancestral do alvo)
             var origin = target.TransformToVisual(TutorialLayer).Transform(new Point(0, 0));
-            hole = new Rect(origin.X - 6, origin.Y - 6, target.ActualWidth + 12, target.ActualHeight + 12);
+            var area = new Rect(origin.X - 6, origin.Y - 6, target.ActualWidth + 12, target.ActualHeight + 12);
+            // Alvo maior que a janela ou meio rolado: o contorno fica dentro do que dá para ver
+            area.Intersect(new Rect(4, 4, Math.Max(0, w - 8), Math.Max(0, h - 8)));
+            if (!area.IsEmpty) hole = area;
         }
 
         // Máscara escura com um buraco arredondado no alvo (regra par-ímpar)
         var mask = new GeometryGroup { FillRule = FillRule.EvenOdd };
         mask.Children.Add(new RectangleGeometry(new Rect(0, 0, w, h)));
-        if (hole is { } r) mask.Children.Add(new RectangleGeometry(r, 12, 12));
-        var shade = new System.Windows.Shapes.Path { Data = mask, Fill = new SolidColorBrush(Color.FromArgb(0xC8, 0x02, 0x03, 0x08)) };
+        if (hole is { } r) mask.Children.Add(new RectangleGeometry(r, 8, 8));
+        var shade = new System.Windows.Shapes.Path { Data = mask, Fill = Brushes.Black, Opacity = 0.76 };
         shade.MouseLeftButtonDown += (_, e) => e.Handled = true; // o resto da janela fica bloqueado
         TutorialLayer.Children.Add(shade);
 
         if (hole is { } ring)
         {
-            var glow = new Border { Width = ring.Width, Height = ring.Height, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(2), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(ring.X, ring.Y, 0, 0), IsHitTestVisible = false };
-            glow.SetResourceReference(Border.BorderBrushProperty, "AccentGradientBrush");
-            // Brilho na cor de destaque do tema (era um roxo fixo, que destoava do ciano e das cores personalizadas)
-            glow.Effect = new DropShadowEffect { BlurRadius = 24, ShadowDepth = 0, Opacity = 0.9, Color = Application.Current?.TryFindResource("AccentColor") is Color accent ? accent : Color.FromRgb(0x1F, 0xC8, 0xE3) };
-            TutorialLayer.Children.Add(glow);
+            var outline = new Border { Width = ring.Width, Height = ring.Height, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(2), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(ring.X, ring.Y, 0, 0), IsHitTestVisible = false };
+            outline.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
+            TutorialLayer.Children.Add(outline);
             // O elemento destacado é só para ver: clicar nele no meio do tour trocaria de página
             var blocker = new Border { Width = ring.Width, Height = ring.Height, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(ring.X, ring.Y, 0, 0), Background = Brushes.Transparent };
             blocker.MouseLeftButtonDown += (_, e) => e.Handled = true;
             TutorialLayer.Children.Add(blocker);
-            // Pulsa suavemente para chamar a atenção (parado quando o usuário desligou as animações)
-            if (AppearanceService.AnimationsEnabled)
-                glow.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.55, TimeSpan.FromMilliseconds(900)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
         }
 
         var card = TutorialCard(step);
-        card.Measure(new Size(360, double.PositiveInfinity));
+        card.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         var size = card.DesiredSize;
+        // Em janela pequena o limite de baixo pode passar do de cima: nunca fica negativo
+        double ClampX(double value) => Math.Clamp(value, 12, Math.Max(12, w - size.Width - 12));
+        double ClampY(double value) => Math.Clamp(value, 12, Math.Max(12, h - size.Height - 12));
         double x, y;
         if (hole is { } t)
         {
             // À direita do alvo; se não couber, embaixo; senão em cima
-            if (t.Right + 16 + size.Width < w) { x = t.Right + 16; y = Math.Clamp(t.Y + t.Height / 2 - size.Height / 2, 12, h - size.Height - 12); }
-            else if (t.Bottom + 16 + size.Height < h) { x = Math.Clamp(t.X, 12, w - size.Width - 12); y = t.Bottom + 16; }
-            else { x = Math.Clamp(t.X, 12, w - size.Width - 12); y = Math.Max(12, t.Y - size.Height - 16); }
+            if (t.Right + 16 + size.Width < w) { x = t.Right + 16; y = ClampY(t.Y + t.Height / 2 - size.Height / 2); }
+            else if (t.Bottom + 16 + size.Height < h) { x = ClampX(t.X); y = t.Bottom + 16; }
+            else { x = ClampX(t.X); y = ClampY(t.Y - size.Height - 16); }
         }
-        else { x = (w - size.Width) / 2; y = (h - size.Height) / 2; }
+        else { x = ClampX((w - size.Width) / 2); y = ClampY((h - size.Height) / 2); }
         card.HorizontalAlignment = HorizontalAlignment.Left; card.VerticalAlignment = VerticalAlignment.Top;
         card.Margin = new Thickness(x, y, 0, 0);
+        System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(card, true); // perto do topo, a faixa de arrastar engoliria os cliques
         TutorialLayer.Children.Add(card);
+        _tutorialNext?.Focus();
+        NavAnnounce(Translator.Tr(step.Title) + ". " + Translator.Tr(step.Description), important: true);
 
-        var slide = new TranslateTransform(0, 8);
-        card.RenderTransform = slide;
-        card.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
-        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = Motion.Ease });
-        if (animate) TutorialLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(250)));
+        RiseIn(card);
+        if (animate && AppearanceService.AnimationsEnabled) TutorialLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(250)));
     }
 
     private Border TutorialCard(TutorialStep step)
     {
         var total = _tutorialSteps!.Count;
         var panel = new StackPanel { Width = 340 };
-        var top = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-        var count = new TextBlock { Text = $"{_tutorialIndex + 1} / {total}", FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Tag = Translator.SystemDataTag };
-        count.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-        DockPanel.SetDock(count, Dock.Right); top.Children.Add(count);
-        var chip = IconChip(Glyphs.Lightning, "Accent", 30); chip.HorizontalAlignment = HorizontalAlignment.Left; top.Children.Add(chip);
-        panel.Children.Add(top);
-        var title = new TextBlock { Text = Translator.Tr(step.Title), FontSize = 14, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap };
-        title.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-        title.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
-        panel.Children.Add(title);
-        var text = new TextBlock { Text = Translator.Tr(step.Description), FontSize = 13, Margin = new Thickness(0, 6, 0, 14), TextWrapping = TextWrapping.Wrap, LineHeight = 19 };
-        text.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-        panel.Children.Add(text);
-
-        // Pontinhos de progresso
-        var dots = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
-        for (var i = 0; i < total; i++)
+        // Passo atual em traços da régua, com o número ao lado
+        if (total > 1)
         {
-            var dot = new Border { Width = i == _tutorialIndex ? 18 : 6, Height = 6, CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 0, 4, 0) };
-            dot.SetResourceReference(Border.BackgroundProperty, i == _tutorialIndex ? "AccentGradientBrush" : "BorderBrush");
-            dots.Children.Add(dot);
+            var top = new DockPanel { Margin = new Thickness(0, 0, 0, 16) };
+            var count = Text($"{_tutorialIndex + 1} / {total}", 12, "MutedBrush");
+            count.Tag = Translator.SystemDataTag;
+            count.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
+            DockPanel.SetDock(count, Dock.Right); top.Children.Add(count);
+            var ticks = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            for (var i = 0; i < total; i++)
+            {
+                var tick = new Border { Width = 2, Height = 12, Margin = new Thickness(0, 0, 6, 0) };
+                tick.SetResourceReference(Border.BackgroundProperty, i <= _tutorialIndex ? "AccentBrush" : "TrackBrush");
+                ticks.Children.Add(tick);
+            }
+            top.Children.Add(ticks);
+            panel.Children.Add(top);
         }
-        panel.Children.Add(dots);
+        panel.Children.Add(Text(Translator.Tr(step.Title), 16, "TextBrush", FontWeights.SemiBold, wrap: true));
+        var text = Text(Translator.Tr(step.Description), 13, "TextSecondaryBrush", wrap: true);
+        text.Margin = new Thickness(0, 6, 0, 20); text.LineHeight = 20;
+        panel.Children.Add(text);
 
         var buttons = new DockPanel();
         var last = _tutorialIndex == total - 1;
-        var next = IconButton(last ? Glyphs.Check : Glyphs.ChevronRight, last ? "Concluir" : "Próximo", primary: true);
+        var next = _tutorialNext = new Button { Content = Translator.Tr(last ? "Concluir" : "Próximo") };
+        next.SetResourceReference(StyleProperty, "PrimaryButton");
         next.Margin = new Thickness(0);
         next.Click += (_, _) => NextTutorialStep();
         DockPanel.SetDock(next, Dock.Right); buttons.Children.Add(next);
         if (_tutorialIndex > 0)
         {
-            var back = new Button { Content = Translator.Tr("Voltar"), Padding = new Thickness(12, 7, 12, 7), Margin = new Thickness(0, 0, 8, 0) };
+            var back = new Button { Content = Translator.Tr("Voltar"), Margin = new Thickness(0, 0, 8, 0) };
             back.SetResourceReference(StyleProperty, "GhostButton");
             back.Click += (_, _) => { if (_tutorialNavigating) return; _tutorialIndex--; GoToTutorialStep(); };
             DockPanel.SetDock(back, Dock.Right); buttons.Children.Add(back);
         }
         if (!last)
         {
-            var skip = new Button { Content = Translator.Tr("Pular tutorial"), Padding = new Thickness(0, 7, 12, 7), Margin = new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left };
+            var skip = new Button { Content = Translator.Tr("Pular tutorial"), Margin = new Thickness(-12, 0, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
             skip.SetResourceReference(StyleProperty, "GhostButton");
             skip.Click += (_, _) => EndTutorial(completed: false);
             buttons.Children.Add(skip);
         }
         panel.Children.Add(buttons);
 
-        var card = new Border { Child = panel, Padding = new Thickness(20, 18, 20, 18), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1) };
-        card.SetResourceReference(Border.BackgroundProperty, "PanelBrush");
-        card.SetResourceReference(Border.BorderBrushProperty, "CardHoverBorderBrush");
-        card.Effect = new DropShadowEffect { BlurRadius = 40, ShadowDepth = 10, Opacity = 0.55, Color = Colors.Black };
+        var card = new Border { Child = panel, Padding = new Thickness(20), BorderThickness = new Thickness(1) };
+        card.SetResourceReference(Border.CornerRadiusProperty, "CardRadius");
+        card.SetResourceReference(Border.BackgroundProperty, "CardElevatedBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
         return card;
     }
 
@@ -307,12 +316,15 @@ public partial class MainWindow
         GoToTutorialStep();
     }
 
-    /// <summary>Teclado durante o tutorial: Enter/→ avança, ← volta, Esc pula.</summary>
+    /// <summary>Teclado durante o tutorial: Enter/→ avança, ← volta, Esc pula; Tab e Espaço usam os botões do balão.</summary>
     private bool HandleTutorialKey(Key key)
     {
         if (_tutorialSteps is null) return false;
         switch (key)
         {
+            // Alt+F4 e afins são do Windows; Enter num botão focado (Voltar, Pular) é daquele botão
+            case Key.System: case Key.Tab: case Key.Space: return false;
+            case Key.Enter when Keyboard.FocusedElement is Button focused && focused != _tutorialNext && TutorialLayer.IsAncestorOf(focused): return false;
             case Key.Enter: case Key.Right: NextTutorialStep(); return true;
             case Key.Left when _tutorialIndex > 0 && !_tutorialNavigating: _tutorialIndex--; GoToTutorialStep(); return true;
             case Key.Escape: EndTutorial(completed: false); return true;

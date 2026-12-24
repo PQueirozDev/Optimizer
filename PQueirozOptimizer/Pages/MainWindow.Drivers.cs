@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using PQueirozOptimizer.Models;
 using PQueirozOptimizer.Services;
 
@@ -25,51 +24,32 @@ public partial class MainWindow
         if (_driverCategory != AllDriversCategory && !categories.Contains(_driverCategory)) _driverCategory = AllDriversCategory;
 
         var root = new StackPanel();
-        root.Children.Add(DriverCleanCard());
-        var subHeader = Label(!string.IsNullOrEmpty(_snapshot?.Graphics)
-            ? $"Placa de vídeo detectada: {_snapshot.Graphics} • Todos os drivers com links oficiais e opção de download."
-            : "Baixe e atualize os drivers essenciais de vídeo, chipset, rede e áudio para máxima taxa de quadros e menor latência.", 12.5, true);
-        subHeader.Margin = new Thickness(0, 0, 0, 14);
-        root.Children.Add(subHeader);
-
-        var filterBar = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
-        var searchField = new Grid { Width = 280, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
-        var searchBox = new TextBox { Text = _driverSearch, Height = 38 };
-        var placeholder = new TextBlock { Text = "Filtrar por nome, fabricante ou categoria…", IsHitTestVisible = false, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 13, Visibility = string.IsNullOrEmpty(_driverSearch) ? Visibility.Visible : Visibility.Collapsed };
-        placeholder.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-        searchField.Children.Add(searchBox); searchField.Children.Add(placeholder);
-        DockPanel.SetDock(searchField, Dock.Right);
-        filterBar.Children.Add(searchField);
-
-        var categoriesPanel = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
-        foreach (var category in categories.Prepend(AllDriversCategory))
+        // A abertura é o driver da placa deste PC; o resto são ferramentas, em lista
+        var lead = allDrivers.FirstOrDefault(d => d.Id == "gpu-official");
+        if (lead != null)
         {
-            var count = category == AllDriversCategory ? allDrivers.Count : allDrivers.Count(d => d.Category == category);
-            var pill = new Button { Content = $"{category} ({count})", Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 8), FontSize = 13 };
-            if (category == _driverCategory) Primary(pill);
-            else
-            {
-                pill.SetResourceReference(Button.BackgroundProperty, "CardBgBrush");
-                pill.SetResourceReference(Button.ForegroundProperty, "MutedBrush");
-                pill.SetResourceReference(Button.BorderBrushProperty, "BorderSubtleBrush");
-            }
-            pill.Click += (_, _) => { _driverCategory = category; ShowDrivers(); };
-            categoriesPanel.Children.Add(pill);
+            // Com o instalador já escolhido, a ação principal passa a ser a instalação limpa, logo abaixo
+            var (buttons, status, gauge) = DriverActions(lead, primary: _cleanInstaller is null);
+            var found = !string.IsNullOrEmpty(_snapshot?.Graphics) ? OptFmt("Placa de vídeo detectada: {0}.", _snapshot.Graphics) + " " : "";
+            root.Children.Add(Lead(lead.Name, found + lead.Description, null, buttons));
+            status.Margin = new Thickness(0, 8, 0, 0); root.Children.Add(status);
+            gauge.Margin = new Thickness(0, 8, 0, 0); root.Children.Add(gauge);
         }
-        filterBar.Children.Add(categoriesPanel);
-        root.Children.Add(filterBar);
+        AddDriverClean(root);
 
-        var cards = Responsive(new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -14, 0) }, 360, 2);
-        var emptyHost = new StackPanel();
-        root.Children.Add(cards);
-        root.Children.Add(emptyHost);
-        searchBox.TextChanged += (_, _) =>
+        root.Children.Add(OptGroupTitle("Ferramentas de driver", "Links oficiais de cada projeto."));
+        var tools = allDrivers.Where(d => d != lead).ToList();
+        var host = new StackPanel();
+        // Com poucos itens, filtro e busca só ocupariam espaço
+        if (tools.Count > 6)
         {
-            _driverSearch = searchBox.Text.Trim();
-            placeholder.Visibility = string.IsNullOrEmpty(searchBox.Text) ? Visibility.Visible : Visibility.Collapsed;
-            RenderDriverCards(cards, emptyHost, allDrivers);
-        };
-        RenderDriverCards(cards, emptyHost, allDrivers);
+            var chips = categories.Prepend(AllDriversCategory).Select(c => (c, $"{c} ({(c == AllDriversCategory ? tools.Count : tools.Count(d => d.Category == c))})"));
+            root.Children.Add(OptToolbar(OptChips(chips, _driverCategory, category => { _driverCategory = category; ShowDrivers(); }),
+                OptSearch(_driverSearch, "Filtrar por nome, fabricante ou categoria…", text => { _driverSearch = text.Trim(); RenderDrivers(host, tools); })));
+        }
+        else { _driverCategory = AllDriversCategory; _driverSearch = ""; }
+        root.Children.Add(host);
+        RenderDrivers(host, tools);
 
         ContentHost.Children.Clear();
         ContentHost.Children.Add(root);
@@ -86,11 +66,9 @@ public partial class MainWindow
         catch (Exception ex) { _log.Write("WARN", "Não foi possível detectar a placa de vídeo: " + ex.Message); }
     }
 
-    private void RenderDriverCards(UniformGrid cards, StackPanel emptyHost, List<DriverInfo> allDrivers)
+    private void RenderDrivers(StackPanel host, List<DriverInfo> allDrivers)
     {
-        cards.Children.Clear();
-        emptyHost.Children.Clear();
-
+        host.Children.Clear();
         var filtered = allDrivers.Where(d =>
             (_driverCategory == AllDriversCategory || d.Category == _driverCategory) &&
             (string.IsNullOrEmpty(_driverSearch)
@@ -101,91 +79,77 @@ public partial class MainWindow
 
         if (filtered.Count == 0)
         {
-            emptyHost.Children.Add(Label("Nenhum driver encontrado para os filtros selecionados.", 13, true));
+            host.Children.Add(HomeCard(EmptyState(Glyphs.Search, "Nada encontrado", "Nenhum driver encontrado para os filtros selecionados.")));
             return;
         }
-
-        foreach (var driver in filtered)
+        host.Children.Add(RowList(filtered.Select(driver =>
         {
-            var body = new DockPanel();
+            var (buttons, status, gauge) = DriverActions(driver, primary: false);
+            var row = BenchRow(null, driver.Name, driver.Description);
+            var texts = OptRowTexts(row);
+            // Fabricante e versão em texto; "recomendado" é a única diferença que merece selo
+            var source = Text($"{driver.Vendor} · {driver.Version}", 12, "MutedBrush", wrap: true); source.Margin = new Thickness(0, 4, 0, 0);
+            texts.Children.Add(source);
+            if (driver.IsRecommendedForCurrentHardware) { var pill = Pill("Recomendado para o seu PC", "Success"); pill.HorizontalAlignment = HorizontalAlignment.Left; pill.Margin = new Thickness(0, 8, 0, 0); texts.Children.Add(pill); }
+            var actions = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
+            foreach (var button in buttons) { button.Margin = new Thickness(0, 0, 8, 4); actions.Children.Add(button); }
+            texts.Children.Add(actions);
+            status.Margin = new Thickness(0, 4, 0, 0); texts.Children.Add(status);
+            gauge.Margin = new Thickness(0, 8, 0, 0); texts.Children.Add(gauge);
+            return row;
+        })));
+    }
 
-            var badges = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
-            foreach (var (badgeText, tone) in new[] { (driver.Vendor, "Accent"), (driver.Category, "Info") })
+    /// <summary>Ações de um driver (a primeira é a principal), a linha de estado e a régua do download.</summary>
+    private (Button[] Buttons, TextBlock Status, ProgressBar Gauge) DriverActions(DriverInfo driver, bool primary)
+    {
+        var file = _driverService.GetExistingInstallerPath(driver);
+        var status = Text(file is null ? "" : $"Instalador disponível: {Path.GetFileName(file)}", 13, "SuccessBrush", wrap: true);
+        status.Visibility = file is null ? Visibility.Collapsed : Visibility.Visible;
+        var gauge = Gauge(0); gauge.Visibility = Visibility.Collapsed;
+        var buttons = new List<Button>();
+        if (file != null)
+        {
+            var run = IconButton(Glyphs.Play, "Executar Instalador", primary);
+            run.Click += (_, _) =>
             {
-                var badge = Pill(badgeText, tone); badge.Margin = new Thickness(0, 0, 6, 6);
-                badges.Children.Add(badge);
-            }
-            if (driver.IsRecommendedForCurrentHardware)
-            {
-                var recommended = Pill("Recomendado para o seu PC", "Success"); recommended.Margin = new Thickness(0, 0, 6, 6);
-                badges.Children.Add(recommended);
-            }
-            DockPanel.SetDock(badges, Dock.Top);
-            body.Children.Add(badges);
-
-            var existingFile = _driverService.GetExistingInstallerPath(driver);
-            var buttons = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
-            var official = IconButton(Glyphs.Download, "Baixar (Site Oficial)", primary: existingFile is null);
-            official.Click += (_, _) => OpenUrl(driver.OfficialDownloadUrl);
-            buttons.Children.Add(official);
-            if (!string.IsNullOrEmpty(driver.SecondaryDownloadUrl))
-            {
-                var secondary = IconButton(Glyphs.Download, driver.SecondaryDownloadLabel ?? "Download Alternativo");
-                secondary.Click += (_, _) => OpenUrl(driver.SecondaryDownloadUrl);
-                buttons.Children.Add(secondary);
-            }
-
-            var status = Label(existingFile is null ? "Disponível para download oficial" : $"Instalador disponível: {Path.GetFileName(existingFile)}", 12, existingFile is null);
-            status.Margin = new Thickness(0, 12, 0, 0);
-            if (existingFile != null) status.SetResourceReference(TextBlock.ForegroundProperty, "SuccessBrush");
-            var progress = new ProgressBar { Height = 8, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
-
-            if (!string.IsNullOrEmpty(driver.DirectDownloadUrl))
-            {
-                var direct = IconButton(Glyphs.Download, "Download Direto");
-                direct.Click += async (_, _) => await DownloadDriverAsync(driver, direct, official, status, progress);
-                buttons.Children.Add(direct);
-            }
-            if (existingFile != null)
-            {
-                var run = IconButton(Glyphs.ChevronRight, "Executar Instalador", primary: true);
-                run.Click += (_, _) =>
-                {
-                    try { Process.Start(new ProcessStartInfo(existingFile) { UseShellExecute = true }); }
-                    catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-                    { Msg($"Falha ao iniciar o instalador: {ex.Message}", "Erro", MessageBoxButton.OK, MessageBoxImage.Error); }
-                };
-                buttons.Children.Add(run);
-                var folder = IconButton(Glyphs.Folder, "Abrir Pasta");
-                folder.Click += (_, _) => ShowInFolder(existingFile);
-                buttons.Children.Add(folder);
-            }
-            DockPanel.SetDock(buttons, Dock.Bottom);
-            body.Children.Add(buttons);
-
-            var text = new StackPanel();
-            var title = Label(driver.Name, 15); title.FontWeight = FontWeights.SemiBold; title.Margin = new Thickness(0, 0, 0, 2);
-            text.Children.Add(title);
-            var version = Label(driver.Version, 11.5, true); version.Margin = new Thickness(0, 0, 0, 8);
-            text.Children.Add(version);
-            var description = Label(driver.Description, 12, true); description.Margin = new Thickness(0); description.LineHeight = 18;
-            text.Children.Add(description);
-            text.Children.Add(status);
-            text.Children.Add(progress);
-            body.Children.Add(text);
-
-            var card = Surface(body); card.Margin = new Thickness(0, 0, 14, 14); card.Padding = new Thickness(20, 18, 20, 18);
-            if (driver.IsRecommendedForCurrentHardware) card.SetResourceReference(Border.BorderBrushProperty, "AccentSoftBrush");
-            cards.Children.Add(card);
+                try { Process.Start(new ProcessStartInfo(file) { UseShellExecute = true }); }
+                catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+                { Msg($"Falha ao iniciar o instalador: {ex.Message}", "Erro", MessageBoxButton.OK, MessageBoxImage.Error); }
+            };
+            buttons.Add(run);
         }
+        var official = IconButton(Glyphs.Download, "Baixar (Site Oficial)", primary && file is null);
+        official.Click += (_, _) => OpenUrl(driver.OfficialDownloadUrl);
+        buttons.Add(official);
+        if (!string.IsNullOrEmpty(driver.DirectDownloadUrl))
+        {
+            var direct = IconButton(Glyphs.Download, "Download Direto");
+            direct.Click += async (_, _) => await DownloadDriverAsync(driver, direct, official, status, gauge);
+            buttons.Add(direct);
+        }
+        if (!string.IsNullOrEmpty(driver.SecondaryDownloadUrl))
+        {
+            var secondary = IconButton(Glyphs.Download, driver.SecondaryDownloadLabel ?? "Download Alternativo");
+            secondary.Click += (_, _) => OpenUrl(driver.SecondaryDownloadUrl);
+            buttons.Add(secondary);
+        }
+        if (file != null)
+        {
+            var folder = GhostButton("Abrir Pasta", Glyphs.Folder);
+            folder.Click += (_, _) => ShowInFolder(file);
+            buttons.Add(folder);
+        }
+        return (buttons.ToArray(), status, gauge);
     }
 
     private async Task DownloadDriverAsync(DriverInfo driver, Button direct, Button official, TextBlock status, ProgressBar progressBar)
     {
-        direct.IsEnabled = false; official.IsEnabled = false;
+        SetBusy(direct, true); official.IsEnabled = false;
+        status.Visibility = Visibility.Visible;
         progressBar.Visibility = Visibility.Visible; progressBar.Value = 0;
         status.Text = "Iniciando download...";
-        status.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+        status.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
         var progress = new Progress<(long read, long total)>(p =>
         {
             if (p.total > 0)
@@ -214,7 +178,7 @@ public partial class MainWindow
             status.SetResourceReference(TextBlock.ForegroundProperty, "WarningBrush");
             OpenUrl(driver.OfficialDownloadUrl);
         }
-        finally { direct.IsEnabled = true; official.IsEnabled = true; }
+        finally { SetBusy(direct, false); official.IsEnabled = true; }
     }
     #endregion
 }

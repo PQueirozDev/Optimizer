@@ -27,17 +27,13 @@ public partial class MainWindow
         var root = new StackPanel();
         var settings = Customize.Settings;
 
-        // Aviso para reiniciar o Explorer: só aparece depois de mudar algo que precisa dele
-        var restartBar = new DockPanel();
-        var restart = IconButton(Glyphs.Refresh, "Reiniciar o Explorer", primary: true);
-        DockPanel.SetDock(restart, Dock.Right); restartBar.Children.Add(restart);
-        var restartIcon = GlyphIcon(Glyphs.Info, 14, "AccentBrush"); restartIcon.Margin = new Thickness(0, 0, 10, 0);
-        DockPanel.SetDock(restartIcon, Dock.Left); restartBar.Children.Add(restartIcon);
-        var restartText = Label("Algumas mudanças só aparecem depois de reiniciar o Explorer (a barra de tarefas some e volta; janelas de pastas abertas fecham).", 12.5, true);
-        restartText.Margin = new Thickness(0); restartText.VerticalAlignment = VerticalAlignment.Center;
-        restartBar.Children.Add(restartText);
+        // Aviso para reiniciar o Explorer: só aparece depois de mudar algo que precisa dele. Fica na barra fixa do rodapé,
+        // então aparece sem empurrar a lista que a pessoa está lendo
+        var restart = IconButton(Glyphs.Refresh, "Reiniciar o Explorer");
+        var restartCard = HomeCard(BenchRow(Glyphs.Info, "Reinicie o Explorer para ver tudo", "Algumas mudanças só aparecem depois de reiniciar o Explorer (a barra de tarefas some e volta; janelas de pastas abertas fecham).", restart));
+        restartCard.Padding = new Thickness(20, 0, 12, 0); restartCard.Margin = new Thickness(0, 8, 0, 0);
         // Um preset de efeitos visuais remonta a página: o aviso continua aparecendo até o Explorer reiniciar
-        var restartCard = Surface(restartBar); restartCard.Visibility = _explorerRestartPending ? Visibility.Visible : Visibility.Collapsed;
+        restartCard.Visibility = _explorerRestartPending ? Visibility.Visible : Visibility.Collapsed;
         restart.Click += (_, _) => { Customize.RestartExplorer(); _explorerRestartPending = false; restartCard.Visibility = Visibility.Collapsed; ShowToast("Personalizar Windows", "Explorer reiniciado: a barra de tarefas volta em alguns segundos."); };
 
         var switches = new List<(WindowsSetting Setting, CheckBox Check)>();
@@ -60,7 +56,7 @@ public partial class MainWindow
                 applying = true;
                 try { check.IsChecked = setting.Read(); }
                 finally { applying = false; }
-                if (setting.NeedsExplorerRestart) { _explorerRestartPending = true; if (restartCard.Visibility != Visibility.Visible) ShowKeepingScroll(restartCard); }
+                if (setting.NeedsExplorerRestart) { _explorerRestartPending = true; restartCard.Visibility = Visibility.Visible; }
             }
             catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException)
             {
@@ -80,56 +76,31 @@ public partial class MainWindow
             return true;
         }
 
-        // Cabeçalho com o botão de aplicar todos os recomendados
-        var head = new DockPanel();
+        // O que ainda está diferente do recomendado: conta na barra e marca só essas linhas
         var recommended = IconButton(Glyphs.Check, "Aplicar recomendados", primary: true);
-        recommended.VerticalAlignment = VerticalAlignment.Center; recommended.Margin = new Thickness(16, 0, 0, 0);
-        DockPanel.SetDock(recommended, Dock.Right); head.Children.Add(recommended);
-        head.Children.Add(SectionHeader("Ajustes do dia a dia, aplicados na hora",
-            "Cada interruptor mostra como o Windows está agora. As mudanças não passam pela revisão de otimizações: para voltar, é só desligar de novo. As marcadas como recomendadas deixam o Windows mais prático e melhor para jogos."));
-        var headCard = Surface(head); headCard.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, "HeroBrush");
-        root.Children.Add(headCard);
-        root.Children.Add(restartCard);
-
-        // Busca: são dezenas de opções, em vez de rolar a página toda
-        var searchField = new Grid { Margin = new Thickness(0, 0, 0, 14) };
-        var searchBox = new TextBox { Text = _customizeSearch, Height = 40, Padding = new Thickness(14, 0, 14, 0), VerticalContentAlignment = VerticalAlignment.Center };
-        System.Windows.Automation.AutomationProperties.SetName(searchBox, Translator.Tr("Buscar uma opção"));
-        var searchHint = new TextBlock { Text = "Buscar uma opção: barra de tarefas, mouse, drivers…", IsHitTestVisible = false, Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 13 };
-        searchHint.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-        searchField.Children.Add(searchBox); searchField.Children.Add(searchHint);
-        root.Children.Add(searchField);
-        var noResults = Label("Nenhuma opção encontrada. Tente outra palavra.", 13, true);
-        noResults.Margin = new Thickness(4, 6, 0, 14);
-        root.Children.Add(noResults);
-        var groups = new List<(FrameworkElement Card, List<(FrameworkElement Row, string Text)> Rows)>();
-        void Filter()
+        var summary = Text("", 14, "TextBrush", FontWeights.Medium, wrap: true); summary.VerticalAlignment = VerticalAlignment.Center;
+        void RefreshSummary()
         {
-            _customizeSearch = searchBox.Text;
-            searchHint.Visibility = searchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            var any = false;
-            foreach (var (card, rows) in groups)
-            {
-                var visible = false;
-                foreach (var (row, text) in rows)
-                {
-                    var match = MatchesSearch(text, _customizeSearch);
-                    row.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
-                    visible |= match;
-                }
-                card.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-                any |= visible;
-            }
-            noResults.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+            var different = switches.Count(s => s.Setting.Recommended is { } rec && s.Check.IsChecked != rec);
+            summary.Text = different == 0 ? "Tudo já está como recomendado." : OptFmt("Fora do recomendado: {0} de {1}", different, switches.Count(s => s.Setting.Recommended != null));
+            recommended.IsEnabled = different > 0;
         }
-        searchBox.TextChanged += (_, _) => Filter();
+
+        var groups = new List<OptListGroup>();
+        var noResults = Text("Nenhuma opção encontrada. Tente outra palavra.", 13, "MutedBrush", wrap: true);
+        noResults.Margin = new Thickness(0, 12, 0, 12);
+        void Filter(string query)
+        {
+            _customizeSearch = query;
+            noResults.Visibility = OptFilter(groups, query) == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+        root.Children.Add(OptToolbar(SectionHeader("Ajustes do dia a dia, aplicados na hora", "Cada interruptor mostra como o Windows está agora. Para voltar, é só trocar de novo."),
+            OptSearch(_customizeSearch, "Barra de tarefas, mouse, drivers…", Filter)));
+        root.Children.Add(noResults);
 
         foreach (var group in settings.GroupBy(s => s.Category))
         {
-            var rows = new List<(FrameworkElement Row, string Text)>();
-            var panel = new StackPanel();
-            if (group.Key == WindowsCustomizeService.VisualEffectsCategory) panel.Children.Add(VisualEffectsHeader());
-            else panel.Children.Add(SectionHeader(group.Key));
+            var rows = new List<(UIElement Row, string Text)>();
             foreach (var setting in group)
             {
                 bool current;
@@ -137,29 +108,34 @@ public partial class MainWindow
                 catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException) { current = false; }
                 var check = new CheckBox { IsChecked = current, Content = "" };
                 check.SetResourceReference(StyleProperty, "SwitchCheckBox");
-                check.Checked += (_, _) => { if (!applying) _ = Set(setting, check, true); };
-                check.Unchecked += (_, _) => { if (!applying) _ = Set(setting, check, false); };
-                switches.Add((setting, check));
-
-                var control = new StackPanel { Orientation = Orientation.Horizontal };
-                if (setting.Recommended is { } rec)
+                var right = new List<FrameworkElement>();
+                Border? pill = null;
+                if (setting.Recommended is { } rec) { pill = Pill(rec ? "Recomendado: ligado" : "Recomendado: desligado", "Accent"); right.Add(pill); }
+                right.Add(check);
+                void Changed()
                 {
-                    var pill = Pill(rec ? "Recomendado: ligado" : "Recomendado: desligado", "Accent");
-                    pill.Margin = new Thickness(0, 0, 12, 0);
-                    control.Children.Add(pill);
+                    if (pill != null) pill.Visibility = check.IsChecked == setting.Recommended ? Visibility.Collapsed : Visibility.Visible;
+                    RefreshSummary();
                 }
-                control.Children.Add(check);
-                var row = SettingRow(setting.Title, setting.Description, control);
-                panel.Children.Add(row);
+                check.Checked += (_, _) => { Changed(); if (!applying) _ = Set(setting, check, true); };
+                check.Unchecked += (_, _) => { Changed(); if (!applying) _ = Set(setting, check, false); };
+                switches.Add((setting, check));
+                Changed();
+                System.Windows.Automation.AutomationProperties.SetName(check, Tr(setting.Title));
+                var row = BenchRow(null, setting.Title, setting.Description, right.ToArray());
                 // Acha pelo texto em português e pelo traduzido, que é o que aparece na tela em inglês
                 rows.Add((row, string.Join(' ', group.Key, setting.Title, setting.Description, Translator.Tr(group.Key), Translator.Tr(setting.Title), Translator.Tr(setting.Description))));
             }
-            var groupCard = Surface(panel);
-            groups.Add((groupCard, rows));
-            root.Children.Add(groupCard);
+            var section = OptGroup(group.Key == WindowsCustomizeService.VisualEffectsCategory ? VisualEffectsHeader() : OptGroupTitle(group.Key), rows);
+            groups.Add(section);
+            root.Children.Add(section.Title); root.Children.Add(section.Body);
         }
-
-        Filter();
+        Filter(_customizeSearch);
+        RefreshSummary();
+        var bottom = new StackPanel();
+        bottom.Children.Add(restartCard);
+        bottom.Children.Add(ActionBar(summary, recommended));
+        root.Children.Add(OptPin(bottom));
 
         // Voltar ao app (depois de mexer nas Configurações do Windows, por exemplo) relê cada interruptor no lugar,
         // sem redesenhar a página nem perder a rolagem; o que está gravando agora fica como está
@@ -185,11 +161,12 @@ public partial class MainWindow
 
         recommended.Click += async (_, _) =>
         {
+            if (_operationRunning || PendingSystemMutations > 0) { OperationStatus.Text = "Aguarde a operação em andamento."; return; }
             var pending = switches.Where(s => s.Setting.Recommended is { } rec && s.Check.IsChecked != rec).ToList();
             if (pending.Count == 0) { ShowToast("Personalizar Windows", "Tudo já está como recomendado."); return; }
             var list = string.Join("\n", pending.Select(p => $"• {p.Setting.Title}: {(p.Setting.Recommended == true ? "ligar" : "desligar")}"));
             if (Msg($"Estas opções vão mudar:\n\n{list}\n\nContinuar?", "Aplicar recomendados", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-            recommended.IsHitTestVisible = false;
+            SetBusy(recommended, true);
             var success = 0;
             try
             {
@@ -201,7 +178,7 @@ public partial class MainWindow
                     if (await Set(setting, check, setting.Recommended!.Value)) success++;
                 }
             }
-            finally { recommended.IsHitTestVisible = true; }
+            finally { SetBusy(recommended, false); RefreshSummary(); }
             ShowToast("Personalizar Windows", $"{success} de {pending.Count} opções ajustadas para o recomendado.",
                 success == pending.Count ? "Success" : "Warning");
         };
@@ -216,18 +193,16 @@ public partial class MainWindow
     /// </summary>
     private FrameworkElement VisualEffectsHeader()
     {
-        var head = new DockPanel();
-        var buttons = new WrapPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
-        var performance = IconButton(Glyphs.Lightning, "Melhor desempenho", primary: true);
+        var head = new StackPanel();
+        var buttons = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
+        var performance = IconButton(Glyphs.Lightning, "Melhor desempenho");
         var appearance = IconButton(Glyphs.Personalize, "Melhor aparência");
-        appearance.Margin = new Thickness(8, 0, 0, 0);
-        var system = IconButton(Glyphs.OpenInNew, "Abrir no Windows");
-        system.Margin = new Thickness(8, 0, 0, 0);
+        var system = GhostButton("Abrir no Windows", Glyphs.OpenInNew);
         system.Click += (_, _) => { try { Process.Start(new ProcessStartInfo("SystemPropertiesPerformance.exe") { UseShellExecute = true }); } catch (System.ComponentModel.Win32Exception ex) { ShowToast("Não foi possível abrir", ex.Message, "Danger"); } };
-        buttons.Children.Add(performance); buttons.Children.Add(appearance); buttons.Children.Add(system);
-        DockPanel.SetDock(buttons, Dock.Right); head.Children.Add(buttons);
-        head.Children.Add(SectionHeader(WindowsCustomizeService.VisualEffectsCategory,
+        foreach (var button in new[] { performance, appearance, system }) { button.Margin = new Thickness(0, 0, 8, 4); buttons.Children.Add(button); }
+        head.Children.Add(OptGroupTitle(WindowsCustomizeService.VisualEffectsCategory,
             "As Opções de desempenho do Windows, direto aqui. \"Melhor desempenho\" desliga todas as animações e sombras; cada interruptor ajusta um efeito sozinho."));
+        head.Children.Add(buttons);
 
         async void Preset(bool best)
         {

@@ -14,48 +14,45 @@ public partial class MainWindow
     private BiosService? _bios;
     private BiosService Bios => _bios ??= new BiosService(_log);
 
+    // Atualiza botões e contagens da página quando um valor muda, sem redesenhar a lista
+    private Action? _biosChangedUi;
+
     private Border BiosEditorCard()
     {
+        _biosChangedUi = null;
+        var root = new StackPanel();
         var panel = new StackPanel();
         var tool = BiosService.ToolPath();
-        panel.Children.Add(FeatureHeader(Glyphs.Chip, "Accent", "Editor de BIOS (SCEWIN)",
+        panel.Children.Add(GamesHead("Editor de BIOS (SCEWIN)",
             "Lê e grava as configurações da BIOS pelo Windows com o SCEWIN, a ferramenta oficial da AMI. A primeira leitura é guardada como cópia original e só os itens que você alterar são gravados. Funciona em placas com BIOS AMI (ASUS, MSI, Gigabyte, ASRock e a maioria das outras).",
-            tool is null ? "SCEWIN não configurado" : _biosSettings is null ? "Pronto para ler" : $"{_biosSettings.Count} configurações", tool is null ? "Warning" : "Success"));
+            Pill(tool is null ? "SCEWIN não configurado" : _biosSettings is null ? "Pronto para ler" : $"{_biosSettings.Count} configurações", tool is null ? "Warning" : "Success")));
 
         // Placa-mãe e processador detectados (como no Paragon), aviso de notebook e passos da fabricante
         var board = BiosService.ReadBoard();
-        var hardware = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3, Margin = new Thickness(0, 16, -10, 0) };
-        foreach (var (label, value) in new[] { ("PLACA-MÃE", $"{board.Manufacturer} {board.Model}".Trim()), ("PROCESSADOR", board.Cpu), ("VERSÃO DA BIOS", board.BiosVersion) })
-        {
-            var cell = new StackPanel();
-            var l = new TextBlock { Text = label, FontSize = 12, FontWeight = FontWeights.SemiBold };
-            l.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-            var v = new TextBlock { Text = string.IsNullOrWhiteSpace(value) ? "Não identificado" : value, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 3, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, Tag = string.IsNullOrWhiteSpace(value) ? null : Translator.SystemDataTag };
-            v.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-            cell.Children.Add(l); cell.Children.Add(v);
-            var box = ListRow(cell); box.Margin = new Thickness(0, 0, 10, 0);
-            hardware.Children.Add(box);
-        }
+        var hardware = HomeGrid(180);
+        hardware.AllowedColumns = null; hardware.MaxColumns = 3; hardware.ColumnGap = 24; hardware.Margin = new Thickness(0, 16, 0, 0);
+        foreach (var (label, value) in new[] { ("Placa-mãe", $"{board.Manufacturer} {board.Model}".Trim()), ("Processador", board.Cpu), ("Versão da BIOS", board.BiosVersion) })
+            hardware.Children.Add(AdvisorFact(label, string.IsNullOrWhiteSpace(value) ? null : value, null));
         panel.Children.Add(hardware);
+        panel.Children.Add(Notice("Mude apenas o que você conhece. Se o PC não iniciar depois de gravar, limpe a CMOS (botão Clear CMOS ou retirando a bateria da placa-mãe por alguns minutos) para voltar ao padrão de fábrica.", "Warning"));
         if (PowerModeService.GetSource().HasBattery)
             panel.Children.Add(Notice("Notebook detectado: os ajustes de BIOS são pensados para desktops. Em notebooks a fabricante costuma travar a BIOS, e mudanças de energia podem reduzir a bateria e aumentar a temperatura.", "Warning"));
         if (BiosService.ManufacturerInstructions(board) is { } instructions)
         {
-            var steps = new StackPanel();
-            var title = Label(instructions.Title, 13); title.FontWeight = FontWeights.SemiBold; title.Margin = new Thickness(0, 0, 0, 6);
+            var steps = new StackPanel { Margin = new Thickness(0, 16, 0, 0) };
+            var title = Text(instructions.Title, 14, "TextBrush", FontWeights.SemiBold, wrap: true); title.Margin = new Thickness(0, 0, 0, 6);
             steps.Children.Add(title);
             for (var i = 0; i < instructions.Steps.Length; i++)
             {
-                var step = Label($"{i + 1}. {instructions.Steps[i]}", 12); step.Margin = new Thickness(0, 0, 0, 3);
+                var step = Text($"{i + 1}. {instructions.Steps[i]}", 13, "TextSecondaryBrush", wrap: true); step.Margin = new Thickness(0, 0, 0, 4);
                 steps.Children.Add(step);
             }
-            var box = new Border { Child = steps, Padding = new Thickness(14, 12, 14, 12), CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 12, 0, 0) };
-            box.SetResourceReference(Border.BackgroundProperty, "InfoSoftBrush");
-            panel.Children.Add(box);
+            panel.Children.Add(steps);
         }
 
-        var actions = new WrapPanel { Margin = new Thickness(0, 16, 0, 0) };
-        var choose = IconButton(Glyphs.Folder, tool is null ? "Escolher SCEWIN_64.exe" : "Trocar SCEWIN", primary: tool is null);
+        var actions = new WrapPanel { Margin = new Thickness(0, 16, 0, -8) };
+        void Act(Button button) { button.Margin = new Thickness(0, 0, 8, 8); actions.Children.Add(button); }
+        var choose = tool is null ? IconButton(Glyphs.Folder, "Escolher SCEWIN_64.exe", primary: true) : GhostButton("Trocar SCEWIN", Glyphs.Folder);
         choose.Click += (_, _) =>
         {
             var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "SCEWIN (SCEWIN_64.exe)|SCEWIN*.exe", Title = "Escolha o SCEWIN_64.exe (deixe o amifldrv64.sys na mesma pasta)" };
@@ -63,19 +60,20 @@ public partial class MainWindow
             try { BiosService.SetToolPath(dialog.FileName); ShowBios(); }
             catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException) { ShowToast("SCEWIN", ex.Message, "Danger"); }
         };
-        actions.Children.Add(choose);
         if (tool != null)
         {
             var read = IconButton(Glyphs.Download, _biosSettings is null ? "Ler configurações da BIOS" : "Ler de novo", primary: _biosSettings is null);
             read.Click += async (_, _) =>
             {
-                await ExecuteTrackedAsync("Lendo a BIOS pelo SCEWIN", async _ => _biosSettings = await Bios.ExportAsync());
+                SetBusy(read, true);
+                try { await ExecuteTrackedAsync("Lendo a BIOS pelo SCEWIN", async _ => _biosSettings = await Bios.ExportAsync()); }
+                finally { SetBusy(read, false); }
                 if (_currentPage == "bios") ShowBios();
             };
-            actions.Children.Add(read);
+            Act(read);
             if (File.Exists(BiosService.OriginalPath))
             {
-                var restore = IconButton(Glyphs.Undo, "Restaurar original");
+                var restore = DangerButton(Glyphs.Undo, "Restaurar original");
                 restore.Click += async (_, _) =>
                 {
                     if (Msg("Gravar de volta na BIOS a cópia original feita na primeira leitura? Vale após reiniciar.", "Restaurar BIOS", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
@@ -83,83 +81,44 @@ public partial class MainWindow
                     _biosSettings = null;
                     OfferRestart();
                 };
-                actions.Children.Add(restore);
+                Act(restore);
             }
         }
+        Act(choose);
         panel.Children.Add(actions);
-
-        var warning = new Border { Padding = new Thickness(14, 10, 14, 10), CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 14, 0, 0) };
-        warning.SetResourceReference(Border.BackgroundProperty, "WarningSoftBrush");
-        var warningText = Label("Mude apenas o que você conhece. Se o PC não iniciar depois de gravar, limpe a CMOS (botão Clear CMOS ou retirando a bateria da placa-mãe por alguns minutos) para voltar ao padrão de fábrica.", 12);
-        warningText.Margin = new Thickness(0); warningText.SetResourceReference(TextBlock.ForegroundProperty, "WarningBrush");
-        warning.Child = warningText;
-        panel.Children.Add(warning);
+        var card = Surface(panel); card.Margin = new Thickness(0, 0, 0, _biosSettings is null ? 0 : AppearanceService.Space(24));
+        root.Children.Add(card);
 
         if (_biosSettings != null)
         {
-            panel.Children.Add(Mark(BiosGroupsPanel(), "bios.groups"));
-            panel.Children.Add(BiosSettingsList());
+            root.Children.Add(Mark(BiosGroupsPanel(), "bios.groups"));
+            root.Children.Add(BiosSettingsList());
+            ShowBiosChangedCount(status: false);
         }
-        return Surface(panel);
+        return new Border { Child = root };
+    }
+
+    /// <summary>Só um botão principal por vez: marcar os grupos enquanto nada mudou, gravar depois disso.</summary>
+    private void BiosPrimary(Button button, bool primary)
+    {
+        if (primary) Primary(button);
+        else button.SetResourceReference(StyleProperty, "SecondaryButton");
     }
 
     private UIElement BiosSettingsList()
     {
         var settings = _biosSettings!;
-        var host = new StackPanel { Margin = new Thickness(0, 18, 0, 0) };
+        var host = GamesSection(GroupTitle("Todas as configurações"));
 
-        var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-        var searchField = new Grid { Width = 280, Margin = new Thickness(12, 0, 0, 0) };
-        var search = new TextBox { Text = _biosSearch, Height = 38 };
-        var placeholder = new TextBlock { Text = "Buscar configuração…", IsHitTestVisible = false, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 13, Visibility = _biosSearch.Length == 0 ? Visibility.Visible : Visibility.Collapsed };
-        placeholder.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-        searchField.Children.Add(search); searchField.Children.Add(placeholder);
-        DockPanel.SetDock(searchField, Dock.Right); bar.Children.Add(searchField);
-        var filters = new WrapPanel();
-        foreach (var (id, title) in new[] { ("recomendados", "Recomendados"), ("alterados", "Alterados"), ("todos", "Todas") })
-        {
-            var count = id switch { "recomendados" => settings.Count(s => BiosService.RecommendationFor(s) != null), "alterados" => settings.Count(s => s.Changed), _ => settings.Count };
-            var pill = new Button { Content = $"{title}  {count}", Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 0), FontSize = 13 };
-            if (_biosFilter == id) Primary(pill);
-            pill.Click += (_, _) => { _biosFilter = id; ShowBios(); };
-            filters.Children.Add(pill);
-        }
-        bar.Children.Add(filters);
-        host.Children.Add(bar);
-
-        var list = new StackPanel();
-        host.Children.Add(list);
-        void Render()
-        {
-            list.Children.Clear();
-            var query = _biosSearch.Trim();
-            var visible = settings.Where(s => _biosFilter switch { "recomendados" => BiosService.RecommendationFor(s) != null, "alterados" => s.Changed, _ => true })
-                .Where(s => query.Length == 0 || s.Question.Contains(query, StringComparison.OrdinalIgnoreCase) || s.Help.Contains(query, StringComparison.OrdinalIgnoreCase))
-                .ToList();
-            if (visible.Count == 0) list.Children.Add(Label(_biosFilter == "recomendados" ? "Nenhuma das configurações recomendadas existe nesta BIOS." : "Nada encontrado.", 12.5, true));
-            // A BIOS pode ter mais de mil itens: mostra os primeiros e pede para refinar a busca
-            foreach (var s in visible.Take(120)) list.Children.Add(BiosRow(s));
-            if (visible.Count > 120) list.Children.Add(Label($"Mostrando 120 de {visible.Count}. Refine a busca para ver as outras.", 12, true));
-        }
-        search.TextChanged += (_, _) =>
-        {
-            _biosSearch = search.Text;
-            placeholder.Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            Render();
-        };
-        Render();
-
-        var changed = settings.Count(s => s.Changed);
         var recommend = IconButton(Glyphs.Lightning, "Aplicar recomendados");
         recommend.Click += (_, _) =>
         {
             var n = BiosService.ApplyRecommendations(settings);
             ShowToast("BIOS", n == 0 ? "As recomendações já estão aplicadas (ou não existem nesta BIOS)." : $"{n} configuração(ões) marcadas. Revise e grave.", n == 0 ? "Info" : "Success");
             _biosFilter = "alterados";
-            ShowBios();
+            KeepScroll(ShowBios);
         };
-        var write = IconButton(Glyphs.Check, changed == 0 ? "Gravar alterações" : $"Gravar {changed} alteração(ões)", primary: changed > 0);
-        write.IsEnabled = changed > 0;
+        var write = IconButton(Glyphs.Check, "Gravar alterações");
         write.Click += async (_, _) =>
         {
             var lines = string.Join("\n", settings.Where(s => s.Changed).Select(s => $"• {s.Question}: {s.SelectedLabel}"));
@@ -168,71 +127,112 @@ public partial class MainWindow
             _biosSettings = null;
             OfferRestart();
         };
-        var summary = Label(changed == 0 ? "Altere uma opção para gravá-la." : "Só os itens alterados serão gravados.", 12, true);
-        summary.Margin = new Thickness(0); summary.VerticalAlignment = VerticalAlignment.Center;
-        host.Children.Add(ActionBar(summary, recommend, write));
+        var summary = Text("", 13, "TextSecondaryBrush", wrap: true); summary.VerticalAlignment = VerticalAlignment.Center;
+        var bar = ActionBar(summary, recommend, write); bar.Margin = new Thickness(0, 0, 0, 12);
+        host.Children.Add(bar);
+
+        var filters = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+        void Filters()
+        {
+            filters.Children.Clear();
+            foreach (var (id, title) in new[] { ("recomendados", "Recomendados"), ("alterados", "Alterados"), ("todos", "Todas") })
+            {
+                var count = id switch { "recomendados" => settings.Count(s => BiosService.RecommendationFor(s) != null), "alterados" => settings.Count(s => s.Changed), _ => settings.Count };
+                filters.Children.Add(GamesChip($"{Tr(title)} · {count}", _biosFilter == id, () => { _biosFilter = id; KeepScroll(ShowBios); }));
+            }
+        }
+        _biosChangedUi += () =>
+        {
+            var changed = settings.Count(s => s.Changed);
+            ((TextBlock)((StackPanel)write.Content).Children[1]).Text = changed == 0 ? L("Gravar alterações", "Write changes") : L($"Gravar {changed} alteração(ões)", $"Write {changed} change(s)");
+            write.IsEnabled = changed > 0;
+            BiosPrimary(write, changed > 0);
+            summary.Text = changed == 0 ? Tr("Altere uma opção para gravá-la.") : Tr("Só os itens alterados serão gravados.");
+            Filters();
+        };
+        var list = new StackPanel();
+        var search = GamesSearch(_biosSearch, "Buscar configuração…", text => { _biosSearch = text; Render(); });
+        search.Width = 260; search.HorizontalAlignment = HorizontalAlignment.Left;
+        var tools = GamesSplit(filters, search, 620, 12, 0, 8); tools.Margin = new Thickness(0, 0, 0, 12);
+        host.Children.Add(tools);
+
+        host.Children.Add(list);
+        void Render()
+        {
+            list.Children.Clear();
+            var query = _biosSearch.Trim();
+            var visible = settings.Where(s => _biosFilter switch { "recomendados" => BiosService.RecommendationFor(s) != null, "alterados" => s.Changed, _ => true })
+                .Where(s => query.Length == 0 || s.Question.Contains(query, StringComparison.OrdinalIgnoreCase) || s.Help.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (visible.Count == 0) { list.Children.Add(RowList(new UIElement[] { BenchRow(null, _biosFilter == "recomendados" ? "Nenhuma das configurações recomendadas existe nesta BIOS." : "Nada encontrado.", null) })); return; }
+            // A BIOS pode ter mais de mil itens: mostra os primeiros e pede para refinar a busca
+            list.Children.Add(RowList(visible.Take(120).Select(s => (UIElement)BiosRow(s))));
+            if (visible.Count > 120) { var more = Text($"Mostrando 120 de {visible.Count}. Refine a busca para ver as outras.", 13, "MutedBrush", wrap: true); more.Margin = new Thickness(0, 12, 0, 0); list.Children.Add(more); }
+        }
+        Render();
         return host;
     }
 
-    private Border BiosRow(BiosSetting s)
+    /// <summary>Uma configuração da BIOS: nome e motivo à esquerda, o valor à direita; "Alterado" aparece assim que muda.</summary>
+    private Grid BiosRow(BiosSetting s)
     {
-        var row = new DockPanel();
+        var recommendation = BiosService.RecommendationFor(s);
+        var changed = Pill("Alterado", "Warning");
+        void Sync() => changed.Visibility = s.Changed ? Visibility.Visible : Visibility.Collapsed;
         FrameworkElement editor;
         if (s.Options.Count > 0)
         {
-            var combo = new ComboBox { Width = 220, VerticalAlignment = VerticalAlignment.Center };
+            var combo = new ComboBox { Width = 200 };
             foreach (var o in s.Options) combo.Items.Add(new TextBlock { Text = o.Label, Tag = Translator.SystemDataTag });
             combo.SelectedIndex = s.SelectedIndex;
-            combo.SelectionChanged += (_, _) => { s.SelectedIndex = combo.SelectedIndex; ShowBiosChangedCount(); };
+            combo.SelectionChanged += (_, _) => { s.SelectedIndex = combo.SelectedIndex; Sync(); ShowBiosChangedCount(); };
             editor = combo;
         }
         else
         {
-            var box = new TextBox { Width = 120, Text = s.NumericValue ?? "", VerticalAlignment = VerticalAlignment.Center };
-            box.TextChanged += (_, _) => { s.NumericValue = box.Text.Trim(); ShowBiosChangedCount(); };
+            var box = new TextBox { Width = 120, Text = s.NumericValue ?? "" };
+            box.TextChanged += (_, _) => { s.NumericValue = box.Text.Trim(); Sync(); ShowBiosChangedCount(); };
             editor = box;
         }
-        DockPanel.SetDock(editor, Dock.Right); row.Children.Add(editor);
-        var text = new StackPanel { Margin = new Thickness(0, 0, 16, 0) };
-        var titleRow = new StackPanel { Orientation = Orientation.Horizontal };
-        var title = Label(s.Question, 13); title.FontWeight = FontWeights.SemiBold; title.Margin = new Thickness(0); title.Tag = Translator.SystemDataTag;
-        titleRow.Children.Add(title);
-        if (BiosService.RecommendationFor(s) is { } r)
+        System.Windows.Automation.AutomationProperties.SetName(editor, s.Question);
+        Sync();
+        var side = new List<FrameworkElement> { changed };
+        // No filtro "Recomendados" todas são: o selo só ajuda nas outras listas
+        if (recommendation != null && _biosFilter != "recomendados") side.Add(Pill("Recomendado", "Success"));
+        side.Add(editor);
+        var help = recommendation?.Why ?? s.Help;
+        var row = GamesData(BenchRow(null, s.Question, help, side.ToArray()), detailToo: recommendation is null);
+        if (row.Children.OfType<StackPanel>().First().Children.OfType<TextBlock>().Skip(1).FirstOrDefault() is { } text)
         {
-            var pill = Pill("Recomendado", "Success"); pill.Margin = new Thickness(10, 0, 0, 0); pill.ToolTip = r.Why;
-            titleRow.Children.Add(pill);
+            // Ajuda longa da BIOS: duas linhas aqui, o texto inteiro na dica
+            text.MaxHeight = 36; text.TextTrimming = TextTrimming.CharacterEllipsis; text.ToolTip = help;
         }
-        text.Children.Add(titleRow);
-        var help = BiosService.RecommendationFor(s)?.Why ?? s.Help;
-        if (!string.IsNullOrWhiteSpace(help))
-        {
-            var h = Label(help, 11.5, true); h.Margin = new Thickness(0, 2, 0, 0); h.MaxHeight = 34; h.TextTrimming = TextTrimming.CharacterEllipsis;
-            if (BiosService.RecommendationFor(s) is null) h.Tag = Translator.SystemDataTag;
-            text.Children.Add(h);
-        }
-        row.Children.Add(text);
-        var border = new Border { Child = row, Padding = new Thickness(16, 12, 16, 12), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 8) };
-        border.SetResourceReference(Border.BackgroundProperty, "PanelBrush");
-        border.SetResourceReference(Border.BorderBrushProperty, s.Changed ? "AccentBrush" : "BorderSubtleBrush");
-        return border;
+        return row;
     }
 
+    /// <summary>Aviso em bloco: ícone no tom do estado e texto na cor normal, legível nos dois temas.</summary>
     private Border Notice(string text, string tone)
     {
-        var label = Label(text, 12); label.Margin = new Thickness(0); label.SetResourceReference(TextBlock.ForegroundProperty, tone + "Brush");
-        var box = new Border { Child = label, Padding = new Thickness(14, 10, 14, 10), CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 12, 0, 0) };
+        var dock = new DockPanel();
+        var icon = GlyphIcon(tone switch { "Success" => Glyphs.Check, "Info" => Glyphs.Info, _ => Glyphs.Warning }, 16, tone + "Brush");
+        icon.VerticalAlignment = VerticalAlignment.Top; icon.Margin = new Thickness(0, 1, 10, 0);
+        dock.Children.Add(icon);
+        var label = Text(text, 13, "TextBrush", wrap: true); label.LineHeight = 19;
+        dock.Children.Add(label);
+        var box = new Border { Child = dock, Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 12, 0, 0) };
+        box.SetResourceReference(Border.CornerRadiusProperty, "InsetRadius");
         box.SetResourceReference(Border.BackgroundProperty, tone + "SoftBrush");
         return box;
     }
 
     private readonly HashSet<string> _biosGroupsSelected = BiosService.Groups.Where(g => g.Default).Select(g => g.Id).ToHashSet();
 
-    /// <summary>Grupos de BIOS: "Vai modificar / Não vai modificar", com o valor atual e o novo de cada item encontrado.</summary>
+    /// <summary>Grupos de BIOS: ligado = o app vai modificar, com o valor atual e o novo de cada item encontrado.</summary>
     private StackPanel BiosGroupsPanel()
     {
         var settings = _biosSettings!;
-        var host = new StackPanel { Margin = new Thickness(0, 18, 0, 0) };
-        host.Children.Add(SectionHeader("Grupos de ajustes", "Escolha o que o app vai modificar. Grupos que não existem nesta BIOS aparecem desativados.", "bios-groups"));
+        var host = GamesSection(SectionHeader("Grupos de ajustes", "Escolha o que o app vai modificar. Grupos que não existem nesta BIOS aparecem desativados.", "bios-groups"));
+        var rows = new List<UIElement>();
         foreach (var group in BiosService.Groups)
         {
             var matches = BiosService.GroupMatches(settings, group);
@@ -240,28 +240,33 @@ public partial class MainWindow
             var check = new CheckBox { IsChecked = matches.Count > 0 && _biosGroupsSelected.Contains(group.Id), IsEnabled = matches.Count > 0 };
             var detail = group.Description + (matches.Count == 0 ? "\nNão encontrado nesta BIOS." :
                 "\n" + string.Join("\n", matches.Select(m => $"• {m.Setting.Question}: {m.Setting.SelectedLabel} → {m.Setting.Options[m.Target].Label}")));
-            var (pill, tone) = matches.Count == 0 ? ("Indisponível", "Warning") : pending == 0 ? ("Já aplicado", "Success") : check.IsChecked == true ? ("Vai modificar", "Accent") : ("Não vai modificar", "Info");
-            var row = ChoiceRow(check, group.Title, detail, pill, tone);
+            // Selo só para o que foge do normal; ligado ou desligado já está no interruptor
+            var badge = matches.Count == 0 ? Pill("Indisponível", "Muted") : pending == 0 ? Pill("Já aplicado", "Success") : null;
             check.Checked += (_, _) => _biosGroupsSelected.Add(group.Id);
             check.Unchecked += (_, _) => _biosGroupsSelected.Remove(group.Id);
-            host.Children.Add(row);
+            rows.Add(GamesSwitchRow(check, group.Title, detail, badge));
         }
-        var apply = IconButton(Glyphs.Check, "Marcar grupos selecionados", primary: true);
+        host.Children.Add(RowList(rows));
+        var apply = IconButton(Glyphs.Check, "Marcar grupos selecionados");
+        _biosChangedUi += () => BiosPrimary(apply, !settings.Any(s => s.Changed));
         apply.Click += (_, _) =>
         {
             var n = BiosService.ApplyGroups(settings, _biosGroupsSelected);
             ShowToast("BIOS", n == 0 ? "Os grupos escolhidos já estão aplicados." : $"{n} configuração(ões) marcadas. Revise em Alterados e grave.", n == 0 ? "Info" : "Success");
             _biosFilter = "alterados";
-            ShowBios();
+            KeepScroll(ShowBios);
         };
         var summary = Label("Nada é gravado até você clicar em Gravar alterações.", 12, true);
         summary.Margin = new Thickness(0); summary.VerticalAlignment = VerticalAlignment.Center;
-        host.Children.Add(ActionBar(summary, apply));
+        var foot = ActionBar(summary, apply); foot.Margin = new Thickness(0, 12, 0, 0);
+        host.Children.Add(foot);
         return host;
     }
 
-    private void ShowBiosChangedCount()
+    private void ShowBiosChangedCount(bool status = true)
     {
+        _biosChangedUi?.Invoke();
+        if (!status) return;
         var n = _biosSettings?.Count(s => s.Changed) ?? 0;
         OperationStatus.Text = n == 0 ? "Nenhuma alteração pendente na BIOS." : $"{n} alteração(ões) pendente(s) na BIOS. Clique em Gravar para salvar.";
     }

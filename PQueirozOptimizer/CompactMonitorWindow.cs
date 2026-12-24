@@ -38,14 +38,14 @@ public sealed class CompactMonitorWindow : Window
         if (!double.IsNaN(prefs.Left) && !double.IsNaN(prefs.Top) && OnScreen(prefs.Left, prefs.Top)) { WindowStartupLocation = WindowStartupLocation.Manual; Left = prefs.Left; Top = prefs.Top; }
         else WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
-        var grid = new Grid { Margin = new Thickness(14, 12, 14, 12) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(46) });
+        var grid = new Grid { Margin = new Thickness(16, 12, 16, 14) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });
         var row = 0;
         void Line(string label, UIElement middle, TextBlock value)
         {
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(24) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(28) });
             var l = Small(); l.Text = Translator.Tr(label); l.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetRow(l, row); grid.Children.Add(l);
             Grid.SetRow(middle, row); Grid.SetColumn(middle, 1); grid.Children.Add(middle);
@@ -55,20 +55,31 @@ public sealed class CompactMonitorWindow : Window
         Line("CPU", _cpuBar, _cpu);
         Line("GPU", _gpuBar, _gpu);
         Line("RAM", _ramBar, _ram);
-        Line("Temp.", new Border(), _temp);
-        Line("FPS", new Border(), _fps);
-        var footer = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
-        footer.Children.Add(_profile); footer.Children.Add(_game);
+        // Temperatura e FPS não têm régua: dividem uma linha, separada por um fio
+        var pair = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+        pair.ColumnDefinitions.Add(new ColumnDefinition()); pair.ColumnDefinitions.Add(new ColumnDefinition());
+        void Half(string label, TextBlock value, int column)
+        {
+            var cell = new StackPanel { Orientation = Orientation.Horizontal };
+            var l = Small(); l.Text = Translator.Tr(label); l.VerticalAlignment = VerticalAlignment.Center; l.Margin = new Thickness(0, 0, 10, 0);
+            cell.Children.Add(l); cell.Children.Add(value);
+            Grid.SetColumn(cell, column); pair.Children.Add(cell);
+        }
+        Half("Temp.", _temp, 0); Half("FPS", _fps, 1);
+        var footer = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+        footer.Children.Add(_profile); _game.Margin = new Thickness(0, 2, 0, 0); footer.Children.Add(_game);
+        var rule = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Margin = new Thickness(0, 8, 0, 0), Child = new StackPanel { Children = { pair, footer } } };
+        rule.SetResourceReference(Border.BorderBrushProperty, "BorderSubtleBrush");
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(footer, row); Grid.SetColumnSpan(footer, 3); grid.Children.Add(footer);
+        Grid.SetRow(rule, row); Grid.SetColumnSpan(rule, 3); grid.Children.Add(rule);
 
         var card = new Border { Child = grid, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1) };
         card.SetResourceReference(Border.BackgroundProperty, "PanelBrush");
         card.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
         Content = card;
         SetResourceReference(TextElement.FontFamilyProperty, "UiFont");
-        MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
-        LocationChanged += (_, _) => Save();
+        MouseLeftButtonDown += (_, e) => { if (e.ButtonState != MouseButtonState.Pressed) return; DragMove(); Save(); }; // grava a posição ao soltar, não a cada pixel
+        ToolTip = Translator.Tr("Arraste para mover. Clique direito: opções.");
         ContextMenu = Menu();
 
         Action<HardwareSample> onSample = s => Dispatcher.BeginInvoke(() => Update(s));
@@ -98,6 +109,7 @@ public sealed class CompactMonitorWindow : Window
 
     private void Update(HardwareSample s)
     {
+        if (WindowState == WindowState.Minimized) return; // minimizada: nada a redesenhar
         _cpuBar.Value = s.Cpu; _cpu.Text = $"{s.Cpu:0}%";
         _gpuBar.Value = s.Gpu ?? 0; _gpu.Text = s.Gpu is { } g ? $"{g:0}%" : "--";
         _ramBar.Value = s.Ram; _ram.Text = $"{s.Ram:0}%";
@@ -130,7 +142,8 @@ public sealed class CompactMonitorWindow : Window
 
     private static TextBlock Value()
     {
-        var t = new TextBlock { FontSize = 13, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Text = "--", Tag = Translator.SystemDataTag };
+        var t = new TextBlock { FontSize = 13, FontWeight = FontWeights.Medium, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Text = "--", Tag = Translator.SystemDataTag };
+        t.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
         t.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         return t;
     }
@@ -142,5 +155,5 @@ public sealed class CompactMonitorWindow : Window
         return t;
     }
 
-    private static ProgressBar Bar() => new() { Height = 5, Maximum = 100, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+    private static ProgressBar Bar() => new() { Height = 8, Maximum = 100, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
 }

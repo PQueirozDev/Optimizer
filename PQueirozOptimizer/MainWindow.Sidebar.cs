@@ -12,8 +12,9 @@ namespace PQueirozOptimizer;
 /// </summary>
 public partial class MainWindow
 {
-    private const double SidebarWidth = 232, SidebarCompactWidth = 64, RailBreakpoint = 1040;
+    private const double SidebarWidth = 232, SidebarCompactWidth = 64, RailBreakpoint = 1040, RailLowHeight = 640;
     private bool? _sidebarForcedByWidth;
+    private bool _railLow; // janela baixa: as leituras do rodapé dão lugar à lista de páginas
 
     private bool SidebarShouldBeCompact => AppearanceService.Current.CompactSidebar || (_sidebarForcedByWidth ?? false);
 
@@ -50,23 +51,35 @@ public partial class MainWindow
 
     private void HookSidebarEvents()
     {
+        HookNavPopups();
+        // Os nomes para leitores de tela vêm do XAML em português e não passam pelo tradutor dos textos visíveis
+        foreach (FrameworkElement named in new FrameworkElement[] { SidebarSettingsButton, ThemeButton, AvatarButton, AlertsButton, BtnMaximize, BtnMinimizeWindow, BtnCloseWindow, SearchBox })
+            System.Windows.Automation.AutomationProperties.SetName(named, Translator.Tr(System.Windows.Automation.AutomationProperties.GetName(named)));
+        System.Windows.Automation.AutomationProperties.SetName(LangButton, LangButton.ToolTip as string ?? "");
         RootGrid.SizeChanged += (_, e) =>
         {
             ApplyTopBarMode(e.NewSize.Width);
             // Medido com a grade e não com a janela: vale também para as telas desenhadas sem exibir
             var narrow = e.NewSize.Width < RailBreakpoint;
-            if (_sidebarForcedByWidth == narrow) return;
-            _sidebarForcedByWidth = narrow;
+            var low = e.NewSize.Height < RailLowHeight;
+            if (_sidebarForcedByWidth == narrow && _railLow == low) return;
+            _sidebarForcedByWidth = narrow; _railLow = low;
             ApplySidebarMode();
         };
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key != Key.B || Keyboard.Modifiers != ModifierKeys.Control) return;
-            var next = AppearanceService.Current.Clone();
-            next.CompactSidebar = !next.CompactSidebar;
-            SaveAppearance(next);
+            ToggleRail();
             e.Handled = true;
         };
+    }
+
+    /// <summary>Recolhe ou expande o trilho e guarda a preferência (Ctrl+B e menu do app).</summary>
+    private void ToggleRail()
+    {
+        var next = AppearanceService.Current.Clone();
+        next.CompactSidebar = !next.CompactSidebar;
+        SaveAppearance(next);
     }
 
     // As categorias do NavStack ficam sempre abertas: o trilho mostra só a da página atual
@@ -78,7 +91,8 @@ public partial class MainWindow
         var compact = SidebarShouldBeCompact;
         RootGrid.ColumnDefinitions[0].Width = new GridLength(compact ? SidebarCompactWidth : SidebarWidth);
         RefreshNavTooltips(compact);
-        SidebarLogoText.Visibility = HudPanel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        SidebarLogoText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        HudPanel.Visibility = compact || _railLow ? Visibility.Collapsed : Visibility.Visible;
         SidebarFooter.Margin = compact ? new Thickness(15, 8, 15, 8) : new Thickness(12, 8, 12, 8);
         if (compact == _railCompact && RailNav.Children.Count > 0) return;
         _railCompact = compact;
@@ -91,7 +105,7 @@ public partial class MainWindow
 
     /// <summary>
     /// Barra superior limpa: o estado da operação e o aviso de administrador só aparecem quando informam algo
-    /// (e somem em janelas estreitas); a busca encolhe abaixo de 900 px.
+    /// (e somem em janelas estreitas). A busca nunca fica menor que o próprio texto de exemplo.
     /// </summary>
     private void ApplyTopBarMode(double windowWidth)
     {
@@ -99,7 +113,10 @@ public partial class MainWindow
         var width = _topBarWidth;
         TitleOptChipHost.Visibility = _showOperationChip && width >= 1200 ? Visibility.Visible : Visibility.Collapsed;
         TitleAdminChipHost.Visibility = _showAdminWarning && width >= 1000 ? Visibility.Visible : Visibility.Collapsed;
-        SearchHost.Width = width is > 0 and < 900 ? 260 : width is > 0 and < 1200 ? 320 : 360;
+        SearchHost.Width = width is > 0 and < 1200 ? 340 : 360;
+        // Rodapé: o último resultado não espreme a operação atual em janelas estreitas
+        LastActivityPanel.MaxWidth = width is > 0 and < 1040 ? 300 : 460;
+        LastActivityText.MaxWidth = LastActivityPanel.MaxWidth - 20;
     }
 
     private void ShowOperationChip(string text)

@@ -1036,6 +1036,86 @@ internal static class Program
                 Render("customize-tall", 1320, 3600);
                 typeof(MainWindow).GetMethod("ShowIsos", flags)!.Invoke(window, null);
                 Render("isos-dark", 1320, 860);
+                // ---- Busca, alertas, avisos, menus e tutorial: nenhum popup é aberto. O conteúdo é desenhado à parte e
+                // colado sobre a tela; a posição repete a do XAML e é calculada aqui, não pelo WPF
+                object? Private(string method, params object?[] arguments) => typeof(MainWindow).GetMethod(method, flags)!.Invoke(window, arguments);
+                void SetPrivate(string field, object? value) => typeof(MainWindow).GetField(field, flags)!.SetValue(window, value);
+                T Named<T>(string name) where T : class => (T)window.FindName(name);
+                void Arrange(int width, int height)
+                {
+                    var visual = (FrameworkElement)window.Content;
+                    visual.Measure(new Size(width, height)); visual.Arrange(new Rect(0, 0, width, height)); visual.UpdateLayout();
+                }
+                void RenderPopup(string name, int width, int height, string popupName, FrameworkElement anchor)
+                {
+                    Arrange(width, height);
+                    var visual = (FrameworkElement)window.Content;
+                    var popup = Named<System.Windows.Controls.Primitives.Popup>(popupName);
+                    var child = (FrameworkElement)popup.Child;
+                    child.Measure(new Size(double.IsNaN(popup.Width) ? double.PositiveInfinity : popup.Width, double.PositiveInfinity));
+                    var size = new Size(double.IsNaN(popup.Width) ? child.DesiredSize.Width : popup.Width, child.DesiredSize.Height);
+                    child.Arrange(new Rect(size)); child.UpdateLayout();
+                    var panel = new RenderTargetBitmap((int)Math.Ceiling(size.Width), (int)Math.Ceiling(size.Height), 96, 96, PixelFormats.Pbgra32); panel.Render(child);
+                    var at = anchor.TransformToAncestor(visual).TransformBounds(new Rect(anchor.RenderSize));
+                    var (x, y) = popup.Placement switch
+                    {
+                        System.Windows.Controls.Primitives.PlacementMode.Right => (at.Right, at.Top),
+                        System.Windows.Controls.Primitives.PlacementMode.Top => (at.Left, at.Top - size.Height),
+                        _ => (at.Left, at.Bottom),
+                    };
+                    x = Math.Clamp(Math.Round(x + popup.HorizontalOffset), 0, Math.Max(0, width - size.Width));
+                    y = Math.Clamp(Math.Round(y + popup.VerticalOffset), 0, Math.Max(0, height - size.Height));
+                    var layer = new DrawingVisual();
+                    using (var dc = layer.RenderOpen()) dc.DrawImage(panel, new Rect(x, y, panel.PixelWidth, panel.PixelHeight));
+                    var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32); bitmap.Render(visual); bitmap.Render(layer);
+                    var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(bitmap));
+                    using var stream = File.Create(Path.Combine(root, name + ".png")); png.Save(stream);
+                    Console.WriteLine("RENDER " + name);
+                }
+                // Sem animações, para a captura não pegar um aviso no meio da entrada (só na memória)
+                PQueirozOptimizer.Services.AppearanceService.Apply(new PQueirozOptimizer.Models.AppearanceSettings { Animations = false });
+                Private("NavigateTo", "dashboard");
+                Pump((Task)Private("RenderDashboardAsync")!);
+                var search = Named<System.Windows.Controls.TextBox>("SearchBox");
+                foreach (var (name, query) in new[] { ("search-results-dark", "jogo"), ("search-empty-dark", "zzqx") })
+                {
+                    search.Text = query; // TextChanged monta a lista; sem foco, o popup continua fechado
+                    RenderPopup(name, 1320, 860, "SearchPopup", Named<FrameworkElement>("SearchBorder"));
+                }
+                search.Text = "";
+                Private("ShowAlertRows", new object?[] { new[]
+                {
+                    (FrameworkElement)Private("AlertRow", Glyphs.Error, "Restauração do Modo Jogo pendente", "Danger", "gaming")!,
+                    (FrameworkElement)Private("AlertRow", Glyphs.Warning, "Pouco espaço livre no disco (8%)", "Warning", "tools")!,
+                    (FrameworkElement)Private("AlertRow", Glyphs.Info, "Atualização disponível: 9.9.9", "Info", "updates")!,
+                } });
+                RenderPopup("alerts-dark", 1320, 860, "AlertsPopup", Named<FrameworkElement>("AlertsButton"));
+                Private("ShowAlertRows", new object?[] { new[] { (FrameworkElement)Private("AlertRow", Glyphs.CheckCircle, "Nenhum alerta. Tudo certo por aqui.", "Success", null)! } });
+                RenderPopup("alerts-empty-dark", 1320, 860, "AlertsPopup", Named<FrameworkElement>("AlertsButton"));
+                Private("FillAvatarMenu");
+                RenderPopup("app-menu-dark", 1320, 860, "AvatarPopup", Named<FrameworkElement>("AvatarButton"));
+                // Avisos: "Info" no lugar de "Success", que a configuração do usuário pode ter desligado
+                var toasts = Named<System.Windows.Controls.StackPanel>("ToastHost");
+                toasts.Children.Clear();
+                Private("ShowActionToast", "Taxa de atualização ajustada", "O monitor agora roda a 144 Hz.", "Info", null, null);
+                Private("ShowActionToast", "Alguns ajustes não voltaram", "O Windows recusou a gravação de um valor do registro.", "Warning", "Ver no Histórico", new Action(() => { }));
+                Render("toasts-dark", 1320, 860);
+                toasts.Children.Clear();
+                // Trilho só de ícones: a largura decide, então a tela é medida antes de procurar o botão
+                Arrange(760, 620);
+                Private("FillRailFlyout", "optimize", "Otimizar");
+                RenderPopup("rail-menu-760", 760, 620, "RailFlyout", ((Dictionary<string, System.Windows.Controls.Button>)typeof(MainWindow).GetField("_topTabButtons", flags)!.GetValue(window)!)["optimize"]);
+                // Tutorial: sem janela visível nenhum alvo conta como na tela, então o balão sai no centro e sem o contorno.
+                // Encerrado à mão: EndTutorial gravaria nas preferências deste PC
+                var tutorial = Named<System.Windows.Controls.Grid>("TutorialLayer");
+                tutorial.Visibility = Visibility.Visible;
+                Arrange(1320, 860);
+                SetPrivate("_tutorialSteps", Private("WelcomeTour")); SetPrivate("_tutorialIndex", 2);
+                Private("ShowTutorialStep", false);
+                Render("tutorial-dark", 1320, 860);
+                SetPrivate("_tutorialSteps", null); SetPrivate("_tutorialIndex", 0);
+                tutorial.Children.Clear(); tutorial.Visibility = Visibility.Collapsed;
+                PQueirozOptimizer.Services.AppearanceService.Apply(PQueirozOptimizer.Services.AppearanceService.Defaults());
                 // Variações de aparência em resoluções menores (aplicadas só na memória, sem salvar)
                 void Variant(string name, PQueirozOptimizer.Models.AppearanceSettings look, int width, int height, params string[] pages)
                 {

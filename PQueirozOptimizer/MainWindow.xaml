@@ -15,11 +15,11 @@
    <!-- Categorias com as páginas da categoria ativa abertas embaixo; no rodapé, as leituras ao vivo e os atalhos do app.
         Abaixo de 1040 px (ou por preferência, Ctrl+B) vira uma coluna de ícones de 64 px. Montado em MainWindow.TopNav.cs. -->
    <Border x:Name="SidebarBorder" Background="{DynamicResource SidebarBrush}">
-    <DockPanel>
+    <DockPanel KeyboardNavigation.TabNavigation="Local">
      <!-- Itens declarados (escondidos): a busca, os tutoriais, os selos e o trilho visível leem deles -->
      <ScrollViewer x:Name="SidebarScroll" DockPanel.Dock="Top" Visibility="Collapsed">
       <StackPanel x:Name="NavStack" KeyboardNavigation.DirectionalNavigation="Cycle" Margin="0,0,0,6">
-       <!-- Itens de navegação (escondidos): a barra superior monta as abas e sub-abas a partir deles (MainWindow.TopNav.cs) -->
+       <!-- Itens de navegação (escondidos): o trilho monta as categorias e as páginas a partir deles (MainWindow.TopNav.cs) -->
        <ToggleButton x:Name="NavCatMain" Tag="main" Style="{StaticResource NavCategoryButton}" IsChecked="True" Click="NavCategory_Click"><TextBlock Text="INÍCIO"/></ToggleButton>
        <StackPanel x:Name="NavGroupMain" Tag="main">
         <RadioButton x:Name="NavDashboard" Tag="dashboard" Style="{StaticResource NavButtonStyle}" Click="Navigate_Click">
@@ -159,7 +159,7 @@
      </StackPanel>
 
      <!-- Rodapé: leituras ao vivo e atalhos do app -->
-     <StackPanel x:Name="SidebarFooter" DockPanel.Dock="Bottom" Margin="12,8,12,8">
+     <StackPanel x:Name="SidebarFooter" DockPanel.Dock="Bottom" Margin="12,8,12,8" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2">
       <Border x:Name="HudPanel" Padding="12,12,12,12" Margin="0,0,0,8" CornerRadius="{DynamicResource InsetRadius}" Background="{DynamicResource CardBgBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1">
        <StackPanel>
         <Grid Margin="0,0,0,0">
@@ -193,8 +193,8 @@
         <Button x:Name="LangButton" Content="PT" Style="{StaticResource QuietIconButton}" FontFamily="{StaticResource UiFont}" FontSize="12" FontWeight="SemiBold" Click="LangButton_Click"/>
         <Button x:Name="AvatarButton" Style="{StaticResource QuietIconButton}" ToolTip="Menu e configurações" AutomationProperties.Name="Menu e configurações" Click="AvatarButton_Click"><TextBlock Text="&#xE1FE;" Style="{StaticResource IconText}" FontSize="16" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></Button>
        <Popup x:Name="AvatarPopup" PlacementTarget="{Binding ElementName=AvatarButton}" Placement="Top" VerticalOffset="-8" AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade">
-        <Border Width="264" Background="{DynamicResource CardElevatedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="8">
-         <StackPanel x:Name="AvatarMenu"/>
+        <Border Width="280" Background="{DynamicResource CardElevatedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="8">
+         <StackPanel x:Name="AvatarMenu" KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle"/>
         </Border>
        </Popup>
       </WrapPanel>
@@ -204,7 +204,8 @@
       </StackPanel>
      </StackPanel>
 
-     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+     <!-- Tab passa primeiro pelas páginas e depois pelo rodapé (na árvore o rodapé vem antes) -->
+     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
       <StackPanel x:Name="RailNav" Margin="12,8,12,8" KeyboardNavigation.DirectionalNavigation="Cycle"/>
      </ScrollViewer>
     </DockPanel>
@@ -212,7 +213,7 @@
    <!-- Páginas de uma categoria no trilho compacto -->
    <Popup x:Name="RailFlyout" Placement="Right" HorizontalOffset="8" AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade">
     <Border Width="232" Background="{DynamicResource CardElevatedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="8">
-     <StackPanel x:Name="RailFlyoutItems" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+     <StackPanel x:Name="RailFlyoutItems" KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle"/>
     </Border>
    </Popup>
 
@@ -239,7 +240,14 @@
       </Border>
       <Popup x:Name="SearchPopup" PlacementTarget="{Binding ElementName=SearchBorder}" Placement="Bottom" VerticalOffset="8" AllowsTransparency="True" StaysOpen="True" PopupAnimation="Fade" Width="520">
        <Border Background="{DynamicResource CardElevatedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="8">
-        <StackPanel x:Name="SearchResults"/>
+        <DockPanel>
+         <!-- Atalhos da busca (montado em MainWindow.Design.cs) -->
+         <WrapPanel x:Name="SearchHints" DockPanel.Dock="Bottom" Margin="10,10,10,4"/>
+         <Border DockPanel.Dock="Bottom" Height="1" Margin="2,8,2,0" Background="{DynamicResource BorderSubtleBrush}"/>
+         <ScrollViewer MaxHeight="440" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+          <StackPanel x:Name="SearchResults"/>
+         </ScrollViewer>
+        </DockPanel>
        </Border>
       </Popup>
      </Grid>
@@ -260,13 +268,13 @@
        <Ellipse x:Name="AlertsDot" Width="8" Height="8" Fill="{DynamicResource DangerBrush}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,6,0" IsHitTestVisible="False" Visibility="Collapsed"/>
        <Popup x:Name="AlertsPopup" PlacementTarget="{Binding ElementName=AlertsButton}" Placement="Bottom" HorizontalOffset="-300" VerticalOffset="8" AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade">
         <Border Width="360" Background="{DynamicResource CardElevatedBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="12" Padding="8">
-         <StackPanel x:Name="AlertsList"/>
+         <StackPanel x:Name="AlertsList" KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle"/>
         </Border>
        </Popup>
       </Grid>
-      <Button Style="{StaticResource TitleBarBtnStyle}" Content="&#xE32A;" ToolTip="Minimizar" AutomationProperties.Name="Minimizar" Click="BtnMinimize_Click" WindowChrome.IsHitTestVisibleInChrome="True"/>
-      <Button x:Name="BtnMaximize" Style="{StaticResource TitleBarBtnStyle}" Content="&#xE45E;" AutomationProperties.Name="Maximizar" Click="BtnMaximize_Click" WindowChrome.IsHitTestVisibleInChrome="True"/>
-      <Button Style="{StaticResource TitleBarCloseBtnStyle}" Content="&#xE4F6;" ToolTip="Fechar" AutomationProperties.Name="Fechar" Click="BtnClose_Click" WindowChrome.IsHitTestVisibleInChrome="True"/>
+      <Button x:Name="BtnMinimizeWindow" Style="{StaticResource TitleBarBtnStyle}" Content="&#xE32A;" ToolTip="Minimizar" AutomationProperties.Name="Minimizar" Click="BtnMinimize_Click" WindowChrome.IsHitTestVisibleInChrome="True"/>
+      <Button x:Name="BtnMaximize" Style="{StaticResource TitleBarBtnStyle}" Content="&#xE45E;" ToolTip="Maximizar" AutomationProperties.Name="Maximizar" Click="BtnMaximize_Click" WindowChrome.IsHitTestVisibleInChrome="True"/>
+      <Button x:Name="BtnCloseWindow" Style="{StaticResource TitleBarCloseBtnStyle}" Content="&#xE4F6;" ToolTip="Fechar" AutomationProperties.Name="Fechar" Click="BtnClose_Click" WindowChrome.IsHitTestVisibleInChrome="True"/>
      </StackPanel>
     </Grid>
 
@@ -276,7 +284,7 @@
      <StackPanel x:Name="PageHeading" VerticalAlignment="Bottom">
       <TextBlock x:Name="PageEyebrow" Style="{StaticResource EyebrowText}" Visibility="Collapsed" TextTrimming="CharacterEllipsis"/>
       <TextBlock x:Name="PageTitle" Text="Início" Style="{StaticResource PageTitleText}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-      <TextBlock x:Name="PageSubtitle" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+      <TextBlock x:Name="PageSubtitle" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
      </StackPanel>
      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="24,0,0,0">
       <Border x:Name="PageBadge" Visibility="Collapsed" VerticalAlignment="Center" Margin="0,0,8,0">
@@ -286,7 +294,7 @@
      </StackPanel>
     </Grid>
 
-    <ScrollViewer x:Name="ContentScroll" Grid.Row="2" Margin="32,0,8,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer x:Name="ContentScroll" Grid.Row="2" KeyboardNavigation.IsTabStop="False" FocusVisualStyle="{x:Null}" Margin="32,0,8,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
      <Grid x:Name="ContentHost" Margin="0,0,16,24" MaxWidth="1880"/>
     </ScrollViewer>
 
@@ -308,13 +316,13 @@
    </Grid>
 
    <!-- Tutorial: escurece a janela e ilumina um elemento por vez (MainWindow.Tutorial.cs) -->
-   <Grid x:Name="TutorialLayer" Grid.ColumnSpan="2" Visibility="Collapsed" Panel.ZIndex="50"/>
+   <Grid x:Name="TutorialLayer" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="None" Grid.ColumnSpan="2" Visibility="Collapsed" Panel.ZIndex="50"/>
 
    <!-- Guia de configuração do BIOS Advisor (Pages/MainWindow.BiosAdvisorGuide.cs) -->
    <Grid x:Name="AdvisorLayer" Grid.ColumnSpan="2" Visibility="Collapsed" Panel.ZIndex="55"/>
 
    <!-- Janela de atualização (MainWindow.UpdateDialog.cs) -->
-   <Grid x:Name="UpdateLayer" Grid.ColumnSpan="2" Visibility="Collapsed" Panel.ZIndex="60"/>
+   <Grid x:Name="UpdateLayer" KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.ControlTabNavigation="None" Grid.ColumnSpan="2" Visibility="Collapsed" Panel.ZIndex="60"/>
 
   </Grid>
  </Border>

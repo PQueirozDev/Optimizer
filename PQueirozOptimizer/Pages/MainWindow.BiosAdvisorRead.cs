@@ -23,10 +23,10 @@ public partial class MainWindow
             : readings != null ? (T($"{readings.Values.Count} configurações lidas", $"{readings.Values.Count} settings read"), "Success")
             : (T("Ainda não lida", "Not read yet"), "Info");
         var panel = new StackPanel();
-        panel.Children.Add(FeatureHeader(Glyphs.Search, "Accent", T("Ler os valores reais da BIOS", "Read the actual BIOS values"),
+        panel.Children.Add(GamesHead(T("Ler os valores reais da BIOS", "Read the actual BIOS values"),
             T("Com o SCEWIN (ferramenta da AMI, usada pela maioria das placas ASUS, MSI, Gigabyte e ASRock) o app lê o valor atual de cada opção e os itens passam de \"precisa verificar\" para \"lido da BIOS\". É só leitura: nada é gravado. O SCEWIN não vem com o app; aponte o SCEWIN_64.exe (com o amifldrv64.sys na mesma pasta).",
               "With SCEWIN (AMI's tool, used by most ASUS, MSI, Gigabyte and ASRock boards) the app reads the current value of each option, and items move from \"needs check\" to \"read from BIOS\". It's read-only: nothing is written. SCEWIN isn't bundled; point to SCEWIN_64.exe (with amifldrv64.sys in the same folder)."),
-            status, tone));
+            Pill(status, tone)));
 
         if (readings != null)
         {
@@ -41,7 +41,7 @@ public partial class MainWindow
         var actions = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
         if (tool is null)
         {
-            var choose = IconButton(Glyphs.Folder, T("Escolher SCEWIN_64.exe", "Choose SCEWIN_64.exe"), primary: true);
+            var choose = SecondaryButton(Glyphs.Folder, T("Escolher SCEWIN_64.exe", "Choose SCEWIN_64.exe"));
             choose.Margin = new Thickness(0, 0, 8, 0);
             choose.Click += (_, _) =>
             {
@@ -54,7 +54,7 @@ public partial class MainWindow
         }
         else
         {
-            var read = IconButton(Glyphs.Download, readings is null ? T("Ler valores da BIOS", "Read BIOS values") : T("Ler de novo", "Read again"), primary: readings is null);
+            var read = SecondaryButton(Glyphs.Download, readings is null ? T("Ler valores da BIOS", "Read BIOS values") : T("Ler de novo", "Read again"));
             read.Margin = new Thickness(0, 0, 8, 0);
             read.Click += async (_, _) =>
             {
@@ -66,7 +66,7 @@ public partial class MainWindow
             };
             actions.Children.Add(read);
         }
-        var editor = IconButton(Glyphs.Chip, T("Abrir BIOS / UEFI", "Open BIOS / UEFI"));
+        var editor = GhostButton(T("Abrir editor de BIOS", "Open BIOS editor"), Glyphs.Chip);
         editor.Click += (_, _) => NavigateTo("bios");
         actions.Children.Add(editor);
         panel.Children.Add(actions);
@@ -80,7 +80,8 @@ public partial class MainWindow
             $"Profile database v{db.Version} ({(db.Origin == "embutido" ? "built into the app" : "updated online")}, {db.Updated}): {db.Boards.Count} board profile(s), {db.PathSets.Count} BIOS family(ies) with confirmed paths. New boards arrive without updating the app."), 11.5, true);
         dbInfo.Margin = new Thickness(0, 12, 0, 0);
         panel.Children.Add(dbInfo);
-        return Surface(panel);
+        var card = Surface(panel); card.Margin = new Thickness(0, 0, 0, AppearanceService.Space(24));
+        return card;
     }
 
     /// <summary>Procura um banco mais novo e assinado (uma vez por abertura do app); redesenha se mudou.</summary>

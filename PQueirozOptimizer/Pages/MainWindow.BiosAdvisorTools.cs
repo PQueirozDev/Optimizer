@@ -37,12 +37,12 @@ public partial class MainWindow
             null when !check.IsCompleted => (T("Verificando…", "Checking…"), "Info"),
             _ => (T("Não verificado", "Not verified"), "Info"),
         };
-        panel.Children.Add(FeatureHeader(Glyphs.Download, "Accent", T("Versão da BIOS", "BIOS version"),
+        panel.Children.Add(GamesHead(T("Versão da BIOS", "BIOS version"),
             T("Comparação com a lista oficial da fabricante. Sem fonte confiável, mostramos só a versão instalada.",
-              "Compared with the manufacturer's official list. Without a reliable source, only the installed version is shown."), status, tone));
-        var grid = new UniformGrid { Columns = 2, Margin = new Thickness(0, 14, -10, 0) };
-        grid.Children.Add(SmallStat(T("INSTALADA", "INSTALLED"), profile.Bios.Version.Length > 0 ? profile.Bios.Version : "—", profile.Bios.ReleaseDate?.ToString(_loc.IsEnglish ? "yyyy-MM-dd" : "dd/MM/yyyy")));
-        grid.Children.Add(SmallStat(T("DISPONÍVEL", "AVAILABLE"), result?.Latest ?? "—", result?.LatestDate?.ToString(_loc.IsEnglish ? "yyyy-MM-dd" : "dd/MM/yyyy")));
+              "Compared with the manufacturer's official list. Without a reliable source, only the installed version is shown."), Pill(status, tone)));
+        var grid = new UniformGrid { Columns = 2, Margin = new Thickness(0, 16, 0, 0) };
+        grid.Children.Add(AdvisorFact(T("Instalada", "Installed"), profile.Bios.Version.Length > 0 ? profile.Bios.Version : "--", profile.Bios.ReleaseDate?.ToString(_loc.IsEnglish ? "yyyy-MM-dd" : "dd/MM/yyyy")));
+        grid.Children.Add(AdvisorFact(T("Disponível", "Available"), result?.Latest ?? "--", result?.LatestDate?.ToString(_loc.IsEnglish ? "yyyy-MM-dd" : "dd/MM/yyyy")));
         panel.Children.Add(grid);
         if (result?.Note is { } note) panel.Children.Add(Notice(L(note), "Info"));
         if (result?.Status == BiosUpdateStatus.UpdateAvailable)
@@ -64,25 +64,6 @@ public partial class MainWindow
         if (_currentPage == "biosadvisor" && IsLoaded && AdvisorLayer.Visibility != Visibility.Visible) KeepScroll(ShowBiosAdvisor);
     }
 
-    private Border SmallStat(string label, string value, string? detail)
-    {
-        var cell = new StackPanel();
-        var l = new TextBlock { Text = label, FontSize = 12, FontWeight = FontWeights.SemiBold };
-        l.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-        cell.Children.Add(l);
-        var v = new TextBlock { Text = value, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap, Tag = Translator.SystemDataTag };
-        v.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-        cell.Children.Add(v);
-        if (!string.IsNullOrEmpty(detail))
-        {
-            var d = new TextBlock { Text = detail, FontSize = 12, Margin = new Thickness(0, 2, 0, 0), Tag = Translator.SystemDataTag };
-            d.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-            cell.Children.Add(d);
-        }
-        var box = ListRow(cell); box.Margin = new Thickness(0, 0, 10, 0);
-        return box;
-    }
-
     // ================= Memória =================
     private Border AdvisorMemoryCard(AdvisorReport report)
     {
@@ -90,9 +71,9 @@ public partial class MainWindow
         var p = report.Profile.Memory;
         var panel = new StackPanel();
         var ok = mem.Issues.Count == 0;
-        panel.Children.Add(FeatureHeader(Glyphs.Memory, "Info", T("Analisador de memória", "Memory analyzer"),
+        panel.Children.Add(GamesHead(T("Analisador de memória", "Memory analyzer"),
             T("Canais, velocidade, pentes e timings. Nada é alterado: os timings só podem ser mudados na BIOS.", "Channels, speed, modules and timings. Nothing is changed: timings can only be changed in the BIOS."),
-            ok ? T("Sem problemas", "No issues") : T($"{mem.Issues.Count} ponto(s) de atenção", $"{mem.Issues.Count} item(s) to review"), ok ? "Success" : "Warning"));
+            Pill(ok ? T("Sem problemas", "No issues") : T($"{mem.Issues.Count} ponto(s) de atenção", $"{mem.Issues.Count} item(s) to review"), ok ? "Success" : "Warning")));
         var type = p.Type switch { MemoryType.Ddr5 => "DDR5", MemoryType.Ddr4 => "DDR4", MemoryType.Ddr3 => "DDR3", _ => "" };
         var summary = new List<string> { $"{p.TotalBytes / 1024d / 1024 / 1024:0.#} GB {type}".Trim() };
         if (mem.Channels != ChannelMode.Unknown) summary.Add(mem.Channels switch { ChannelMode.Dual => "Dual Channel", ChannelMode.Single => "Single Channel", _ => "Multi Channel" });
@@ -123,29 +104,32 @@ public partial class MainWindow
     private Border AdvisorMonitorCard(AdvisorReport report)
     {
         var panel = new StackPanel();
-        panel.Children.Add(FeatureHeader(Glyphs.Diagnostic, "Accent", T("Monitor de hardware", "Hardware monitor"),
+        panel.Children.Add(GamesHead(T("Monitor de hardware", "Hardware monitor"),
             T("Leituras reais dos sensores que o Windows e o driver de vídeo expõem, atualizadas a cada 3 s. Temperatura e consumo da CPU exigem um driver de sensores que o app não instala: aparecem como indisponíveis.",
               "Real readings from sensors exposed by Windows and the graphics driver, refreshed every 3 s. CPU temperature and power need a sensor driver the app doesn't install: they show as unavailable."),
-            T("Ao vivo", "Live"), "Success"));
+            Pill(T("Ao vivo", "Live"), "Success")));
         _advisorMonitorValues.Clear();
-        var grid = Responsive(new UniformGrid { Columns = 5, Margin = new Thickness(0, 14, -10, 0) }, 170, 5);
-        foreach (var (key, label) in new[]
+        // CPU e GPU em duas colunas de linhas: os nomes não se repetem em cada caixa e os valores ficam alinhados
+        StackPanel Column(string title, params (string Key, string Label)[] items)
         {
-            ("cpuTemp", T("CPU · TEMPERATURA", "CPU · TEMPERATURE")), ("cpuClock", T("CPU · CLOCK (ESTIMADO)", "CPU · CLOCK (ESTIMATED)")), ("cpuUsage", T("CPU · USO", "CPU · USAGE")), ("cpuPower", T("CPU · CONSUMO", "CPU · POWER")), ("cpuLimit", T("CPU · LIMITAÇÃO", "CPU · THROTTLING")),
-            ("gpuTemp", T("GPU · TEMPERATURA", "GPU · TEMPERATURE")), ("gpuClock", T("GPU · CLOCK", "GPU · CLOCK")), ("gpuUsage", T("GPU · USO", "GPU · USAGE")), ("gpuPower", T("GPU · CONSUMO", "GPU · POWER")), ("gpuLimit", T("GPU · LIMITE DE ENERGIA", "GPU · POWER LIMIT")),
-        })
-        {
-            var cell = new StackPanel();
-            var l = new TextBlock { Text = label, FontSize = 12, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-            l.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-            cell.Children.Add(l);
-            var v = new TextBlock { Text = "…", FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap, Tag = Translator.SystemDataTag };
-            v.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-            cell.Children.Add(v);
-            _advisorMonitorValues[key] = v;
-            var box = ListRow(cell); box.Margin = new Thickness(0, 0, 10, 10);
-            grid.Children.Add(box);
+            var column = new StackPanel();
+            var t = Text(title, 14, "TextBrush", FontWeights.SemiBold); t.Margin = new Thickness(0, 0, 0, 4); column.Children.Add(t);
+            foreach (var (key, label) in items)
+            {
+                var v = Text("--", 14, "TextBrush", FontWeights.Medium, wrap: true);
+                v.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont"); v.Tag = Translator.SystemDataTag; v.TextAlignment = TextAlignment.Right; v.MaxWidth = 200;
+                _advisorMonitorValues[key] = v;
+                var row = BenchRow(null, label, null, v); row.Margin = new Thickness(0, 8, 0, 8);
+                var name = (TextBlock)row.Children.OfType<StackPanel>().First().Children[0]; name.FontWeight = FontWeights.Normal; name.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+                if (column.Children.Count > 1) column.Children.Add(Hairline());
+                column.Children.Add(row);
+            }
+            return column;
         }
+        var grid = GamesSplit(
+            Column("CPU", ("cpuTemp", T("Temperatura", "Temperature")), ("cpuClock", T("Clock (estimado)", "Clock (estimated)")), ("cpuUsage", T("Uso", "Usage")), ("cpuPower", T("Consumo", "Power")), ("cpuLimit", T("Limitação", "Throttling"))),
+            Column("GPU", ("gpuTemp", T("Temperatura", "Temperature")), ("gpuClock", "Clock"), ("gpuUsage", T("Uso", "Usage")), ("gpuPower", T("Consumo", "Power")), ("gpuLimit", T("Limite de energia", "Power limit"))), 560, 32, 1, 20);
+        grid.Margin = new Thickness(0, 16, 0, 8);
         panel.Children.Add(grid);
         var throttle = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0), Tag = Translator.SystemDataTag };
         throttle.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
@@ -249,34 +233,35 @@ public partial class MainWindow
     {
         var state = Advisor.State;
         var panel = new StackPanel();
-        panel.Children.Add(FeatureHeader(Glyphs.Speed, "Accent", T("Benchmark antes / depois", "Before / after benchmark"),
-            T("1) Antes de mudar a BIOS, rode o mesmo trecho de jogo gravando os frametimes com o PresentMon ou o CapFrameX e importe o CSV em ANTES. Se quiser, grave os sensores enquanto joga. 2) Aplique as mudanças, repita o mesmo teste e importe em DEPOIS. Só métricas medidas nos dois testes são comparadas.",
-              "1) Before changing the BIOS, play the same game section while recording frametimes with PresentMon or CapFrameX, and import the CSV into BEFORE. Optionally record sensors while playing. 2) Apply the changes, repeat the same test and import into AFTER. Only metrics measured in both tests are compared."),
-            state.Baseline != null && state.After != null ? T("Pronto para comparar", "Ready to compare") : T("Aguardando testes", "Waiting for tests"), state.Baseline != null && state.After != null ? "Success" : "Info"));
-        var grid = Responsive(new UniformGrid { Columns = 2, Margin = new Thickness(0, 14, -14, 0) }, 380, 2);
-        grid.Children.Add(BenchmarkSlotPanel(report, BenchmarkSlot.Baseline, state.Baseline));
-        grid.Children.Add(BenchmarkSlotPanel(report, BenchmarkSlot.After, state.After));
-        panel.Children.Add(grid);
+        panel.Children.Add(GamesHead(T("Benchmark antes / depois", "Before / after benchmark"),
+            T("Antes de mudar a BIOS, rode o mesmo trecho de jogo gravando os frametimes com o PresentMon ou o CapFrameX e importe o CSV em Antes. Se quiser, grave os sensores enquanto joga. Aplique as mudanças, repita o mesmo teste e importe em Depois. Só métricas medidas nos dois testes são comparadas.",
+              "Before changing the BIOS, play the same game section while recording frametimes with PresentMon or CapFrameX, and import the CSV into Before. Optionally record sensors while playing. Apply the changes, repeat the same test and import into After. Only metrics measured in both tests are compared."),
+            Pill(state.Baseline != null && state.After != null ? T("Pronto para comparar", "Ready to compare") : T("Aguardando testes", "Waiting for tests"), state.Baseline != null && state.After != null ? "Success" : "Info")));
+        var slots = GamesSplit(BenchmarkSlotPanel(report, BenchmarkSlot.Baseline, state.Baseline), BenchmarkSlotPanel(report, BenchmarkSlot.After, state.After), 620, 32, 1, 24);
+        slots.Margin = new Thickness(0, 16, 0, 0);
+        panel.Children.Add(slots);
 
         if (state.Baseline is { } before && state.After is { } after)
         {
             var deltas = BenchmarkComparer.Compare(before, after);
-            panel.Children.Add(SectionLabel(T("RESULTADO", "RESULT")));
+            panel.Children.Add(SectionLabel(T("Resultado", "Result")));
             if (deltas.Count == 0) panel.Children.Add(Label(T("Os dois testes não têm métricas em comum para comparar.", "The two tests have no metrics in common to compare."), 12, true));
-            var results = new WrapPanel();
+            var results = new StackPanel();
             foreach (var d in deltas)
             {
                 var better = d.HigherIsBetter ? d.Change > 0 : d.Change < 0;
+                var same = Math.Abs(d.Change) < 0.05;
                 var sign = d.Change > 0 ? "+" : "";
-                var text = d.IsPercent ? $"{sign}{d.Change:0.0}% {L(d.Metric)}" : $"{sign}{d.Change:0.#} {d.Unit} {L(d.Metric)}";
-                var pill = Pill(text, Math.Abs(d.Change) < 0.05 ? "Info" : better ? "Success" : "Danger");
-                pill.Margin = new Thickness(0, 0, 8, 8); pill.ToolTip = $"{d.Before:0.#} → {d.After:0.#} {d.Unit}";
-                results.Children.Add(pill);
+                // Melhor/pior em texto, com o antes e o depois na própria linha (antes só apareciam na dica)
+                var change = Text((d.IsPercent ? $"{sign}{d.Change:0.0}%" : $"{sign}{d.Change:0.#} {d.Unit}") + (same ? "" : better ? T(" melhor", " better") : T(" pior", " worse")), 14, same ? "MutedBrush" : better ? "SuccessBrush" : "DangerBrush", FontWeights.Medium);
+                change.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont"); change.Tag = Translator.SystemDataTag;
+                if (results.Children.Count > 0) results.Children.Add(Hairline());
+                results.Children.Add(BenchRow(null, L(d.Metric), $"{d.Before:0.#} → {d.After:0.#} {d.Unit}", change));
             }
             panel.Children.Add(results);
             var note = Label(T("Diferenças de 1–3% podem ser variação normal entre execuções: repita cada teste 2–3 vezes no mesmo trecho.", "Differences of 1–3% can be normal run-to-run variation: repeat each test 2–3 times on the same section."), 11.5, true);
             panel.Children.Add(note);
-            var clear = IconButton(Glyphs.Delete, T("Apagar testes", "Clear tests"));
+            var clear = DangerButton(Glyphs.Delete, T("Apagar testes", "Clear tests")); clear.Margin = new Thickness(0, 8, 0, 0);
             clear.HorizontalAlignment = HorizontalAlignment.Left;
             clear.Click += (_, _) => { Advisor.ClearBenchmarks(); KeepScroll(ShowBiosAdvisor); };
             panel.Children.Add(clear);
@@ -284,11 +269,11 @@ public partial class MainWindow
         return Surface(panel);
     }
 
-    private Border BenchmarkSlotPanel(AdvisorReport report, BenchmarkSlot slot, BenchmarkRun? run)
+    private StackPanel BenchmarkSlotPanel(AdvisorReport report, BenchmarkSlot slot, BenchmarkRun? run)
     {
         var panel = new StackPanel();
-        var title = Label(slot == BenchmarkSlot.Baseline ? T("ANTES (baseline)", "BEFORE (baseline)") : T("DEPOIS (after optimization)", "AFTER (after optimization)"), 13);
-        title.FontWeight = FontWeights.SemiBold;
+        var title = Text(slot == BenchmarkSlot.Baseline ? T("Antes", "Before") : T("Depois", "After"), 14, "TextBrush", FontWeights.SemiBold);
+        title.Margin = new Thickness(0, 0, 0, 8);
         panel.Children.Add(title);
         if (run is null) panel.Children.Add(Label(T("Nenhum teste salvo.", "No test saved."), 12, true));
         else
@@ -324,14 +309,13 @@ public partial class MainWindow
         import.Click += (_, _) => ImportFrametimes(report, slot, run);
         actions.Children.Add(import);
         var recording = _advisorRecording != null && _advisorRecordingSlot == slot;
-        var record = IconButton(recording ? Glyphs.Stop : Glyphs.Play, recording ? T("Parar e salvar sensores", "Stop and save sensors") : T("Gravar sensores enquanto joga", "Record sensors while playing"), primary: recording);
+        var record = recording ? SecondaryButton(Glyphs.Stop, T("Parar e salvar sensores", "Stop and save sensors")) : GhostButton(T("Gravar sensores enquanto joga", "Record sensors while playing"), Glyphs.Play);
         record.Margin = new Thickness(0, 0, 8, 6);
         record.IsEnabled = _advisorRecording is null || recording;
         record.Click += (_, _) => { if (recording) StopSensorRecording(report); else StartSensorRecording(report, slot); };
         actions.Children.Add(record);
         panel.Children.Add(actions);
-        var box = ListRow(panel); box.Margin = new Thickness(0, 0, 14, 10);
-        return box;
+        return panel;
     }
 
     private async void ImportFrametimes(AdvisorReport report, BenchmarkSlot slot, BenchmarkRun? existing)

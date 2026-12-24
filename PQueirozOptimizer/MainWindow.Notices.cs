@@ -42,43 +42,40 @@ public partial class MainWindow
 
     private Border ClockBanner(TimeSpan offset, Panel slot)
     {
-        var sync = IconButton(Glyphs.Clock, "Sincronizar agora", primary: true);
+        var sync = SecondaryButton(Glyphs.Clock, "Sincronizar agora");
         Border? card = null;
         sync.Click += async (_, _) =>
         {
-            sync.IsEnabled = false;
-            if (await Network.SyncTimeAsync())
+            SetBusy(sync, true);
+            try
             {
-                ClockCheck.Clear();
-                ShowToast("Relógio sincronizado", "A hora do Windows foi acertada pela internet.");
-                slot.Children.Remove(card);
+                if (await Network.SyncTimeAsync())
+                {
+                    ClockCheck.Clear();
+                    ShowToast("Relógio sincronizado", "A hora do Windows foi acertada pela internet.");
+                    slot.Children.Remove(card);
+                }
+                else ShowActionToast("Não foi possível sincronizar", "Confira em Configurações → Hora e idioma → Data e hora se \"Definir horário automaticamente\" está ligado.", "Warning",
+                    "Abrir Data e hora", () => OpenUrl("ms-settings:dateandtime"));
             }
-            else
-            {
-                ShowToast("Não foi possível sincronizar", "Confira em Configurações → Hora e idioma → Data e hora se \"Definir horário automaticamente\" está ligado.", "Warning");
-                sync.IsEnabled = true;
-            }
+            finally { SetBusy(sync, false); }
         };
         card = NoticeBanner(Glyphs.Clock, "Warning", $"O relógio do Windows está {ClockCheck.Describe(offset)}",
             "Relógio errado faz launchers e jogos recusarem o login, quebra sites com HTTPS e atrapalha o Windows Update.", sync);
         return card;
     }
 
+    /// <summary>
+    /// Aviso do topo do Início: uma linha com ícone no tom, o que aconteceu, o motivo e a ação. A ação é secundária: o
+    /// principal da página é o do card de saúde.
+    /// </summary>
     private Border NoticeBanner(string glyph, string tone, string title, string detail, params Button[] actions)
     {
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
-        foreach (var action in actions) buttons.Children.Add(action);
-        var banner = new DockPanel();
-        DockPanel.SetDock(buttons, Dock.Right); banner.Children.Add(buttons);
-        var chip = IconChip(glyph, tone, 40); DockPanel.SetDock(chip, Dock.Left); banner.Children.Add(chip);
-        var text = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var head = Label(title, 14); head.FontWeight = FontWeights.SemiBold; head.Margin = new Thickness(0);
-        text.Children.Add(head);
-        var sub = Label(detail, 12, true); sub.Margin = new Thickness(0, 2, 0, 0);
-        text.Children.Add(sub);
-        banner.Children.Add(text);
-        var card = Surface(banner); card.Padding = new Thickness(18, 14, 18, 14);
-        card.SetResourceReference(Border.BorderBrushProperty, tone + "Brush");
+        var row = BenchRow(glyph, title, detail, actions);
+        if (row.Children[0] is TextBlock icon) { icon.SetResourceReference(TextBlock.ForegroundProperty, tone == "Info" ? "TextSecondaryBrush" : tone + "Brush"); icon.VerticalAlignment = VerticalAlignment.Top; icon.Margin = new Thickness(0, 1, 14, 0); }
+        var card = HomeCard(row);
+        card.Padding = new Thickness(AppearanceService.Space(20), AppearanceService.Space(4), AppearanceService.Space(20), AppearanceService.Space(4));
+        card.Margin = new Thickness(0, 0, 0, AppearanceService.Space(12));
         return card;
     }
 
@@ -87,31 +84,31 @@ public partial class MainWindow
         // Um nome por ajuste: os do app pelo título, os das otimizações pela etapa que gravou o valor
         var titles = reset.Select(t => t.Title).Concat(scriptReset.Select(v => v.Step.Length > 0 ? v.Step : v.Name)).Distinct().ToList();
         var names = string.Join(", ", titles.Take(3)) + (titles.Count > 3 ? $" e mais {titles.Count - 3}" : "");
-        var reapply = IconButton(Glyphs.Refresh, "Reaplicar", primary: true);
+        var reapply = SecondaryButton(Glyphs.Refresh, "Reaplicar");
         Border? card = null;
         reapply.Click += async (_, _) =>
         {
-            reapply.IsEnabled = false;
-            // Valores das otimizações: o script regrava, conferindo a mesma lista permitida do Reverter
-            if (scriptReset.Count > 0 && !await ExecuteTrackedAsync("Reaplicando ajustes desfeitos", token => _powershell.RunAsync("reaplicar", null, null, token)))
+            SetBusy(reapply, true);
+            try
             {
-                reapply.IsEnabled = true;
-                return;
-            }
-            var failed = new List<string>();
-            await Task.Run(() =>
-            {
-                foreach (var tweak in reset)
+                // Valores das otimizações: o script regrava, conferindo a mesma lista permitida do Reverter
+                if (scriptReset.Count > 0 && !await ExecuteTrackedAsync("Reaplicando ajustes desfeitos", token => _powershell.RunAsync("reaplicar", null, null, token))) return;
+                var failed = new List<string>();
+                await Task.Run(() =>
                 {
-                    try { store.Reapply(tweak.Id); }
-                    catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or System.IO.IOException or System.Text.Json.JsonException or System.Security.SecurityException)
-                    { failed.Add($"{tweak.Title}: {ex.Message}"); }
-                }
-            });
-            foreach (var failure in failed) _log.Write("WARN", "Reaplicar ajuste: " + failure);
-            if (reset.Count > 0) _log.Write(failed.Count == 0 ? "SUCCESS" : "WARN", $"Ajustes desfeitos pelo Windows reaplicados: {reset.Count - failed.Count} de {reset.Count}");
-            if (failed.Count == 0) { ShowToast("Ajustes reaplicados", "Os valores do app voltaram ao registro."); slot.Children.Remove(card); }
-            else { ShowToast("Alguns ajustes não voltaram", failed[0], "Warning"); reapply.IsEnabled = true; }
+                    foreach (var tweak in reset)
+                    {
+                        try { store.Reapply(tweak.Id); }
+                        catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException or System.IO.IOException or System.Text.Json.JsonException or System.Security.SecurityException)
+                        { failed.Add($"{tweak.Title}: {ex.Message}"); }
+                    }
+                });
+                foreach (var failure in failed) _log.Write("WARN", "Reaplicar ajuste: " + failure);
+                if (reset.Count > 0) _log.Write(failed.Count == 0 ? "SUCCESS" : "WARN", $"Ajustes desfeitos pelo Windows reaplicados: {reset.Count - failed.Count} de {reset.Count}");
+                if (failed.Count == 0) { ShowToast("Ajustes reaplicados", "Os valores do app voltaram ao registro."); slot.Children.Remove(card); }
+                else ShowActionToast("Alguns ajustes não voltaram", failed[0], "Warning", "Ver no Histórico", () => NavigateTo("history"));
+            }
+            finally { SetBusy(reapply, false); }
         };
         card = NoticeBanner(Glyphs.Undo, "Warning",
             titles.Count == 1 ? "O Windows desfez 1 ajuste do app" : $"O Windows desfez {titles.Count} ajustes do app",
@@ -121,7 +118,7 @@ public partial class MainWindow
 
     private Border RefreshRateBanner(DisplayRefresh display, Panel slot)
     {
-        var apply = IconButton(Glyphs.Monitor, $"Usar {display.MaxHz} Hz", primary: true);
+        var apply = SecondaryButton(Glyphs.Monitor, $"Usar {display.MaxHz} Hz");
         Border? card = null;
         apply.Click += (_, _) =>
         {

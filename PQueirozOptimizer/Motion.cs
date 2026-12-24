@@ -57,6 +57,10 @@ public static class Motion
                 button.PreviewMouseLeftButtonUp += (_, _) => Press(button, false);
                 button.MouseLeave += (_, _) => Press(button, false);
                 button.LostMouseCapture += (_, _) => Press(button, false);
+                // Pelo teclado o botão também afunda (Espaço segura, Enter aciona na hora)
+                button.PreviewKeyDown += (_, k) => { if (k.Key == Key.Space && !k.IsRepeat) Press(button, true); };
+                button.PreviewKeyUp += (_, k) => { if (k.Key == Key.Space) Press(button, false); };
+                button.LostKeyboardFocus += (_, _) => Press(button, false);
                 break;
         }
     }
@@ -116,10 +120,10 @@ public static class Motion
             if (on && Part<UIElement>(toggle, "pulse") is { } pulse)
             {
                 if (pulse.RenderTransform is not ScaleTransform grow) pulse.RenderTransform = grow = new ScaleTransform(1, 1);
-                var expand = new DoubleAnimation(1, 1.4, TimeSpan.FromMilliseconds(360)) { EasingFunction = EaseOut };
+                var expand = new DoubleAnimation(1, 1.4, TimeSpan.FromMilliseconds(300)) { EasingFunction = EaseOut };
                 grow.BeginAnimation(ScaleTransform.ScaleXProperty, expand);
-                grow.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, 1.7, TimeSpan.FromMilliseconds(360)) { EasingFunction = EaseOut });
-                pulse.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.4, 0, TimeSpan.FromMilliseconds(360)) { EasingFunction = EaseOut });
+                grow.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, 1.7, TimeSpan.FromMilliseconds(300)) { EasingFunction = EaseOut });
+                pulse.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.4, 0, TimeSpan.FromMilliseconds(300)) { EasingFunction = EaseOut });
             }
         }
         else

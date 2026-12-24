@@ -5,8 +5,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
-using System.Windows.Shapes;
 using PQueirozOptimizer.Services;
 
 namespace PQueirozOptimizer;
@@ -55,7 +53,7 @@ public partial class MainWindow
         PageActions.Children.Clear();
         if (!PageHeaders.TryGetValue(page, out var header)) return;
         PageEyebrow.Tag = null;
-        // A linha acima do título é a categoria da barra superior em que a página está
+        // A linha acima do título é a categoria do trilho em que a página está
         PageEyebrow.Text = CategoryOf(page) is { } category && TopCategories.FirstOrDefault(c => c.Tag == category).Title is { } title ? title : header.Eyebrow;
         PageSubtitle.Text = header.Subtitle;
         // Título e subtítulo entram com um leve deslize (160 ms); sem animação, trocam direto
@@ -71,48 +69,70 @@ public partial class MainWindow
 
     // ================= Notificações =================
     /// <summary>Notificação discreta no canto inferior direito que some sozinha.</summary>
-    private void ShowToast(string title, string message, string tone = "Success")
+    private void ShowToast(string title, string message, string tone = "Success") => ShowActionToast(title, message, tone, null, null);
+
+    /// <summary>
+    /// Notificação com uma ação opcional (ex.: "Tentar de novo"). Fica na tela enquanto o mouse ou o foco estiver nela, e
+    /// Esc a fecha. O tom colore só o ícone; o título diz o que aconteceu.
+    /// </summary>
+    private void ShowActionToast(string title, string message, string tone, string? actionText, Action? action)
     {
         // Configurações → Notificações: os avisos de sucesso podem ser desligados; erros e alertas aparecem sempre
         if (tone == "Success" && !_configService.Config.SuccessNotifications) return;
-        var glyph = tone switch { "Success" => Glyphs.Check, "Danger" => Glyphs.Error, "Warning" => Glyphs.Warning, _ => Glyphs.Info };
+        var glyph = tone switch { "Success" => Glyphs.CheckCircle, "Danger" => Glyphs.Error, "Warning" => Glyphs.Warning, _ => Glyphs.Info };
         var dock = new DockPanel();
-        var chip = IconChip(glyph, tone, 34); chip.VerticalAlignment = VerticalAlignment.Top; DockPanel.SetDock(chip, Dock.Left); dock.Children.Add(chip);
-        var close = new Button { Content = GlyphIcon(Glyphs.Cancel, 10, "MutedBrush"), Padding = new Thickness(6), Margin = new Thickness(6, -4, -6, 0), VerticalAlignment = VerticalAlignment.Top };
-        close.SetResourceReference(StyleProperty, "GhostButton");
+        var icon = GlyphIcon(glyph, 18, tone == "Info" ? "TextSecondaryBrush" : tone + "Brush");
+        icon.Width = 20; icon.VerticalAlignment = VerticalAlignment.Top; icon.Margin = new Thickness(0, 1, 12, 0);
+        DockPanel.SetDock(icon, Dock.Left); dock.Children.Add(icon);
+        var close = QuietIcon(Glyphs.Cancel, "Fechar");
+        close.Width = close.Height = 28; close.Margin = new Thickness(8, -5, -6, 0); close.VerticalAlignment = VerticalAlignment.Top;
         DockPanel.SetDock(close, Dock.Right); dock.Children.Add(close);
-        var text = new StackPanel { Margin = new Thickness(12, 0, 0, 0) };
-        var t = new TextBlock { Text = Translator.Tr(title), FontSize = 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
-        t.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-        var m = new TextBlock { Text = Translator.Tr(message), FontSize = 13, Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap };
-        m.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-        text.Children.Add(t); if (!string.IsNullOrWhiteSpace(message)) text.Children.Add(m);
+        var text = new StackPanel();
+        text.Children.Add(Text(Translator.Tr(title), 14, "TextBrush", FontWeights.SemiBold, wrap: true));
+        if (!string.IsNullOrWhiteSpace(message))
+        {
+            var m = Text(Translator.Tr(message), 13, "TextSecondaryBrush", wrap: true);
+            m.Margin = new Thickness(0, 2, 0, 0);
+            text.Children.Add(m);
+        }
+        Button? run = null;
+        if (action != null && actionText != null)
+        {
+            run = new Button { Content = Translator.Tr(actionText), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 2) };
+            text.Children.Add(run);
+        }
         dock.Children.Add(text);
 
-        var toast = new Border { Child = dock, Padding = new Thickness(14, 12, 14, 12), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Margin = new Thickness(0, 10, 0, 0), Opacity = 0 };
-        toast.SetResourceReference(Border.BackgroundProperty, "PanelBrush");
-        toast.SetResourceReference(Border.BorderBrushProperty, tone + "Brush");
-        toast.Effect = new DropShadowEffect { BlurRadius = 28, ShadowDepth = 6, Opacity = 0.4, Color = Colors.Black };
-        var slide = new TranslateTransform(40, 0);
+        var toast = new Border { Child = dock, Padding = new Thickness(16, 14, 16, 14), BorderThickness = new Thickness(1), Margin = new Thickness(0, 8, 0, 0) };
+        toast.SetResourceReference(Border.CornerRadiusProperty, "CardRadius");
+        toast.SetResourceReference(Border.BackgroundProperty, "CardElevatedBrush");
+        toast.SetResourceReference(Border.BorderBrushProperty, "BorderStrongBrush");
+        var slide = new TranslateTransform();
         toast.RenderTransform = slide;
         ToastHost.Children.Add(toast);
         while (ToastHost.Children.Count > 4) ToastHost.Children.RemoveAt(0);
+        NavAnnounce(Translator.Tr(title) + ". " + Translator.Tr(message), tone is "Danger" or "Warning");
 
-        var ease = Motion.Ease;
-        if (!AppearanceService.AnimationsEnabled) { toast.Opacity = 1; slide.X = 0; }
-        else toast.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
-        if (AppearanceService.AnimationsEnabled) slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(40, 0, TimeSpan.FromMilliseconds(320)) { EasingFunction = ease });
+        if (AppearanceService.AnimationsEnabled)
+        {
+            toast.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)) { FillBehavior = FillBehavior.Stop });
+            slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(12, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = Motion.Ease, FillBehavior = FillBehavior.Stop });
+        }
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(tone == "Danger" || run != null ? 8 : 4.5) };
+        var closing = false;
         void Dismiss()
         {
+            if (closing) return;
+            closing = true; timer.Stop();
             if (!AppearanceService.AnimationsEnabled) { ToastHost.Children.Remove(toast); return; }
-            var fade = new DoubleAnimation(toast.Opacity, 0, TimeSpan.FromMilliseconds(200));
+            var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(160));
             fade.Completed += (_, _) => ToastHost.Children.Remove(toast);
             toast.BeginAnimation(OpacityProperty, fade);
-            slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, 40, TimeSpan.FromMilliseconds(200)));
         }
         close.Click += (_, _) => Dismiss();
-        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(tone == "Danger" ? 8 : 4.5) };
-        timer.Tick += (_, _) => { timer.Stop(); if (!toast.IsMouseOver) Dismiss(); else timer.Start(); };
+        if (run != null) run.Click += (_, _) => { Dismiss(); action!(); };
+        toast.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { Dismiss(); ContentScroll.Focus(); e.Handled = true; } };
+        timer.Tick += (_, _) => { if (!toast.IsMouseOver && !toast.IsKeyboardFocusWithin) Dismiss(); };
         timer.Start();
     }
 
@@ -144,56 +164,66 @@ public partial class MainWindow
     }
 
     // ================= Busca rápida (Ctrl+K) =================
-    private sealed record PaletteEntry(string Title, string Section, string Glyph, string Keywords, Action Run);
+    /// <summary>Tipo do resultado, que vira o título do grupo na lista.</summary>
+    private enum PaletteKind { Page, Feature, Action }
+    /// <summary><paramref name="Section"/>: onde fica (categoria do trilho ou página que abre).</summary>
+    private sealed record PaletteEntry(string Title, string Section, string Glyph, string Keywords, Action Run, PaletteKind Kind = PaletteKind.Page);
     private List<PaletteEntry>? _palette;
     private int _paletteIndex;
     private List<PaletteEntry> _paletteResults = new();
 
     private List<PaletteEntry> PaletteEntries() => _palette ??= new List<PaletteEntry>
     {
-        new("Início", "Principal", Glyphs.Home, "dashboard inicio home painel saude monitor visao geral command center", () => NavigateTo("dashboard")),
-        new("Meu PC", "Principal", Glyphs.MyPc, "hardware processador placa de video memoria armazenamento placa mae bios sistema especificacoes", () => NavigateTo("mypc")),
+        new("Início", "Início", Glyphs.Home, "dashboard inicio home painel saude monitor visao geral command center", () => NavigateTo("dashboard")),
+        new("Meu PC", "Início", Glyphs.MyPc, "hardware processador placa de video memoria armazenamento placa mae bios sistema especificacoes", () => NavigateTo("mypc")),
         new("Laboratório de desempenho", "Desempenho", Glyphs.Flask, "fps frametime tempo de quadro benchmark presentmon teste comparar 1% low performance lab", () => NavigateTo("perflab")),
-        new("Perfis", "Desempenho", Glyphs.Person, "perfil valorant cs2 fortnite streaming importar exportar automatico", () => NavigateTo("profiles")),
-        new("Otimização inteligente", "Otimização", Glyphs.Lightning, "inteligente smart optimize recomendacoes objetivo analise perfil gaming notebook programacao", () => NavigateTo("smart")),
-        new("Laboratório de otimização", "Desempenho", Glyphs.Diagnostic, "experimento medir ajuste antes depois optimization lab", () => { _perfTab = "lab"; NavigateTo("perflab"); }),
-        new("Modo compacto", "Desempenho", Glyphs.Pin, "hud segundo monitor janela pequena compacto", OpenCompactMonitor),
-        new("Otimizações", "Otimização", Glyphs.Sliders, "ajustes perfil", () => NavigateTo("optimization")),
-        new("Versão Padrão", "Otimização", Glyphs.Speed, "otimizar padrao basico", () => _ = PrepareOperationAsync("padrao")),
-        new("Versão Avançada (jogos)", "Otimização", Glyphs.Game, "gamer latencia fps avancada", () => _ = PrepareOperationAsync("gamer")),
-        new("Remoção de aplicativos e privacidade", "Otimização", Glyphs.Shield, "debloat remover apps aplicativos telemetria privacidade bloat", () => _ = PrepareOperationAsync("debloat")),
-        new("Limpeza rápida", "Otimização", Glyphs.Broom, "limpar temporarios cache lixo", () => _ = PrepareOperationAsync("quickclean")),
-        new("Diagnóstico do PC", "Ferramentas", Glyphs.Diagnostic, "analisar analise saude dpc temperatura", () => _ = PrepareOperationAsync("analisar")),
-        new("Inicialização", "Otimização", Glyphs.Power, "startup autoruns programas servicos tarefas", () => NavigateTo("startup")),
-        new("Drivers", "Otimização", Glyphs.Devices, "driver nvidia amd intel chipset", () => NavigateTo("drivers")),
-        new("Instalação limpa de driver (DDU)", "Drivers", Glyphs.Refresh, "ddu display driver uninstaller limpa reinstalar", () => NavigateTo("drivers")),
+        new("Perfis", "Jogos", Glyphs.Person, "perfil valorant cs2 fortnite streaming importar exportar automatico", () => NavigateTo("profiles")),
+        new("Otimização inteligente", "Otimizar", Glyphs.Lightning, "inteligente smart optimize recomendacoes objetivo analise perfil gaming notebook programacao", () => NavigateTo("smart")),
+        new("Laboratório de otimização", "Laboratório", Glyphs.Diagnostic, "experimento medir ajuste antes depois optimization lab", () => { _perfTab = "lab"; NavigateTo("perflab"); }, PaletteKind.Feature),
+        new("Modo compacto", "Desempenho", Glyphs.Pin, "hud segundo monitor janela pequena compacto", OpenCompactMonitor, PaletteKind.Action),
+        new("Otimizações", "Otimizar", Glyphs.Sliders, "ajustes perfil", () => NavigateTo("optimization")),
+        new("Versão Padrão", "Otimizar", Glyphs.Speed, "otimizar padrao basico", () => _ = PrepareOperationAsync("padrao"), PaletteKind.Action),
+        new("Versão Avançada (jogos)", "Otimizar", Glyphs.Game, "gamer latencia fps avancada", () => _ = PrepareOperationAsync("gamer"), PaletteKind.Action),
+        new("Remoção de aplicativos e privacidade", "Otimizar", Glyphs.Shield, "debloat remover apps aplicativos telemetria privacidade bloat", () => _ = PrepareOperationAsync("debloat"), PaletteKind.Action),
+        new("Limpeza rápida", "Otimizar", Glyphs.Broom, "limpar temporarios cache lixo", () => _ = PrepareOperationAsync("quickclean"), PaletteKind.Action),
+        new("Diagnóstico do PC", "Ferramentas", Glyphs.Diagnostic, "analisar analise saude dpc temperatura", () => _ = PrepareOperationAsync("analisar"), PaletteKind.Action),
+        new("Inicialização", "Otimizar", Glyphs.Power, "startup autoruns programas servicos tarefas", () => NavigateTo("startup")),
+        new("Drivers", "Otimizar", Glyphs.Devices, "driver nvidia amd intel chipset", () => NavigateTo("drivers")),
+        new("Instalação limpa de driver (DDU)", "Drivers", Glyphs.Refresh, "ddu display driver uninstaller limpa reinstalar", () => NavigateTo("drivers"), PaletteKind.Feature),
         new("Utilitários", "Ferramentas", Glyphs.Settings, "ferramentas utilitarios atalhos all black barra", () => NavigateTo("tools")),
-        new("DiskLens · Analisador de armazenamento", "Ferramentas", Glyphs.Drive, "disklens disco espaco armazenamento arquivos pastas gigantes duplicados limpeza mapa", OpenDiskLens),
-        new("Modo de energia para notebooks", "Ferramentas", Glyphs.Battery, "energia bateria notebook automatico economia desempenho brilho wallpaper transparente", OpenNotebookEnergy),
-        new("Personalizar Windows", "Otimização", Glyphs.Personalize, "barra de tarefas esquerda relogio segundos extensoes ocultos menu contexto classico num lock area de trabalho icones mouse aceleracao teclas aderencia finalizar tarefa", () => NavigateTo("customize")),
-        new("Histórico", "Ferramentas", Glyphs.History, "historico atividade reverter desfazer backup log", () => NavigateTo("history")),
-        new("Modo Jogo", "Desempenho", Glyphs.Game, "sessao game mode fechar programas pausar servicos ascension", () => OpenGamingTab(0)),
-        new("Plano de energia Qrz", "Jogos e Rede", Glyphs.Battery, "energia power plan qrz latencia", () => OpenGamingTab(3)),
-        new("Perfis de jogos", "Jogos e Rede", Glyphs.Game, "perfil exe gpu prioridade tela cheia", () => OpenGamingTab(1)),
-        new("Configurações dos jogos", "Jogos e Rede", Glyphs.Settings, "fortnite apex cs2 rocket league preset competitivo ini", () => OpenGamingTab(1)),
-        new("Perfil NVIDIA", "Jogos e Rede", Glyphs.Monitor, "nvidia painel de controle baixa latencia vsync shader cache inspector", () => OpenGamingTab(2)),
-        new("Windows Defender", "Jogos e Rede", Glyphs.Shield, "antivirus defender exclusao protecao tempo real", () => OpenGamingTab(3)),
+        new("DiskLens · Analisador de armazenamento", "Ferramentas", Glyphs.Drive, "disklens disco espaco armazenamento arquivos pastas gigantes duplicados limpeza mapa", OpenDiskLens, PaletteKind.Action),
+        new("Modo de energia para notebooks", "Ferramentas", Glyphs.Battery, "energia bateria notebook automatico economia desempenho brilho wallpaper transparente", OpenNotebookEnergy, PaletteKind.Action),
+        new("Personalizar Windows", "Otimizar", Glyphs.Personalize, "barra de tarefas esquerda relogio segundos extensoes ocultos menu contexto classico num lock area de trabalho icones mouse aceleracao teclas aderencia finalizar tarefa", () => NavigateTo("customize")),
+        new("Histórico", "Início", Glyphs.History, "historico atividade reverter desfazer backup log", () => NavigateTo("history")),
+        new("Modo Jogo", "Jogos", Glyphs.Game, "sessao game mode fechar programas pausar servicos ascension", () => OpenGamingTab(0)),
+        new("Plano de energia Qrz", "Modo Jogo", Glyphs.Battery, "energia power plan qrz latencia", () => OpenGamingTab(3), PaletteKind.Feature),
+        new("Perfis de jogos", "Modo Jogo", Glyphs.Game, "perfil exe gpu prioridade tela cheia", () => OpenGamingTab(1), PaletteKind.Feature),
+        new("Configurações dos jogos", "Modo Jogo", Glyphs.Settings, "fortnite apex cs2 rocket league preset competitivo ini", () => OpenGamingTab(1), PaletteKind.Feature),
+        new("Perfil NVIDIA", "Modo Jogo", Glyphs.Monitor, "nvidia painel de controle baixa latencia vsync shader cache inspector", () => OpenGamingTab(2), PaletteKind.Feature),
+        new("Windows Defender", "Modo Jogo", Glyphs.Shield, "antivirus defender exclusao protecao tempo real", () => OpenGamingTab(3), PaletteKind.Feature),
         new("Biblioteca", "Jogos", Glyphs.Library, "jogos instalados steam epic gog ubisoft jogar launcher library", () => NavigateTo("library")),
         new("Overlay", "Desempenho", Glyphs.Monitor, "fps contador overlay na tela tempo de quadro 1% low hud jogo", () => NavigateTo("overlay")),
         new("Stress test", "Desempenho", Glyphs.Fire, "estresse estabilidade cpu memoria ram overclock undervolt xmp expo whea teste", () => NavigateTo("stress")),
         new("Saúde do hardware", "Ferramentas", Glyphs.Health, "smart disco ssd hd desgaste temperatura bateria whea erros relatorio hardware health", () => NavigateTo("health")),
-        new("Relatório do PC", "Ferramentas", Glyphs.Document, "relatorio exportar html suporte hardware report", () => _ = ExportReportAsync()),
+        new("Relatório do PC", "Ferramentas", Glyphs.Document, "relatorio exportar html suporte hardware report", () => _ = ExportReportAsync(), PaletteKind.Action),
         new("Dispositivos", "Ferramentas", Glyphs.Devices, "dispositivos fantasmas usb remover porta com serial arduino drivers com problema devices", () => NavigateTo("devices")),
-        new("Runtimes para jogos", "Jogos e Rede", Glyphs.Package, "visual c++ directx net xna redistribuivel dll", () => OpenGamingTab(1)),
-        new("Memória em espera", "Jogos e Rede", Glyphs.Memory, "ram standby islc liberar memoria", () => OpenGamingTab(3)),
+        new("Runtimes para jogos", "Modo Jogo", Glyphs.Package, "visual c++ directx net xna redistribuivel dll", () => OpenGamingTab(1), PaletteKind.Feature),
+        new("Memória em espera", "Modo Jogo", Glyphs.Memory, "ram standby islc liberar memoria", () => OpenGamingTab(3), PaletteKind.Feature),
         new("Rede", "Desempenho", Glyphs.Network, "internet conexao", () => NavigateTo("network")),
-        new("Teste de velocidade", "Rede", Glyphs.Speed, "speedtest ping jitter download upload", () => NavigateTo("network")),
-        new("Servidor DNS", "Rede", Glyphs.Globe, "dns cloudflare google quad9", () => NavigateTo("network")),
+        new("Teste de velocidade", "Rede", Glyphs.Speed, "speedtest ping jitter download upload", () => NavigateTo("network"), PaletteKind.Feature),
+        new("Servidor DNS", "Rede", Glyphs.Globe, "dns cloudflare google quad9", () => NavigateTo("network"), PaletteKind.Feature),
         new("Configurações", "Sistema", Glyphs.Settings, "tema idioma atualizacao perfil aparencia", () => NavigateTo("settings")),
         new("Código aberto", "Sistema", Glyphs.OpenInNew, "github codigo fonte open source contribuir licenca mit bug sugestao discord", () => NavigateTo("admin")),
         new("Atualizações", "Sistema", Glyphs.CloudDownload, "atualizacao atualizar versao nova update", () => NavigateTo("updates")),
         new("Editor de BIOS", "Ferramentas", Glyphs.Chip, "bios uefi scewin amisce rebar 4g xmp", () => NavigateTo("bios")),
         new("Assistente de BIOS", "Ferramentas", Glyphs.Diagnostic, "bios advisor assistente recomendacoes xmp turbo speed shift pl1 pl2 pbo resizable bar pontuacao benchmark fps", () => NavigateTo("biosadvisor")),
+        new("Serviços", "Otimizar", Glyphs.Services, "servicos segundo plano telemetria impressao bluetooth windows update desligar", () => NavigateTo("services")),
+        new("Aplicativos", "Otimizar", Glyphs.Apps, "discord navegador chrome edge remover desinstalar programas apps", () => NavigateTo("apps")),
+        new("Imagens do Windows", "Otimizar", Glyphs.Disc, "iso windows 11 10 baixar formatar pendrive imagem", () => NavigateTo("isos")),
+        new("Central de diagnóstico", "Ferramentas", Glyphs.Diagnostic, "diagnostico problemas componentes erros leitura guiada", () => NavigateTo("diagnostics")),
+        new("Pontos de restauração", "Ferramentas", Glyphs.Restore2, "restauracao ponto restaurar sistema voltar backup", () => NavigateTo("restore")),
+        new("Correções", "Ferramentas", Glyphs.Repair, "corrigir problema erro audio impressora explorer windows", () => NavigateTo("fixes")),
+        new("Recursos", "Ferramentas", Glyphs.Library, "automacao atalhos downloads sfc dism chkdsk runtimes", () => NavigateTo("resources")),
         new("Novidades", "Sistema", Glyphs.Document, "novidades versao changelog patch notes", () => NavigateTo("patchnotes")),
         new("Sobre", "Sistema", Glyphs.Info, "autor contato discord", () => NavigateTo("about")),
     };
@@ -230,10 +260,11 @@ public partial class MainWindow
     private void SearchBox_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape) { SearchBox.Text = ""; SearchPopup.IsOpen = false; ContentScroll.Focus(); e.Handled = true; }
-        else if (e.Key == Key.Down && _paletteResults.Count > 0) { _paletteIndex = (_paletteIndex + 1) % _paletteResults.Count; RenderPalette(keepIndex: true); e.Handled = true; }
-        else if (e.Key == Key.Up && _paletteResults.Count > 0) { _paletteIndex = (_paletteIndex - 1 + _paletteResults.Count) % _paletteResults.Count; RenderPalette(keepIndex: true); e.Handled = true; }
+        else if (e.Key == Key.Down && _paletteResults.Count > 0) { MovePalette((_paletteIndex + 1) % _paletteResults.Count, announce: true); e.Handled = true; }
+        else if (e.Key == Key.Up && _paletteResults.Count > 0) { MovePalette((_paletteIndex - 1 + _paletteResults.Count) % _paletteResults.Count, announce: true); e.Handled = true; }
         else if (e.Key == Key.Enter && _paletteResults.Count > 0) { RunPaletteEntry(_paletteResults[_paletteIndex]); e.Handled = true; }
         else if (e.Key == Key.D && Keyboard.Modifiers == ModifierKeys.Control && _paletteResults.Count > 0) { ToggleFavorite(_paletteResults[_paletteIndex]); e.Handled = true; }
+        else if (e.Key == Key.Tab) SearchPopup.IsOpen = false;
     }
 
     private void ToggleFavorite(PaletteEntry entry)
@@ -244,7 +275,10 @@ public partial class MainWindow
                 ShowToast("Favoritos", string.Format(Translator.Tr("Até {0} favoritos. Tire um para adicionar outro."), ConfigService.MaxFavorites), "Warning");
         }
         catch (System.IO.IOException ex) { ShowToast("Favoritos", ex.Message, "Warning"); }
+        // A função muda de grupo ao virar favorita: a seleção vai junto com ela
         RenderPalette(keepIndex: true);
+        if (_paletteResults.IndexOf(entry) is var at and >= 0) MovePalette(at);
+        NavAnnounce(Translator.Tr(_configService.IsFavorite(entry.Title) ? "Adicionado aos favoritos" : "Removido dos favoritos"));
         if (_currentPage == "dashboard") _ = ShowDashboardAsync();
     }
 
@@ -264,7 +298,7 @@ public partial class MainWindow
             wrap.Children.Add(button);
         }
         body.Children.Add(wrap);
-        var hint = Label("Marque mais com a estrela na busca (Ctrl+K).", 11.5, true);
+        var hint = Label("Marque mais com a estrela na busca (Ctrl+K).", 12, true);
         hint.Margin = new Thickness(0, 2, 0, 0);
         body.Children.Add(hint);
         return HomeCard(body);
@@ -278,54 +312,153 @@ public partial class MainWindow
         entry.Run();
     }
 
+    private sealed record PaletteRow(Border Item, TextBlock Icon, TextBlock Star, Border Key, bool Favorite);
+    private readonly List<PaletteRow> _paletteRows = new();
+    private Point _palettePointer;
+
+    /// <summary>Quanto a função combina com a busca: 0 começa com o texto, 1 está no nome, 2 nas palavras-chave, 9 não combina.</summary>
+    private static int PaletteScore(PaletteEntry entry, string query, string[] words)
+    {
+        var shown = Fold(Translator.Tr(entry.Title));
+        var original = Fold(entry.Title);
+        if (shown.StartsWith(query, StringComparison.Ordinal) || original.StartsWith(query, StringComparison.Ordinal)) return 0;
+        if (words.All(w => shown.Contains(w) || original.Contains(w))) return 1;
+        var all = shown + " " + original + " " + entry.Keywords + " " + Fold(entry.Section) + " " + Fold(Translator.Tr(entry.Section));
+        return words.All(all.Contains) ? 2 : 9;
+    }
+
+    private static string PaletteGroupTitle(PaletteKind kind) => kind switch { PaletteKind.Action => "Ações", PaletteKind.Feature => "Dentro das páginas", _ => "Páginas" };
+
+    /// <summary>Grupos da lista. Sem texto: favoritos, algumas ações e páginas. Com texto: por tipo, o grupo do melhor resultado primeiro.</summary>
+    private List<(string Title, List<PaletteEntry> Items)> PaletteGroups(string query, out bool nothing)
+    {
+        var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var entries = PaletteEntries();
+        var groups = new List<(string, List<PaletteEntry>)>();
+        nothing = false;
+        if (words.Length == 0)
+        {
+            var favorites = entries.Where(p => _configService.IsFavorite(p.Title)).ToList();
+            var rest = entries.Except(favorites).ToList();
+            if (favorites.Count > 0) groups.Add(("Favoritos", favorites));
+            groups.Add((PaletteGroupTitle(PaletteKind.Page), rest.Where(p => p.Kind == PaletteKind.Page).Take(Math.Max(3, 6 - favorites.Count)).ToList()));
+            groups.Add((PaletteGroupTitle(PaletteKind.Action), rest.Where(p => p.Kind == PaletteKind.Action).Take(3).ToList()));
+            return groups;
+        }
+        var found = entries.Select(p => (Entry: p, Score: PaletteScore(p, query, words))).Where(r => r.Score < 9)
+            .OrderBy(r => r.Score).ThenByDescending(r => _configService.IsFavorite(r.Entry.Title)).Take(9).Select(r => r.Entry);
+        foreach (var group in found.GroupBy(p => p.Kind)) groups.Add((PaletteGroupTitle(group.Key), group.ToList()));
+        if (groups.Count > 0) return groups;
+        nothing = true;
+        groups.Add(("Sugestões", new[] { "Otimização inteligente", "Modo Jogo", "Correções" }.Select(t => entries.First(p => p.Title == t)).ToList()));
+        return groups;
+    }
+
     private void RenderPalette(bool keepIndex = false)
     {
-        var query = Fold(SearchBox.Text.Trim());
-        var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        // Favoritos primeiro (com a busca vazia, a lista abre com eles)
-        _paletteResults = PaletteEntries()
-            .Where(p => words.All(w => Fold(Translator.Tr(p.Title) + " " + p.Title + " " + p.Keywords + " " + p.Section).Contains(w)))
-            .OrderByDescending(p => _configService.IsFavorite(p.Title))
-            .Take(8).ToList();
-        if (!keepIndex) _paletteIndex = 0;
+        var groups = PaletteGroups(Fold(SearchBox.Text.Trim()), out var nothing);
+        _paletteResults = groups.SelectMany(g => g.Items).ToList();
         SearchResults.Children.Clear();
-        if (_paletteResults.Count == 0)
+        _paletteRows.Clear();
+        if (nothing)
         {
-            var none = new TextBlock { Text = "Nada encontrado.", FontSize = 13, Margin = new Thickness(12, 10, 12, 10) };
-            none.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+            var none = new StackPanel { Margin = new Thickness(10, 8, 10, 4) };
+            none.Children.Add(Text("Nada encontrado.", 14, "TextBrush", FontWeights.SemiBold));
+            var hint = Text("Tente outra palavra, como rede, driver ou limpeza, ou abra uma destas.", 13, "MutedBrush", wrap: true);
+            hint.Margin = new Thickness(0, 2, 0, 0);
+            none.Children.Add(hint);
             SearchResults.Children.Add(none);
         }
-        for (var i = 0; i < _paletteResults.Count; i++)
+        foreach (var (title, items) in groups)
         {
-            var entry = _paletteResults[i];
-            var row = new DockPanel();
-            var section = new TextBlock { Text = entry.Section, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
-            section.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-            DockPanel.SetDock(section, Dock.Right); row.Children.Add(section);
-            var favorite = _configService.IsFavorite(entry.Title);
-            var star = new TextBlock { Text = favorite ? "\u2605" : "\u2606", FontSize = 16, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand,
-                ToolTip = Translator.Tr(favorite ? "Tirar dos favoritos (Ctrl+D)" : "Adicionar aos favoritos (Ctrl+D)") };
-            star.SetResourceReference(TextBlock.ForegroundProperty, favorite ? "WarningBrush" : "MutedBrush");
-            star.MouseLeftButtonDown += (_, e) => { e.Handled = true; ToggleFavorite(entry); };
-            DockPanel.SetDock(star, Dock.Right); row.Children.Add(star);
-            var chip = IconChip(entry.Glyph, i == _paletteIndex ? "Accent" : "Info", 30); DockPanel.SetDock(chip, Dock.Left); row.Children.Add(chip);
-            var title = new TextBlock { Text = entry.Title, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(12, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
-            title.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-            row.Children.Add(title);
-            var item = new Border { Child = row, Padding = new Thickness(10, 8, 12, 8), CornerRadius = new CornerRadius(8), Cursor = Cursors.Hand };
-            if (i == _paletteIndex) item.SetResourceReference(Border.BackgroundProperty, "NavSelectedBrush");
-            else item.Background = Brushes.Transparent;
-            var index = i;
-            item.MouseEnter += (_, _) => { if (_paletteIndex != index) { _paletteIndex = index; RenderPalette(keepIndex: true); } };
-            item.MouseLeftButtonDown += (_, e) => { e.Handled = true; RunPaletteEntry(entry); };
-            SearchResults.Children.Add(item);
+            var head = Text(title, 12, "MutedBrush", FontWeights.Medium);
+            head.Margin = new Thickness(10, SearchResults.Children.Count == 0 ? 6 : 12, 10, 4);
+            SearchResults.Children.Add(head);
+            foreach (var entry in items) SearchResults.Children.Add(PaletteItem(entry, _paletteRows.Count));
         }
+        if (SearchHints.Children.Count == 0) FillSearchHints();
+        MovePalette(keepIndex ? Math.Clamp(_paletteIndex, 0, _paletteResults.Count - 1) : 0);
+        _palettePointer = Mouse.GetPosition(this);
+        SearchPopup.PopupAnimation = AppearanceService.AnimationsEnabled ? System.Windows.Controls.Primitives.PopupAnimation.Fade : System.Windows.Controls.Primitives.PopupAnimation.None;
         SearchPopup.IsOpen = SearchBox.IsKeyboardFocused;
+    }
+
+    /// <summary>Linha de 40 px: ícone solto, nome, onde fica, estrela e a tecla que abre (as duas últimas só na linha ativa).</summary>
+    private Border PaletteItem(PaletteEntry entry, int index)
+    {
+        var favorite = _configService.IsFavorite(entry.Title);
+        var row = new DockPanel();
+        var icon = GlyphIcon(entry.Glyph, 18, "TextSecondaryBrush"); icon.Width = 20;
+        DockPanel.SetDock(icon, Dock.Left); row.Children.Add(icon);
+        var key = NavKeycap("Enter"); key.Margin = new Thickness(8, 0, 0, 0);
+        DockPanel.SetDock(key, Dock.Right); row.Children.Add(key);
+        var star = GlyphIcon(Glyphs.Star, 16, favorite ? "TextBrush" : "MutedBrush");
+        if (favorite) star.SetResourceReference(TextBlock.FontFamilyProperty, "IconFillFont");
+        star.Padding = new Thickness(6); star.Margin = new Thickness(6, 0, 0, 0); star.Background = Brushes.Transparent; star.Cursor = Cursors.Hand;
+        star.ToolTip = Translator.Tr(favorite ? "Tirar dos favoritos (Ctrl+D)" : "Adicionar aos favoritos (Ctrl+D)");
+        star.MouseLeftButtonDown += (_, e) => { e.Handled = true; ToggleFavorite(entry); };
+        DockPanel.SetDock(star, Dock.Right); row.Children.Add(star);
+        // "Início" dentro de "Início" não informa nada
+        if (entry.Section != entry.Title) { var section = Text(entry.Section, 12, "MutedBrush"); section.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(section, Dock.Right); row.Children.Add(section); }
+        var title = Text(entry.Title, 14, "TextBrush", FontWeights.Medium);
+        title.Margin = new Thickness(12, 0, 12, 0); title.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(title);
+
+        var item = new Border { Child = row, Height = 40, Padding = new Thickness(10, 0, 10, 0), Background = Brushes.Transparent, Cursor = Cursors.Hand };
+        item.SetResourceReference(Border.CornerRadiusProperty, "ControlRadius");
+        // Só o mouse em movimento escolhe a linha: parado sobre a lista, ele não disputa com as setas do teclado
+        item.MouseMove += (_, _) =>
+        {
+            var at = Mouse.GetPosition(this);
+            if (at == _palettePointer) return;
+            _palettePointer = at;
+            if (_paletteIndex != index) MovePalette(index, scroll: false);
+        };
+        item.MouseLeftButtonDown += (_, e) => { e.Handled = true; RunPaletteEntry(entry); };
+        _paletteRows.Add(new PaletteRow(item, icon, star, key, favorite));
+        return item;
+    }
+
+    /// <summary>Muda a linha ativa sem remontar a lista.</summary>
+    private void MovePalette(int index, bool announce = false, bool scroll = true)
+    {
+        _paletteIndex = index;
+        for (var i = 0; i < _paletteRows.Count; i++)
+        {
+            var row = _paletteRows[i]; var active = i == index;
+            if (active) row.Item.SetResourceReference(Border.BackgroundProperty, "NavSelectedBrush"); else row.Item.Background = Brushes.Transparent;
+            row.Icon.SetResourceReference(TextBlock.ForegroundProperty, active ? "AccentBrush" : "TextSecondaryBrush");
+            row.Key.Visibility = active ? Visibility.Visible : Visibility.Hidden;
+            row.Star.Visibility = active || row.Favorite ? Visibility.Visible : Visibility.Hidden;
+        }
+        if (index < 0 || index >= _paletteRows.Count) return;
+        // No topo, mostra também o título do grupo
+        if (scroll && index == 0) (SearchResults.Children[0] as FrameworkElement)?.BringIntoView();
+        else if (scroll) _paletteRows[index].Item.BringIntoView();
+        if (announce) NavAnnounce(Translator.Tr(_paletteResults[index].Title) + ", " + Translator.Tr(_paletteResults[index].Section));
+    }
+
+    private void FillSearchHints()
+    {
+        foreach (var (keys, does) in new[] { ("\u2191 \u2193", "Navegar"), ("Enter", "Abrir"), ("Ctrl D", "Favoritar"), ("Esc", "Fechar") })
+        {
+            SearchHints.Children.Add(NavKeycap(keys));
+            var text = Text(does, 12, "MutedBrush");
+            text.Margin = new Thickness(6, 0, 16, 0); text.VerticalAlignment = VerticalAlignment.Center;
+            SearchHints.Children.Add(text);
+        }
     }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (HandleTutorialKey(e.Key)) { e.Handled = true; return; }
+        // Janela por cima da interface: os atalhos da página ficam parados
+        if (UpdateLayer.Visibility == Visibility.Visible || AdvisorLayer.Visibility == Visibility.Visible)
+        {
+            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key is (Key.K or Key.B)) e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Escape && CloseNavPopup()) { e.Handled = true; return; }
         if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control) { SearchBox.Focus(); SearchBox.SelectAll(); e.Handled = true; }
     }
 }

@@ -19,6 +19,7 @@ public partial class PowerModeWindow : Window
         InitializeComponent();
         _log = log;
         _closeAfterChoice = closeAfterChoice;
+        CtlTitleBar.Follow(this);
         Loaded += (_, _) =>
         {
             Render();
@@ -30,6 +31,7 @@ public partial class PowerModeWindow : Window
 
     private void Render()
     {
+        var hadFocus = OptionsScroll.IsKeyboardFocusWithin;
         var source = PowerModeService.GetSource();
         SourceText.Text = PowerModeService.Describe(source);
         HeaderIcon.Text = source.HasBattery && source.PluggedIn ? Glyphs.BatteryCharging : Glyphs.Battery;
@@ -64,6 +66,9 @@ public partial class PowerModeWindow : Window
             var subtitle = plan.Name.Contains("PQueiroz", StringComparison.OrdinalIgnoreCase) || plan.Name.Equals("Qrz", StringComparison.OrdinalIgnoreCase) ? "Criado pelo Qrztweaks" : "Plano de energia instalado neste PC";
             PlansPanel.Children.Add(Option(Glyphs.Power, plan.Name, subtitle, active == plan.Id, () => PowerModeService.SetActivePlan(plan.Id)));
         }
+        EmptyPanel.Visibility = plans.Count == 0 && !modesAvailable ? Visibility.Visible : Visibility.Collapsed;
+        // As opções são refeitas depois da escolha: o foco do teclado fica na que está ativa
+        if (hadFocus) ModesPanel.Children.OfType<Button>().Concat(PlansPanel.Children.OfType<Button>()).FirstOrDefault(b => b.Tag is true)?.Focus();
     }
 
     private Button Option(string glyph, string title, string subtitle, bool active, Action apply)
@@ -73,31 +78,32 @@ public partial class PowerModeWindow : Window
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var chip = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(8), Child = GlyphIcon(glyph, 15, active ? "OnAccentBrush" : "AccentBrush") };
-        chip.SetResourceReference(Border.BackgroundProperty, active ? "AccentGradientBrush" : "AccentSoftBrush");
-        grid.Children.Add(chip);
+        var icon = GlyphIcon(glyph, 18, active ? "AccentBrush" : "TextSecondaryBrush"); icon.Width = 20;
+        grid.Children.Add(icon);
 
         var text = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-        var detail = new TextBlock { Text = subtitle, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
-        detail.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        var name = new TextBlock { Text = title, FontSize = 14, FontWeight = active ? FontWeights.SemiBold : FontWeights.Medium, TextTrimming = TextTrimming.CharacterEllipsis };
+        name.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
+        text.Children.Add(name);
+        var detail = new TextBlock { Text = subtitle, FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+        detail.SetResourceReference(TextBlock.ForegroundProperty, active ? "TextSecondaryBrush" : "MutedBrush");
         text.Children.Add(detail);
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
 
         if (active)
         {
-            var check = GlyphIcon(Glyphs.Check, 14, "AccentBrush");
+            var check = GlyphIcon(Glyphs.Check, 16, "AccentBrush");
             Grid.SetColumn(check, 2);
             grid.Children.Add(check);
         }
 
-        var button = new Button { Content = grid, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 0, 0, 8), ToolTip = title };
-        if (active)
-        {
-            button.SetResourceReference(Control.BorderBrushProperty, "AccentBrush");
-            button.SetResourceReference(Control.BackgroundProperty, "AccentSoftBrush");
-        }
+        // A ativa: um degrau acima, contorno no destaque e a marca (nunca só a cor)
+        var button = new Button { Content = grid, Tag = active, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 0, 0, 8) };
+        button.SetResourceReference(Control.BackgroundProperty, active ? "SecondaryFillBrush" : "CardBgBrush");
+        if (active) button.SetResourceReference(Control.BorderBrushProperty, "AccentBrush");
+        System.Windows.Automation.AutomationProperties.SetName(button, Translator.Tr(title));
+        if (active) System.Windows.Automation.AutomationProperties.SetItemStatus(button, Translator.Tr("Ativo"));
         button.Click += (_, _) => Choose(apply, title);
         return button;
     }
@@ -132,6 +138,8 @@ public partial class PowerModeWindow : Window
         icon.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
         return icon;
     }
+
+    private void Retry_Click(object sender, RoutedEventArgs e) => Render();
 
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 }

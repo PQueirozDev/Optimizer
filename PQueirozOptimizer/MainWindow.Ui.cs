@@ -382,7 +382,7 @@ public partial class MainWindow
         var dial = new Controls.TickDial { Value = value, ToneKey = value >= 80 ? "ChartLineBrush" : value >= 50 ? "WarningBrush" : "DangerBrush" };
         // Os traços acendem um a um ao aparecer (uma vez só)
         if (Application.Current?.MainWindow is { IsVisible: true } && AppearanceService.AnimationsEnabled)
-            dial.BeginAnimation(Controls.TickDial.ValueProperty, new System.Windows.Media.Animation.DoubleAnimation(0, value, TimeSpan.FromMilliseconds(700)) { EasingFunction = Motion.Ease });
+            dial.BeginAnimation(Controls.TickDial.ValueProperty, new System.Windows.Media.Animation.DoubleAnimation(0, value, TimeSpan.FromMilliseconds(300)) { EasingFunction = Motion.Ease });
         grid.Children.Add(dial);
         var labels = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
         var number = new TextBlock { Text = ((int)Math.Round(value)).ToString(), FontSize = Math.Round(size * 0.28), FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center };

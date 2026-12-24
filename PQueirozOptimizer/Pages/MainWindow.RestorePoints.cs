@@ -27,68 +27,44 @@ public partial class MainWindow
         var fields = Responsive(new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -12, 0) }, 260, 3);
         fields.Children.Add(name.Host); fields.Children.Add(description.Host); fields.Children.Add(tags.Host);
         create.Children.Add(fields);
-        var colorRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
-        var colorLabel = Label("Cor:", 12, true); colorLabel.Margin = new Thickness(0, 0, 10, 0); colorLabel.VerticalAlignment = VerticalAlignment.Center;
+        var colorRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var colorLabel = Text("Cor", 13, "MutedBrush"); colorLabel.Margin = new Thickness(0, 0, 8, 0); colorLabel.VerticalAlignment = VerticalAlignment.Center;
         colorRow.Children.Add(colorLabel);
         var color = "Accent";
-        var swatches = new List<Border>();
-        foreach (var tone in new[] { "Accent", "Info", "Success", "Warning", "Danger" })
+        foreach (var (tone, colorName) in new[] { ("Accent", "Destaque"), ("Info", "Neutra"), ("Success", "Verde"), ("Warning", "Amarela"), ("Danger", "Vermelha") })
         {
-            var swatch = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 8, 0), BorderThickness = new Thickness(2), Cursor = System.Windows.Input.Cursors.Hand, Tag = tone, ToolTip = tone };
-            swatch.SetResourceReference(Border.BackgroundProperty, tone + "Brush");
-            swatch.BorderBrush = System.Windows.Media.Brushes.Transparent;
-            var selected = new TextBlock { Text = "✓", FontSize = 12, FontWeight = FontWeights.Bold,
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = tone == color ? Visibility.Visible : Visibility.Collapsed };
-            // A marca segue o contraste de cada cor (branco sumia no amarelo e no verde)
-            selected.SetResourceReference(TextBlock.ForegroundProperty, "On" + tone + "Brush");
-            swatch.Child = selected;
-            swatch.MouseLeftButtonUp += (_, _) =>
-            {
-                color = tone;
-                foreach (var s in swatches)
-                {
-                    s.BorderBrush = s.Tag as string == tone ? (Brush)FindResource("AccentBrush") : Brushes.Transparent;
-                    if (s.Child is TextBlock mark) mark.Visibility = s.Tag as string == tone ? Visibility.Visible : Visibility.Collapsed;
-                }
-            };
-            swatches.Add(swatch); colorRow.Children.Add(swatch);
+            var swatch = new RadioButton { IsChecked = tone == color, ToolTip = Translator.Tr(colorName) };
+            swatch.SetResourceReference(StyleProperty, "SwatchRadio");
+            swatch.SetResourceReference(BackgroundProperty, tone + "Brush");
+            System.Windows.Automation.AutomationProperties.SetName(swatch, Translator.Tr(colorName));
+            swatch.Checked += (_, _) => color = tone;
+            colorRow.Children.Add(swatch);
         }
-        swatches[0].BorderBrush = (Brush)FindResource("AccentBrush");
         var createBtn = IconButton(Glyphs.Add, "Criar ponto", primary: true);
         createBtn.Click += async (_, _) =>
         {
             if (string.IsNullOrWhiteSpace(name.Box.Text)) { ShowToast("Ponto de restauração", "Dê um nome antes de criar.", "Warning"); return; }
             var tagList = tags.Box.Text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (await ExecuteTrackedAsync("Criando ponto de restauração", async _ => await new RestorePointService(_log).CreateAsync(name.Box.Text, description.Box.Text, tagList, color)) && _currentPage == "restore")
-                ShowRestorePoints();
+            var created = false;
+            SetBusy(createBtn, true);
+            try { created = await ExecuteTrackedAsync("Criando ponto de restauração", async _ => await new RestorePointService(_log).CreateAsync(name.Box.Text, description.Box.Text, tagList, color)); }
+            finally { SetBusy(createBtn, false); }
+            if (created && _currentPage == "restore") ShowRestorePoints();
         };
-        create.Children.Add(ActionBar(colorRow, createBtn));
-
-        // Por que criar
-        var learn = new StackPanel();
-        learn.Children.Add(SectionHeader("Por que criar um ponto de restauração?"));
-        foreach (var benefit in new[]
-        {
-            "Desfazer qualquer mudança no sistema, inclusive as feitas pelo app, a qualquer momento.",
-            "Proteger as configurações caso a energia caia no meio de uma alteração.",
-            "Testar drivers e ajustes novos sabendo que dá para voltar ao estado anterior.",
-        })
-        {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
-            row.Children.Add(GlyphIcon(Glyphs.Check, 13, "SuccessBrush"));
-            var t = Label(benefit, 12.5); t.Margin = new Thickness(10, 0, 0, 0); t.MaxWidth = 380;
-            row.Children.Add(t);
-            learn.Children.Add(row);
-        }
-        root.Children.Add(TwoColumns(Surface(create), Surface(learn)));
+        createBtn.Margin = new Thickness(0);
+        var actions = new DockPanel { Margin = new Thickness(0, 4, 0, 0) };
+        DockPanel.SetDock(createBtn, Dock.Right); actions.Children.Add(createBtn); actions.Children.Add(colorRow);
+        create.Children.Add(actions);
+        var why = Text("Restaurar volta o registro, os drivers e os arquivos do Windows ao estado do ponto, inclusive depois de ajustes deste app. Não recupera arquivos pessoais apagados.", 13, "MutedBrush", wrap: true);
+        why.Margin = new Thickness(0, AppearanceService.Space(12), 0, 0); why.MaxWidth = 640; why.HorizontalAlignment = HorizontalAlignment.Left;
+        create.Children.Add(why);
+        root.Children.Add(HomeCard(create));
 
         // Catálogo
-        var catalog = new StackPanel();
-        catalog.Children.Add(SectionHeader("Catálogo", "Pontos de restauração existentes neste PC, do mais recente ao mais antigo."));
+        var title = GroupTitle("Pontos existentes neste PC"); title.Margin = new Thickness(0, AppearanceService.Space(24), 0, AppearanceService.Space(12));
+        root.Children.Add(title);
         var list = new StackPanel();
-        list.Children.Add(Label("Lendo os pontos de restauração...", 12.5, true));
-        catalog.Children.Add(list);
-        root.Children.Add(Surface(catalog));
+        root.Children.Add(list);
         _ = FillRestoreCatalogAsync(list);
 
         ContentHost.Children.Clear();
@@ -100,53 +76,55 @@ public partial class MainWindow
         var host = new Grid { Margin = new Thickness(0, 0, 12, 10) };
         host.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         host.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        var l = Label(label, 11.5, true); l.Margin = new Thickness(0, 0, 0, 5);
+        var l = Label(label, 12, true); l.Margin = new Thickness(0, 0, 0, 6);
         host.Children.Add(l);
-        var box = new TextBox { Height = 38 };
-        var hint = new TextBlock { Text = placeholder, IsHitTestVisible = false, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 13 };
-        hint.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-        box.TextChanged += (_, _) => hint.Visibility = box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        var field = new Grid(); field.Children.Add(box); field.Children.Add(hint);
-        Grid.SetRow(field, 1); host.Children.Add(field);
+        var box = new TextBox();
+        QrzUi.SetHint(box, placeholder);
+        System.Windows.Automation.AutomationProperties.SetName(box, Translator.Tr(label));
+        Grid.SetRow(box, 1); host.Children.Add(box);
         return (host, box);
     }
 
     private async Task FillRestoreCatalogAsync(StackPanel list)
     {
+        list.Children.Clear();
+        list.Children.Add(LoadingRows("Lendo os pontos de restauração...", 3));
         IReadOnlyList<RestorePoint> points;
         try { points = await RestorePointService.ListAsync(); }
         catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or System.Text.Json.JsonException)
         {
             list.Children.Clear();
-            list.Children.Add(Label("Não foi possível ler os pontos de restauração: " + ex.Message, 12.5, true));
+            list.Children.Add(ErrorState("Não foi possível ler os pontos de restauração", ex.Message, () => _ = FillRestoreCatalogAsync(list)));
             return;
         }
         list.Children.Clear();
-        if (points.Count == 0) { list.Children.Add(EmptyState(Glyphs.Restore2, "Nenhum ponto de restauração ainda", "Crie o primeiro acima. A proteção do sistema é ativada automaticamente no disco do Windows.")); return; }
-        foreach (var p in points)
+        if (points.Count == 0) { list.Children.Add(HomeCard(EmptyState(Glyphs.Restore2, "Nenhum ponto de restauração ainda", "Crie o primeiro acima. A proteção do sistema é ativada automaticamente no disco do Windows."))); return; }
+        list.Children.Add(RowList(points.Select(RestorePointRow)));
+    }
+
+    private Grid RestorePointRow(RestorePoint p)
+    {
+        var restore = IconButton(Glyphs.Undo, "Restaurar");
+        restore.Click += async (_, _) =>
         {
-            var row = new DockPanel();
-            var restore = IconButton(Glyphs.Undo, "Restaurar");
-            restore.Click += async (_, _) =>
-            {
-                if (Msg($"Restaurar o sistema para \"{p.Description}\"?\n\nO PC vai reiniciar agora para concluir. Salve seus trabalhos antes.", "Restaurar sistema", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-                await ExecuteTrackedAsync("Restaurando o sistema", async _ => await new RestorePointService(_log).RestoreAsync(p.Sequence));
-            };
-            DockPanel.SetDock(restore, Dock.Right); row.Children.Add(restore);
-            var bar = new Border { Width = 4, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 0, 14, 0) };
-            bar.SetResourceReference(Border.BackgroundProperty, p.Color + "Brush");
-            DockPanel.SetDock(bar, Dock.Left); row.Children.Add(bar);
-            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            var title = Label(p.Description, 13); title.FontWeight = FontWeights.SemiBold; title.Margin = new Thickness(0); title.Tag = Translator.SystemDataTag;
-            text.Children.Add(title);
-            var meta = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
-            var when = Label($"{p.CreatedAt:dd/MM/yyyy HH:mm} · nº {p.Sequence}", 11.5, true); when.Margin = new Thickness(0, 0, 10, 0); when.Tag = Translator.SystemDataTag;
-            meta.Children.Add(when);
-            foreach (var tag in p.Tags) { var pill = Pill(tag, p.Color); pill.Margin = new Thickness(0, 0, 6, 0); ((TextBlock)pill.Child).Tag = Translator.SystemDataTag; meta.Children.Add(pill); }
-            text.Children.Add(meta);
-            row.Children.Add(text);
-            list.Children.Add(ListRow(row));
+            if (Msg($"Restaurar o sistema para \"{p.Description}\"?\n\nO PC vai reiniciar agora para concluir. Salve seus trabalhos antes.", "Restaurar sistema", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            SetBusy(restore, true);
+            try { await ExecuteTrackedAsync("Restaurando o sistema", async _ => await new RestorePointService(_log).RestoreAsync(p.Sequence)); }
+            finally { SetBusy(restore, false); }
+        };
+        var row = BenchRow(null, p.Description, $"{p.CreatedAt:dd/MM/yyyy HH:mm} · nº {p.Sequence}", restore);
+        var bar = new Border { Width = 4, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 2, 16, 2) };
+        bar.SetResourceReference(Border.BackgroundProperty, p.Color + "Brush");
+        row.Children.Insert(0, bar);
+        var texts = row.Children.OfType<StackPanel>().First();
+        foreach (var line in texts.Children.OfType<TextBlock>()) line.Tag = Translator.SystemDataTag;
+        if (p.Tags.Any())
+        {
+            var tags = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
+            foreach (var tag in p.Tags) { var pill = Pill(tag, p.Color); pill.Margin = new Thickness(0, 0, 6, 0); ((TextBlock)pill.Child).Tag = Translator.SystemDataTag; tags.Children.Add(pill); }
+            texts.Children.Add(tags);
         }
+        return row;
     }
 
     private Border ListRow(UIElement content)

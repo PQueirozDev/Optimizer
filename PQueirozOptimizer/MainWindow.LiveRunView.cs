@@ -15,8 +15,8 @@ namespace PQueirozOptimizer;
 public sealed record LiveMarker(string Kind, string Activity, IReadOnlyList<string> Steps);
 
 /// <summary>
-/// Tela de execução: progresso real por etapa (feitas, em andamento e na fila) e, em outra aba,
-/// o registro detalhado do que o script escreveu.
+/// Tela de execução: a etapa atual em destaque, o progresso real por etapa (feitas, em andamento e na fila) e,
+/// recolhido, o registro detalhado do que o script escreveu.
 /// </summary>
 public partial class MainWindow
 {
@@ -34,6 +34,8 @@ public partial class MainWindow
         public required TextBlock Title { get; init; }
         public required TextBlock Status { get; init; }
         public LiveStepState State { get; set; }
+        /// <summary>Última mensagem de falha da etapa, para o resultado final.</summary>
+        public string Failure { get; set; } = "";
     }
 
     private const string PrepActivity = "Ponto de restauracao";
@@ -115,95 +117,110 @@ public partial class MainWindow
         PageTitle.Text = title;
         PageBadge.Visibility = Visibility.Collapsed;
         var root = new StackPanel();
+        // O catálogo tem nomes mais claros que os do script; a execução continua casando pelo nome original
+        string StepTitle(string name) => OptTweak(operation, name)?.Name ?? name;
 
-        // ---------- Cartão principal: o que está acontecendo agora e quanto falta ----------
-        var head = new DockPanel();
-        var status = Pill("Em execução", "Accent");
-        var elapsed = LiveText("00:00", 12, "MutedBrush"); elapsed.Margin = new Thickness(0, 6, 0, 0); elapsed.HorizontalAlignment = HorizontalAlignment.Right;
-        var right = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        status.HorizontalAlignment = HorizontalAlignment.Right;
-        right.Children.Add(status); right.Children.Add(elapsed);
+        // ---------- Agora: a etapa atual em destaque, quanto falta e há quanto tempo roda ----------
+        var top = new DockPanel { Margin = new Thickness(0, 0, 0, 20) };
         // SFC/DISM podem levar muito tempo ou travar: a operação pode ser interrompida
         var cancel = IconButton(Glyphs.Cancel, "Cancelar");
-        cancel.SetResourceReference(StyleProperty, "GhostButton");
-        cancel.Margin = new Thickness(0, 6, 0, 0); cancel.Padding = new Thickness(10, 4, 10, 4); cancel.HorizontalAlignment = HorizontalAlignment.Right;
+        cancel.Margin = new Thickness(16, 0, 0, 0); cancel.VerticalAlignment = VerticalAlignment.Top;
         cancel.Click += (_, _) => { if (ConfirmCancelOperation()) cancel.IsEnabled = false; };
-        right.Children.Add(cancel);
-        DockPanel.SetDock(right, Dock.Right); head.Children.Add(right);
-        var chip = OutlineChip(icon, 52, primary: true); DockPanel.SetDock(chip, Dock.Left); head.Children.Add(chip);
-        var headText = new StackPanel { Margin = new Thickness(18, 0, 16, 0), VerticalAlignment = VerticalAlignment.Center };
-        var t = LiveText(title, 18, "TextBrush", bold: true); t.Margin = new Thickness(0, 0, 0, 4);
-        headText.Children.Add(t);
-        headText.Children.Add(LiveText(selectedSteps is null ? description
+        DockPanel.SetDock(cancel, Dock.Right); top.Children.Add(cancel);
+        var chip = OutlineChip(icon, 36); chip.VerticalAlignment = VerticalAlignment.Top; chip.Margin = new Thickness(0, 0, 12, 0);
+        DockPanel.SetDock(chip, Dock.Left); top.Children.Add(chip);
+        top.Children.Add(LiveText(selectedSteps is null ? description
             : operation == "reverter" ? "Desfazendo só este ajuste: " + string.Join(", ", selectedSteps) + ". O restante do backup continua guardado."
-            : $"{selectedSteps.Count} ajustes selecionados. Um ponto de restauração é criado antes de qualquer alteração.", 12.5, "MutedBrush"));
-        head.Children.Add(headText);
+            : $"{selectedSteps.Count} ajustes selecionados. Um ponto de restauração é criado antes de qualquer alteração.", 13, "MutedBrush"));
 
-        var progressGrid = new Grid { Margin = new Thickness(0, 22, 0, 0) };
-        progressGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        progressGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var percent = LiveText("", 30, "TextBrush", bold: true);
-        percent.Margin = new Thickness(0, 0, 18, 0); percent.Visibility = Visibility.Collapsed;
-        progressGrid.Children.Add(percent);
-        var nowPanel = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var nowLine = new DockPanel();
-        var heroIcon = new Border { Width = 18, Margin = new Thickness(0, 0, 8, 0), Child = Spinner(14, "AccentBrush") };
-        DockPanel.SetDock(heroIcon, Dock.Left); nowLine.Children.Add(heroIcon);
-        var current = LiveText("Iniciando…", 14, "TextBrush", bold: true);
-        current.TextTrimming = TextTrimming.CharacterEllipsis; current.TextWrapping = TextWrapping.NoWrap;
-        nowLine.Children.Add(current);
-        nowPanel.Children.Add(nowLine);
-        var summary = LiveText("Preparando a execução", 12.5, "MutedBrush"); summary.Margin = new Thickness(26, 3, 0, 0);
+        var now = new Grid();
+        now.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        now.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var nowPanel = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom };
+        var status = Text("Em execução", 13, "TextSecondaryBrush", FontWeights.Medium);
+        nowPanel.Children.Add(status);
+        var current = Text("Iniciando…", 24, "TextBrush", FontWeights.SemiBold, wrap: true);
+        current.Margin = new Thickness(0, 4, 0, 0); current.MaxHeight = 66; current.TextTrimming = TextTrimming.CharacterEllipsis;
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(current, System.Windows.Automation.AutomationLiveSetting.Polite);
+        nowPanel.Children.Add(current);
+        var summary = Text("Preparando a execução", 13, "MutedBrush", wrap: true); summary.Margin = new Thickness(0, 6, 0, 0);
         nowPanel.Children.Add(summary);
-        Grid.SetColumn(nowPanel, 1); progressGrid.Children.Add(nowPanel);
-        var progress = new ProgressBar { IsIndeterminate = true, Height = 8, Maximum = 100, Margin = new Thickness(0, 14, 0, 0) };
+        now.Children.Add(nowPanel);
+        var readings = new StackPanel { Margin = new Thickness(24, 0, 0, 0), VerticalAlignment = VerticalAlignment.Bottom };
+        var percent = Text("", 48, "TextBrush", FontWeights.Medium);
+        percent.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
+        percent.HorizontalAlignment = HorizontalAlignment.Right; percent.Visibility = Visibility.Collapsed;
+        readings.Children.Add(percent);
+        var elapsed = Text("00:00", 13, "MutedBrush");
+        elapsed.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
+        elapsed.HorizontalAlignment = HorizontalAlignment.Right;
+        readings.Children.Add(elapsed);
+        Grid.SetColumn(readings, 1); now.Children.Add(readings);
+        var progress = new ProgressBar { IsIndeterminate = true, Height = 16, Maximum = 100, Margin = new Thickness(0, 16, 0, 0) };
+        System.Windows.Automation.AutomationProperties.SetName(progress, title);
 
-        // Contadores do resultado
+        // Contadores: avisos e falhas só aparecem quando existem
         var okCount = 0; var failCount = 0; var warnCount = 0;
-        var counters = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
+        var counters = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
         var okPill = Pill("Concluídos: 0", "Success"); var failPill = Pill("Falhas: 0", "Danger"); var warnPill = Pill("Avisos: 0", "Warning");
-        foreach (var p in new[] { okPill, warnPill, failPill }) { p.Margin = new Thickness(0, 0, 8, 0); counters.Children.Add(p); }
+        foreach (var p in new[] { failPill, warnPill, okPill }) { p.Margin = new Thickness(0, 0, 8, 0); p.Visibility = Visibility.Collapsed; counters.Children.Add(p); }
         void UpdateCounters()
         {
-            ((TextBlock)okPill.Child).Text = $"Concluídos: {okCount}";
-            ((TextBlock)failPill.Child).Text = $"Falhas: {failCount}";
-            ((TextBlock)warnPill.Child).Text = $"Avisos: {warnCount}";
+            foreach (var (pill, label, count) in new[] { (okPill, "Concluídos", okCount), (failPill, "Falhas", failCount), (warnPill, "Avisos", warnCount) })
+            {
+                ((TextBlock)pill.Child).Text = $"{label}: {count}";
+                pill.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
         }
 
         var headPanel = new StackPanel();
-        headPanel.Children.Add(head); headPanel.Children.Add(progressGrid); headPanel.Children.Add(progress); headPanel.Children.Add(counters);
-        var headCard = Surface(headPanel); headCard.SetResourceReference(Border.BackgroundProperty, "HeroBrush");
+        headPanel.Children.Add(top); headPanel.Children.Add(now); headPanel.Children.Add(progress); headPanel.Children.Add(counters);
+        var headCard = HomeCard(headPanel, "HeroBrush"); headCard.Padding = new Thickness(AppearanceService.Space(24));
         root.Children.Add(headCard);
 
-        // ---------- Aba "Etapas": feito, em andamento e o que falta ----------
+        // Resultado: preenchido no fim, com as falhas primeiro
+        var resultHost = new StackPanel();
+        root.Children.Add(resultHost);
+
+        // ---------- Etapas: feito, em andamento e o que falta ----------
         var steps = new List<LiveStep>();
         var stepsList = new StackPanel();
         var stepsScroll = new ScrollViewer { Content = stepsList, MaxHeight = 440, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        var emptySteps = LiveText("As etapas aparecem aqui assim que a execução começa.", 12.5, "MutedBrush");
+        var emptySteps = LiveText("As etapas aparecem aqui assim que a execução começa.", 13, "MutedBrush");
         emptySteps.Margin = new Thickness(0, 4, 0, 4);
-        var remaining = Pill("Aguardando", "Accent");
-        var stepsHead = new DockPanel();
-        remaining.VerticalAlignment = VerticalAlignment.Top;
-        DockPanel.SetDock(remaining, Dock.Right); stepsHead.Children.Add(remaining);
-        stepsHead.Children.Add(SectionHeader("O que está sendo feito", "Concluídas, em andamento e o que ainda falta, na ordem em que rodam."));
+        var remaining = Text("Aguardando", 13, "MutedBrush");
         var stepsPanel = new StackPanel();
-        stepsPanel.Children.Add(stepsHead); stepsPanel.Children.Add(emptySteps); stepsPanel.Children.Add(stepsScroll);
-        var stepsCard = Surface(stepsPanel);
+        stepsPanel.Children.Add(emptySteps); stepsPanel.Children.Add(stepsScroll);
+        var stepsCard = HomeCard(stepsPanel); stepsCard.Padding = new Thickness(12);
+        var stepsSection = new StackPanel();
+        stepsSection.Children.Add(OptGroupTitle("Etapas", null, remaining)); stepsSection.Children.Add(stepsCard);
+        root.Children.Add(stepsSection);
 
-        // ---------- Aba "Registro detalhado": tudo o que o script escreveu ----------
+        // ---------- Registro detalhado: tudo o que o script escreveu, recolhido até alguém pedir ----------
         var lines = new ObservableCollection<OutputLine>();
         var output = new ListBox { ItemsSource = lines, Height = 380, ItemTemplate = OutputLineTemplate() };
         VirtualizingPanel.SetIsVirtualizing(output, true);
-        var logPanel = new StackPanel();
-        var logHead = new DockPanel();
-        var copy = IconButton(Glyphs.Document, "Copiar resultado"); copy.Margin = new Thickness(0); copy.VerticalAlignment = VerticalAlignment.Top;
-        copy.SetResourceReference(StyleProperty, "GhostButton");
+        var logCard = HomeCard(output); logCard.Padding = new Thickness(8); logCard.Margin = new Thickness(0, 0, 0, 16); logCard.Visibility = Visibility.Collapsed;
+        var logActions = new StackPanel { Orientation = Orientation.Horizontal };
+        var copy = GhostButton("Copiar resultado", Glyphs.Copy); copy.Margin = new Thickness(0, 0, 4, 0);
         copy.Click += (_, _) => CopyText(string.Join(Environment.NewLine, lines.Select(l => l.Text)), "Resultado copiado para a área de transferência.");
-        DockPanel.SetDock(copy, Dock.Right); logHead.Children.Add(copy);
-        logHead.Children.Add(SectionHeader("Registro detalhado", "Cada mensagem da execução, com avisos e falhas destacados."));
-        logPanel.Children.Add(logHead);
-        logPanel.Children.Add(output);
-        var logCard = Surface(logPanel);
+        var toggleLog = GhostButton("Mostrar", Glyphs.ChevronDown); toggleLog.Margin = new Thickness(0);
+        logActions.Children.Add(copy); logActions.Children.Add(toggleLog);
+        root.Children.Add(OptGroupTitle("Registro detalhado", null, logActions));
+        root.Children.Add(logCard);
+        void ShowLog(bool open)
+        {
+            logCard.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+            if (toggleLog.Content is StackPanel { Children: [TextBlock arrow, TextBlock label] })
+            {
+                arrow.Text = open ? Glyphs.ChevronUp : Glyphs.ChevronDown;
+                label.Text = open ? "Ocultar" : "Mostrar";
+            }
+            System.Windows.Automation.AutomationProperties.SetName(toggleLog, Tr(open ? "Ocultar" : "Mostrar") + ": " + Tr("Registro detalhado"));
+            if (open) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => ScrollLogToEnd(force: true));
+        }
+        toggleLog.Click += (_, _) => ShowLog(logCard.Visibility != Visibility.Visible);
+        ShowLog(false);
 
         // Rola só a lista interna: ScrollIntoView/BringIntoView também rolariam a página inteira
         void ScrollLogToEnd(bool force = false)
@@ -213,27 +230,13 @@ public partial class MainWindow
         }
         void ScrollToStep(LiveStep step) => Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
-            if (!stepsList.IsAncestorOf(step.Row) || stepsCard.Visibility != Visibility.Visible || stepsScroll.ViewportHeight <= 0) return;
+            if (!stepsList.IsAncestorOf(step.Row) || stepsSection.Visibility != Visibility.Visible || stepsScroll.ViewportHeight <= 0) return;
             var y = step.Row.TranslatePoint(new Point(0, 0), stepsList).Y;
             stepsScroll.ScrollToVerticalOffset(Math.Max(0, y - stepsScroll.ViewportHeight / 3));
         });
 
-        var tabHost = new Border();
-        void SelectTab(int index)
-        {
-            tabHost.Child = Tabs(new[] { (Glyphs.Check, "Etapas"), (Glyphs.Document, "Registro detalhado") }, index, SelectTab);
-            stepsCard.Visibility = index == 0 ? Visibility.Visible : Visibility.Collapsed;
-            logCard.Visibility = index == 1 ? Visibility.Visible : Visibility.Collapsed;
-            if (index == 1) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => ScrollLogToEnd(force: true));
-        }
-        SelectTab(0);
-        root.Children.Add(tabHost);
-        root.Children.Add(stepsCard);
-        root.Children.Add(logCard);
-
-        var actions = new WrapPanel();
-        root.Children.Add(actions);
         ContentHost.Children.Clear(); ContentHost.Children.Add(root);
+        ContentScroll.ScrollToTop();
 
         // ---------- Estado das etapas ----------
         void SetState(LiveStep step, LiveStepState state, string? label = null)
@@ -256,7 +259,7 @@ public partial class MainWindow
             step.Title.FontWeight = state == LiveStepState.Running ? FontWeights.SemiBold : FontWeights.Normal;
             step.Status.Text = label ?? text;
             step.Status.SetResourceReference(TextBlock.ForegroundProperty, tone + "Brush");
-            if (state == LiveStepState.Running) { step.Row.SetResourceReference(Border.BackgroundProperty, "AccentSoftBrush"); ScrollToStep(step); }
+            if (state == LiveStepState.Running) { step.Row.SetResourceReference(Border.BackgroundProperty, "PanelHoverBrush"); ScrollToStep(step); }
             else step.Row.Background = Brushes.Transparent;
         }
 
@@ -268,9 +271,9 @@ public partial class MainWindow
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             var marker = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center };
             grid.Children.Add(marker);
-            var nameText = LiveText(name, 13, "MutedBrush"); nameText.Margin = new Thickness(12, 0, 12, 0);
+            var nameText = LiveText(StepTitle(name), 13, "MutedBrush"); nameText.Margin = new Thickness(12, 0, 12, 0);
             Grid.SetColumn(nameText, 1); grid.Children.Add(nameText);
-            var state = LiveText("", 11.5, "MutedBrush", bold: true);
+            var state = LiveText("", 12, "MutedBrush");
             Grid.SetColumn(state, 2); grid.Children.Add(state);
             var row = new Border { Child = grid, Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 0, 2) };
             stepsList.Children.Add(row);
@@ -297,7 +300,7 @@ public partial class MainWindow
             var finished = main.Count(s => s.State is LiveStepState.Done or LiveStepState.Failed);
             var left = main.Count - finished;
             var running = Running();
-            current.Text = running?.Name ?? (lastLine.Length > 0 ? lastLine : current.Text);
+            current.Text = running is null ? (lastLine.Length > 0 ? lastLine : current.Text) : StepTitle(running.Name);
             if (hasPlan && main.Count > 0)
             {
                 var value = finished * 100.0 / main.Count;
@@ -306,12 +309,12 @@ public partial class MainWindow
                 percent.Visibility = Visibility.Visible;
                 percent.Text = $"{(int)Math.Round(value)}%";
                 summary.Text = $"{finished} de {main.Count} etapas · faltam {left}";
-                ((TextBlock)remaining.Child).Text = left == 0 ? "Nada na fila" : left == 1 ? "Falta 1" : $"Faltam {left}";
+                remaining.Text = left == 0 ? "Nada na fila" : left == 1 ? "Falta 1" : $"Faltam {left}";
             }
             else if (main.Count > 0)
             {
                 summary.Text = finished == 1 ? "1 etapa concluída" : $"{finished} etapas concluídas";
-                ((TextBlock)remaining.Child).Text = summary.Text;
+                remaining.Text = summary.Text;
             }
             else if (running is { Prep: true }) summary.Text = "Preparando: ponto de restauração antes de qualquer alteração";
         }
@@ -351,7 +354,7 @@ public partial class MainWindow
             if (Running() is { } running && (line.Text == running.Name || line.Text.StartsWith(running.Name + " (", StringComparison.Ordinal) || line.Text.StartsWith(running.Name + ":", StringComparison.Ordinal)))
             {
                 if (line.Tone == "Success") SetState(running, LiveStepState.Done);
-                else if (line.Tone == "Danger") SetState(running, LiveStepState.Failed);
+                else if (line.Tone == "Danger") { running.Failure = line.Text[running.Name.Length..].TrimStart(':', ' '); SetState(running, LiveStepState.Failed); }
             }
             UpdateProgress();
         }
@@ -362,6 +365,7 @@ public partial class MainWindow
         timer.Start();
 
         var failed = false;
+        var failure = "";
         var cancelled = false;
         await ExecuteTrackedAsync(title, async token =>
         {
@@ -380,9 +384,10 @@ public partial class MainWindow
                 cancelled = true;
                 throw;
             }
-            catch
+            catch (Exception ex)
             {
                 failed = true;
+                failure = ex.Message;
                 throw;
             }
         });
@@ -411,34 +416,50 @@ public partial class MainWindow
         var done = steps.Count(s => s.State == LiveStepState.Done);
         summary.Text = steps.Count == 0 ? $"Tempo total: {elapsed.Text}"
             : $"{done} concluídas · {stepFailures} com falha · {steps.Count(s => s.State == LiveStepState.NotRun)} não executadas · {elapsed.Text}";
-        ((TextBlock)remaining.Child).Text = finalText;
-        remaining.SetResourceReference(Border.BackgroundProperty, tone + "SoftBrush");
-        ((TextBlock)remaining.Child).SetResourceReference(TextBlock.ForegroundProperty, tone + "Brush");
-        StopSpinner(heroIcon.Child);
-        heroIcon.Child = GlyphIcon(tone == "Success" ? Glyphs.Check : Glyphs.Warning, 14, tone + "Brush");
-        ((TextBlock)status.Child).Text = finalText;
-        ((TextBlock)status.Child).SetResourceReference(TextBlock.ForegroundProperty, tone + "Brush");
-        status.SetResourceReference(Border.BackgroundProperty, tone + "SoftBrush");
-        chip.SetResourceReference(Border.BackgroundProperty, tone + "SoftBrush");
+        remaining.Text = finalText;
+        status.Text = tone == "Success" ? "Terminou sem falhas" : cancelled ? "Interrompida por você" : "Terminou, mas confira as falhas";
+        status.SetResourceReference(TextBlock.ForegroundProperty, tone + "Brush");
+        progress.SetResourceReference(ForegroundProperty, tone == "Success" ? "AccentBrush" : "WarningBrush");
         // Sem etapas anunciadas (diagnósticos, verificação de corrupção), o registro é o resultado
-        if (steps.Count == 0) SelectTab(1);
+        if (steps.Count == 0) { stepsSection.Visibility = Visibility.Collapsed; ShowLog(true); }
 
-        // Rodar de novo só o que falhou (o script aceita a lista de etapas escolhidas); o resto já foi aplicado
-        var failedSteps = mainSteps.Where(s => s.State == LiveStepState.Failed).Select(s => s.Name).ToList();
-        if (!cancelled && failedSteps.Count > 0 && operation is "padrao" or "gamer" or "gamerservicos" or "debloat" or "inteligente")
+        // Falhas primeiro, com o motivo; sem etapa identificada, valem as linhas de falha do registro
+        var problems = steps.Where(s => s.State == LiveStepState.Failed).Select(s => (Title: StepTitle(s.Name), Reason: s.Failure)).ToList();
+        if (problems.Count == 0) problems = lines.Where(l => l.Tone == "Danger").Take(5).Select(l => (Title: l.Text, Reason: "")).ToList();
+        if (problems.Count == 0 && failed) problems.Add((title, failure));
+        if (problems.Count > 0)
         {
-            var retry = IconButton(Glyphs.Refresh, failedSteps.Count == 1 ? "Tentar de novo a etapa que falhou" : $"Tentar de novo as {failedSteps.Count} etapas que falharam");
-            retry.Click += async (_, _) => await RunLiveAsync(operation, failedSteps);
-            actions.Children.Add(retry);
+            resultHost.Children.Add(OptGroupTitle("O que falhou", "O motivo completo está no registro detalhado."));
+            resultHost.Children.Add(RowList(problems.Select(problem =>
+            {
+                var row = BenchRow(Glyphs.Error, problem.Title, problem.Reason);
+                ((TextBlock)row.Children[0]).SetResourceReference(TextBlock.ForegroundProperty, "DangerBrush");
+                return row;
+            })));
+            RiseIn(resultHost);
         }
+
+        // Ação seguinte. A principal é tentar de novo só o que falhou (o script aceita a lista de etapas); sem falha, voltar
+        var next = new List<Button>();
         if (operation is "padrao" or "gamer" or "gamerservicos" or "debloat" or "reverter")
         {
             var history = IconButton(Glyphs.History, "Ver backup e reversão"); history.Click += History_Click;
-            actions.Children.Add(history);
+            next.Add(history);
         }
-        var back = IconButton(Glyphs.ChevronRight, "Voltar às otimizações", primary: true);
+        var failedSteps = mainSteps.Where(s => s.State == LiveStepState.Failed).Select(s => s.Name).ToList();
+        var canRetry = !cancelled && failedSteps.Count > 0 && operation is "padrao" or "gamer" or "gamerservicos" or "debloat" or "inteligente";
+        var back = IconButton(Glyphs.ArrowLeft, "Voltar às otimizações", primary: !canRetry);
         back.Click += (_, _) => NavigateTo("optimization");
-        actions.Children.Add(back);
+        next.Add(back);
+        if (canRetry)
+        {
+            var retry = IconButton(Glyphs.Refresh, "Tentar as falhas de novo", primary: true);
+            retry.Click += async (_, _) => await RunLiveAsync(operation, failedSteps);
+            next.Add(retry);
+        }
+        var nextText = Text(problems.Count > 0 && canRetry ? "Só as etapas que falharam rodam de novo." : tone == "Success" ? "Tudo pronto." : "Confira o registro antes de continuar.", 13, "TextSecondaryBrush", wrap: true);
+        nextText.VerticalAlignment = VerticalAlignment.Center;
+        root.Children.Add(OptPin(ActionBar(nextText, next.ToArray())));
         // Verificação: o que o catálogo sabe ler é conferido no Windows, não só pela saída do script
         if (!cancelled && selectedSteps is { Count: > 0 } && operation is "padrao" or "gamer" or "debloat")
             await AppendLiveVerificationAsync(root, operation, selectedSteps);

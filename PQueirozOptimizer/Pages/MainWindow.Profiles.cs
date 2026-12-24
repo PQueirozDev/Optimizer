@@ -22,105 +22,196 @@ public partial class MainWindow
         PageTitle.Text = "Perfis";
         PageBadge.Visibility = Visibility.Collapsed;
         var root = new StackPanel();
-        if (_editingProfile is { } editing) { root.Children.Add(ProfileEditor(editing)); ContentHost.Children.Clear(); ContentHost.Children.Add(root); return; }
+        if (_editingProfile is { } editing) { PageActions.Children.Clear(); root.Children.Add(ProfileEditor(editing)); ContentHost.Children.Clear(); ContentHost.Children.Add(root); return; }
 
-        var head = new StackPanel();
-        var top = new DockPanel();
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal };
-        var create = IconButton(Glyphs.Add, "Novo perfil", primary: true);
-        create.Click += (_, _) => { _editingProfile = new UserProfile { Name = "Meu perfil" }; ShowProfiles(); };
-        var import = IconButton(Glyphs.Upload, "Importar"); import.Margin = new Thickness(8, 0, 0, 0);
+        PageActions.Children.Clear();
+        var import = IconButton(Glyphs.Upload, "Importar"); import.Margin = new Thickness(0);
         import.Click += (_, _) => ImportProfile();
-        buttons.Children.Add(import); buttons.Children.Add(create);
-        DockPanel.SetDock(buttons, Dock.Right); top.Children.Add(buttons);
-        top.Children.Add(SectionHeader("Perfis personalizados", "Cada perfil guarda um objetivo, os ajustes do catálogo e os jogos. Perfis só contêm dados: nenhum script é salvo ou executado a partir deles."));
-        head.Children.Add(top);
-        var watch = new CheckBox { IsChecked = ProfileStore.Default.WatchGames, Content = "" };
-        watch.SetResourceReference(StyleProperty, "SwitchCheckBox");
+        var create = IconButton(Glyphs.Add, "Novo perfil"); create.Margin = new Thickness(8, 0, 0, 0);
+        create.Click += (_, _) => { _editingProfile = new UserProfile { Name = "Meu perfil" }; ShowProfiles(); };
+        PageActions.Children.Add(import); PageActions.Children.Add(create);
+
+        var profiles = ProfileStore.Default.Profiles;
+        if (profiles.Count == 0)
+            root.Children.Add(Mark(GamesSection(null, EmptyState(Glyphs.Sliders, "Nenhum perfil criado", "Crie um perfil para guardar um objetivo, os ajustes do catálogo e os jogos que ele acompanha.", null)), "profiles.head"));
+        else
+        {
+            // Lista à esquerda para comparar, detalhe do escolhido à direita com a única ação principal
+            var selected = profiles.FirstOrDefault(p => p.Id == _selectedProfile) ?? profiles[0];
+            var detail = new StackPanel();
+            var marks = new Dictionary<string, Action<bool>>();
+            void Select(UserProfile profile)
+            {
+                _selectedProfile = profile.Id;
+                foreach (var (id, mark) in marks) mark(id == profile.Id);
+                detail.Children.Clear(); detail.Children.Add(ProfileDetail(profile, profiles));
+            }
+            var list = new StackPanel();
+            foreach (var profile in profiles) list.Children.Add(ProfileRow(profile, () => Select(profile), marks));
+            Select(selected);
+            var card = HomeCard(list); card.Padding = new Thickness(AppearanceService.Space(8)); card.VerticalAlignment = VerticalAlignment.Top;
+            root.Children.Add(Mark(GamesSection(null, GamesSplit(card, detail, 820, 16, 1.25)), "profiles.head"));
+        }
+
+        var watch = new CheckBox { IsChecked = ProfileStore.Default.WatchGames };
         watch.Checked += (_, _) => { ProfileStore.Default.WatchGames = true; StartGameWatcher(); };
         watch.Unchecked += (_, _) => { ProfileStore.Default.WatchGames = false; StopGameWatcher(); };
-        head.Children.Add(SettingRow("Ativar ao abrir um jogo", "Quando um jogo de um perfil com \"Modo Jogo automático\" abrir, o Modo Jogo temporário liga sozinho e é restaurado quando o jogo fechar. O app só lê a lista de processos: nada é injetado no jogo.", watch));
-        root.Children.Add(Mark(Surface(head), "profiles.head"));
-
-        foreach (var profile in ProfileStore.Default.Profiles)
+        var history = GhostButton("Abrir o Histórico"); history.Click += History_Click;
+        root.Children.Add(GamesSection(null, RowList(new UIElement[]
         {
-            var panel = new StackPanel();
-            var line = new DockPanel();
-            var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
-            void Act(string glyph, string text, bool primary, Action click) { var b = IconButton(glyph, text, primary); b.Margin = new Thickness(6, 0, 0, 6); b.Click += (_, _) => click(); actions.Children.Add(b); }
-            Act(Glyphs.Lightning, "Aplicar", true, () => ApplyProfile(profile));
-            Act(Glyphs.Edit, "Editar", false, () => { _editingProfile = profile; ShowProfiles(); });
-            Act(Glyphs.Copy, "Duplicar", false, () => { ProfileStore.Default.Duplicate(profile.Id); ShowProfiles(); });
-            Act(Glyphs.Save, "Exportar", false, () => ExportProfile(profile));
-            Act(Glyphs.Delete, "Excluir", false, () =>
-            {
-                if (Msg($"Excluir o perfil \"{profile.Name}\"? Os ajustes já aplicados continuam no backup.", "Perfis", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-                ProfileStore.Default.Delete(profile.Id); ShowProfiles();
-            });
-            DockPanel.SetDock(actions, Dock.Right); line.Children.Add(actions);
-            var text = new StackPanel();
-            var name = Label(profile.Name, 14); name.FontWeight = FontWeights.SemiBold; name.Margin = new Thickness(0, 0, 0, 2); name.Tag = Translator.SystemDataTag;
-            text.Children.Add(name);
-            if (profile.Description.Length > 0) text.Children.Add(Label(profile.Description, 12.5, true));
-            var pills = new WrapPanel();
-            void P(string t, string tone) { var p = Pill(t, tone); p.Margin = new Thickness(0, 0, 6, 4); pills.Children.Add(p); }
-            P(GoalTitle(profile.Goal), "Accent");
-            P($"{profile.Tweaks.Length} ajustes", "Info");
-            if (profile.Processes.Length > 0) { var procs = Pill(string.Join(", ", profile.Processes), "Info"); procs.Margin = new Thickness(0, 0, 6, 4); ((TextBlock)procs.Child).Tag = Translator.SystemDataTag; pills.Children.Add(procs); }
-            if (profile.AutoGameMode) P("Modo Jogo automático", "Success");
-            text.Children.Add(pills);
-            line.Children.Add(text);
-            panel.Children.Add(line);
-            root.Children.Add(Surface(panel));
-        }
-        var restore = new StackPanel();
-        restore.Children.Add(SectionHeader("Restaurar", "Os ajustes de um perfil são aplicados pela Otimização inteligente, com backup de cada item. Para desfazer, use o Histórico."));
-        var go = IconButton(Glyphs.Undo, "Abrir o Histórico"); go.HorizontalAlignment = HorizontalAlignment.Left; go.Click += History_Click;
-        restore.Children.Add(go);
-        root.Children.Add(Surface(restore));
+            GamesSwitchRow(watch, "Ativar ao abrir um jogo", "Quando um jogo de um perfil com \"Modo Jogo automático\" abrir, o Modo Jogo temporário liga sozinho e é restaurado quando o jogo fechar. O app só lê a lista de processos: nada é injetado no jogo."),
+            BenchRow(null, "Restaurar", "Os ajustes de um perfil são aplicados pela Otimização inteligente, com backup de cada item. Para desfazer, use o Histórico.", history),
+        })));
+        var about = Text("Cada perfil guarda um objetivo, os ajustes do catálogo e os jogos. Perfis só contêm dados: nenhum script é salvo ou executado a partir deles.", 13, "MutedBrush", wrap: true);
+        about.Margin = new Thickness(0, 0, 0, AppearanceService.Space(24));
         if (GameSessionsCard() is { } sessions) root.Children.Add(sessions);
+        root.Children.Add(about);
         ContentHost.Children.Clear(); ContentHost.Children.Add(root);
+    }
+
+    private string? _selectedProfile, _compareProfile;
+
+    /// <summary>Um perfil na lista: nome, objetivo, quantidade de ajustes e se liga o Modo Jogo sozinho.</summary>
+    private static Border ProfileRow(UserProfile profile, Action select, Dictionary<string, Action<bool>> marks)
+    {
+        var count = Reading("Ajustes", profile.Tweaks.Length.ToString(), null, 16).Panel; count.Width = 56;
+        var auto = new StackPanel { Width = 92 };
+        auto.Children.Add(Text("Modo Jogo", 12, "MutedBrush"));
+        var mode = Text(profile.AutoGameMode ? "Automático" : "Manual", 13, profile.AutoGameMode ? "TextBrush" : "MutedBrush"); mode.Margin = new Thickness(0, 4, 0, 0);
+        auto.Children.Add(mode);
+        var row = GamesData(BenchRow(null, profile.Name, GoalTitle(profile.Goal), count, auto));
+        row.Margin = new Thickness(12, 10, 12, 10);
+        var bar = new Border { Width = 2, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 10, 0, 10) };
+        bar.SetResourceReference(Border.BackgroundProperty, "AccentBrush");
+        var host = new Grid(); host.Children.Add(row); host.Children.Add(bar);
+        var tile = new Border { Child = host, BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 2), Background = System.Windows.Media.Brushes.Transparent, BorderBrush = System.Windows.Media.Brushes.Transparent };
+        tile.SetResourceReference(Border.CornerRadiusProperty, "InsetRadius");
+        MakeClickable(tile, select);
+        System.Windows.Automation.AutomationProperties.SetName(tile, profile.Name);
+        marks[profile.Id] = on =>
+        {
+            bar.Opacity = on ? 1 : 0;
+            tile.SetResourceReference(Border.BackgroundProperty, on ? "PanelHoverBrush" : "CardBgBrush");
+            System.Windows.Automation.AutomationProperties.SetItemStatus(tile, on ? L("Selecionado", "Selected") : "");
+        };
+        return tile;
+    }
+
+    /// <summary>Detalhe do perfil escolhido, com as ações e a comparação dos ajustes com outro perfil.</summary>
+    private Border ProfileDetail(UserProfile profile, IReadOnlyList<UserProfile> all)
+    {
+        var panel = new StackPanel();
+        var name = Text(profile.Name, 20, "TextBrush", FontWeights.SemiBold, wrap: true); name.Tag = Translator.SystemDataTag;
+        panel.Children.Add(name);
+        if (profile.Description.Length > 0) { var d = Text(profile.Description, 13, "TextSecondaryBrush", wrap: true); d.Margin = new Thickness(0, 4, 0, 0); panel.Children.Add(d); }
+        if (profile.Processes.Length > 0)
+        {
+            var games = Text(string.Join(", ", profile.Processes), 13, "MutedBrush", wrap: true); games.Margin = new Thickness(0, 6, 0, 0); games.Tag = Translator.SystemDataTag;
+            games.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
+            panel.Children.Add(games);
+        }
+        var apply = IconButton(Glyphs.Lightning, "Aplicar perfil", primary: true);
+        apply.Click += (_, _) => ApplyProfile(profile);
+        var edit = SecondaryButton(Glyphs.Edit, "Editar");
+        edit.Click += (_, _) => { _editingProfile = profile; ShowProfiles(); };
+        var actions = new WrapPanel { Margin = new Thickness(0, 16, 0, 0) };
+        apply.Margin = edit.Margin = new Thickness(0, 0, 8, 8);
+        actions.Children.Add(apply); actions.Children.Add(edit);
+        void Quiet(string glyph, string tip, Action run) { var b = QuietIcon(glyph, tip, run); b.Margin = new Thickness(0, 0, 4, 8); actions.Children.Add(b); }
+        Quiet(Glyphs.Copy, "Duplicar", () => { ProfileStore.Default.Duplicate(profile.Id); KeepScroll(ShowProfiles); });
+        Quiet(Glyphs.Save, "Exportar", () => ExportProfile(profile));
+        Quiet(Glyphs.Delete, "Excluir", () =>
+        {
+            if (Msg($"Excluir o perfil \"{profile.Name}\"? Os ajustes já aplicados continuam no backup.", "Perfis", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            ProfileStore.Default.Delete(profile.Id); KeepScroll(ShowProfiles);
+        });
+        panel.Children.Add(actions);
+        panel.Children.Add(Hairline(8));
+
+        // Comparação: o que muda de um perfil para o outro, sem precisar abrir os dois
+        var others = all.Where(p => p.Id != profile.Id).ToList();
+        var body = new StackPanel();
+        void Names(string title, IEnumerable<string> ids)
+        {
+            var names = ids.Select(id => TweakCatalog.Find(id)?.Name ?? id).ToList();
+            if (names.Count == 0) return;
+            var t = Text(title, 13, "TextBrush", FontWeights.SemiBold, wrap: true); t.Margin = new Thickness(0, 12, 0, 4); t.Tag = Translator.SystemDataTag;
+            body.Children.Add(t);
+            foreach (var n in names) { var line = Text(n, 13, "TextSecondaryBrush", wrap: true); line.Margin = new Thickness(0, 0, 0, 4); body.Children.Add(line); }
+        }
+        void Compare(UserProfile? other)
+        {
+            body.Children.Clear();
+            if (other is null)
+            {
+                if (profile.Tweaks.Length == 0) body.Children.Add(Text("Este perfil não tem ajustes escolhidos.", 13, "MutedBrush", wrap: true));
+                Names(L($"Ajustes deste perfil · {profile.Tweaks.Length}", $"Tweaks in this profile · {profile.Tweaks.Length}"), profile.Tweaks);
+                return;
+            }
+            var only = profile.Tweaks.Except(other.Tweaks).ToList(); var theirs = other.Tweaks.Except(profile.Tweaks).ToList(); var both = profile.Tweaks.Intersect(other.Tweaks).ToList();
+            if (only.Count == 0 && theirs.Count == 0) { var same = Text("Os dois perfis têm os mesmos ajustes.", 13, "TextSecondaryBrush", wrap: true); same.Margin = new Thickness(0, 12, 0, 0); body.Children.Add(same); }
+            Names(L($"Só em {profile.Name} · {only.Count}", $"Only in {profile.Name} · {only.Count}"), only);
+            Names(L($"Só em {other.Name} · {theirs.Count}", $"Only in {other.Name} · {theirs.Count}"), theirs);
+            Names(L($"Nos dois · {both.Count}", $"In both · {both.Count}"), both);
+        }
+        if (others.Count > 0)
+        {
+            var pick = new ComboBox { MinWidth = 180 };
+            System.Windows.Automation.AutomationProperties.SetName(pick, Tr("Comparar com"));
+            pick.Items.Add(new ComboBoxItem { Content = "Nenhum: mostrar os ajustes", IsSelected = others.All(o => o.Id != _compareProfile) });
+            foreach (var o in others) pick.Items.Add(new ComboBoxItem { Content = new TextBlock { Text = o.Name, Tag = Translator.SystemDataTag }, Tag = o.Id, IsSelected = o.Id == _compareProfile });
+            pick.SelectionChanged += (_, _) => { _compareProfile = (pick.SelectedItem as ComboBoxItem)?.Tag as string; Compare(others.FirstOrDefault(o => o.Id == _compareProfile)); };
+            var field = GamesField("Comparar com", pick); field.Margin = new Thickness(0, 4, 0, 0); field.HorizontalAlignment = HorizontalAlignment.Left;
+            panel.Children.Add(field);
+        }
+        Compare(others.FirstOrDefault(o => o.Id == _compareProfile));
+        panel.Children.Add(body);
+        return HomeCard(panel, "HeroBrush");
     }
 
     private Border ProfileEditor(UserProfile profile)
     {
         var panel = new StackPanel();
         panel.Children.Add(SectionHeader(ProfileStore.Default.Profiles.Any(p => p.Id == profile.Id) ? "Editar perfil" : "Novo perfil"));
-        var name = new TextBox { Text = profile.Name, MaxLength = ProfileValidation.MaxName, Width = 320, HorizontalAlignment = HorizontalAlignment.Left };
+        var name = new TextBox { Text = profile.Name, MaxLength = ProfileValidation.MaxName, Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
         System.Windows.Automation.AutomationProperties.SetName(name, "Nome do perfil");
         panel.Children.Add(SettingRow("Nome", "Até 60 caracteres.", name));
-        var description = new TextBox { Text = profile.Description, MaxLength = ProfileValidation.MaxDescription, Width = 420, HorizontalAlignment = HorizontalAlignment.Left };
+        var description = new TextBox { Text = profile.Description, MaxLength = ProfileValidation.MaxDescription, Width = 300, HorizontalAlignment = HorizontalAlignment.Left };
         System.Windows.Automation.AutomationProperties.SetName(description, "Descrição");
         panel.Children.Add(SettingRow("Descrição", "Opcional.", description));
-        var goal = new ComboBox { Width = 220 };
+        var goal = new ComboBox { Width = 300 };
+        System.Windows.Automation.AutomationProperties.SetName(goal, Tr("Objetivo"));
         foreach (var g in Goals) goal.Items.Add(new ComboBoxItem { Content = g.Title, Tag = g.Goal });
         goal.SelectedIndex = Array.FindIndex(Goals, g => g.Goal == profile.Goal);
         panel.Children.Add(SettingRow("Objetivo", "Usado nas recomendações da Otimização inteligente.", goal));
-        var processes = new TextBox { Text = string.Join(", ", profile.Processes), Width = 420, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Ex.: cs2.exe, VALORANT-Win64-Shipping.exe" };
+        var processes = new TextBox { Text = string.Join(", ", profile.Processes), Width = 300, HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Ex.: cs2.exe, VALORANT-Win64-Shipping.exe" };
         System.Windows.Automation.AutomationProperties.SetName(processes, "Processos dos jogos");
         panel.Children.Add(SettingRow("Processos dos jogos", "Nomes dos executáveis, separados por vírgula.", processes));
-        CheckBox Option(string title, string hint, bool value) { var c = new CheckBox { IsChecked = value, Content = "" }; c.SetResourceReference(StyleProperty, "SwitchCheckBox"); panel.Children.Add(SettingRow(title, hint, c)); return c; }
+        CheckBox Option(string title, string hint, bool value) { var c = new CheckBox { IsChecked = value }; panel.Children.Add(Hairline()); panel.Children.Add(GamesSwitchRow(c, title, hint)); return c; }
         var auto = Option("Modo Jogo automático", "Liga o Modo Jogo temporário quando um dos jogos abrir (requer \"Ativar ao abrir um jogo\").", profile.AutoGameMode);
         var close = Option("Fechar programas em segundo plano", "No Modo Jogo automático, fecha os programas da lista do Modo Jogo que estiverem abertos.", profile.CloseBackgroundApps);
         var pause = Option("Pausar serviços", "Pausa os serviços marcados por padrão no Modo Jogo.", profile.PauseServices);
         var plan = Option("Plano de alto desempenho", "Troca o plano de energia durante o jogo.", profile.HighPerformancePlan);
         var purge = Option("Liberar memória em espera", "Limpa a memória em espera ao iniciar.", profile.PurgeStandby);
 
-        panel.Children.Add(Label("Ajustes do perfil", 13.5));
+        var tweaksTitle = GroupTitle("Ajustes do perfil"); tweaksTitle.Margin = new Thickness(0, 16, 0, 4); panel.Children.Add(tweaksTitle);
         var checks = new List<(string Id, CheckBox Box)>();
         foreach (var group in TweakCatalog.All.GroupBy(t => t.Category))
         {
-            var g = Label(group.Key, 12.5, true); g.Margin = new Thickness(0, 6, 0, 2); panel.Children.Add(g);
-            var wrap = new WrapPanel();
+            var g = Text(group.Key, 13, "MutedBrush"); g.Margin = new Thickness(0, 12, 0, 6); panel.Children.Add(g);
+            // Colunas alinhadas: soltos em fila, os nomes de tamanhos diferentes não formavam uma lista legível
+            var columns = Responsive(new System.Windows.Controls.Primitives.UniformGrid { Columns = 3 }, 260, 3);
             foreach (var t in group)
             {
-                var box = new CheckBox { Content = t.Name, IsChecked = profile.Tweaks.Contains(t.Id), Margin = new Thickness(0, 0, 16, 6), ToolTip = t.Description };
-                checks.Add((t.Id, box)); wrap.Children.Add(box);
+                var box = new CheckBox { Content = Text(t.Name, 13, "TextBrush", wrap: true), IsChecked = profile.Tweaks.Contains(t.Id), Margin = new Thickness(0, 0, 16, 8), VerticalAlignment = VerticalAlignment.Top, ToolTip = t.Description };
+                System.Windows.Automation.AutomationProperties.SetName(box, Tr(t.Name));
+                checks.Add((t.Id, box)); columns.Children.Add(box);
             }
-            panel.Children.Add(wrap);
+            panel.Children.Add(columns);
         }
         var save = IconButton(Glyphs.Save, "Salvar", primary: true);
-        var cancel = IconButton(Glyphs.Cancel, "Cancelar"); cancel.Margin = new Thickness(8, 0, 0, 0);
+        var cancel = GhostButton("Cancelar"); cancel.Margin = new Thickness(0);
+        save.Margin = new Thickness(0, 0, 8, 0);
         cancel.Click += (_, _) => { _editingProfile = null; ShowProfiles(); };
         save.Click += (_, _) =>
         {
@@ -240,36 +331,24 @@ public partial class MainWindow
     }
 
     /// <summary>Partidas recentes dos jogos com perfil (abertura, duração) e o tempo total por perfil nos últimos 30 dias.</summary>
-    private Border? GameSessionsCard()
+    private FrameworkElement? GameSessionsCard()
     {
         var sessions = GameSessionLog.Default.Sessions;
         if (sessions.Count == 0) return null;
-        var panel = new StackPanel();
-        panel.Children.Add(SectionHeader("Sessões de jogo", "Registradas quando um jogo de um perfil com ativação automática abre e fecha. Só datas: nada do jogo é lido."));
         var month = sessions.Where(s => s.Start >= DateTime.Now.AddDays(-30) && s.Duration is not null).GroupBy(s => s.ProfileName)
             .Select(g => (Name: g.Key, Count: g.Count(), Total: TimeSpan.FromTicks(g.Sum(s => s.Duration!.Value.Ticks)))).OrderByDescending(g => g.Total).ToList();
+        TextBlock Value(string text, string brush) { var t = Text(text, 13, brush); t.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont"); t.Tag = Translator.SystemDataTag; return t; }
+        var head = GamesHead("Sessões de jogo", "Registradas quando um jogo de um perfil com ativação automática abre e fecha. Só datas: nada do jogo é lido.");
+        head.Margin = new Thickness(0, 0, 0, 12);
+        var section = GamesSection(head);
         if (month.Count > 0)
         {
-            var totals = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
-            foreach (var (name, count, total) in month)
-            {
-                var pill = Pill($"{name} · {count}× · {(int)total.TotalHours} h {total.Minutes:00} min", "Accent");
-                pill.Tag = Translator.SystemDataTag; pill.Margin = new Thickness(0, 0, 6, 6);
-                totals.Children.Add(pill);
-            }
-            panel.Children.Add(totals);
+            section.Children.Add(GroupTitle("Últimos 30 dias"));
+            section.Children.Add(RowList(month.Select(m => (UIElement)GamesData(BenchRow(null, m.Name, L($"{m.Count} partida(s)", $"{m.Count} session(s)"), Value($"{(int)m.Total.TotalHours} h {m.Total.Minutes:00} min", "TextBrush"))))));
+            section.Children.Add(GroupTitle("Partidas recentes"));
         }
-        foreach (var session in sessions.OrderByDescending(s => s.Start).Take(8))
-        {
-            var line = new DockPanel { Margin = new Thickness(0, 5, 0, 0) };
-            var duration = Label(session.Duration is { } d ? $"{(int)d.TotalHours} h {d.Minutes:00} min" : Tr("sem registro do fim"), 12.5, true);
-            duration.Tag = Translator.SystemDataTag;
-            DockPanel.SetDock(duration, Dock.Right); line.Children.Add(duration);
-            var text = Label($"{session.Start:dd/MM/yyyy HH:mm} · {session.ProfileName}", 13);
-            text.Tag = Translator.SystemDataTag;
-            line.Children.Add(text);
-            panel.Children.Add(line);
-        }
-        return Surface(panel);
+        section.Children.Add(RowList(sessions.OrderByDescending(s => s.Start).Take(8).Select(s => (UIElement)GamesData(BenchRow(null, s.ProfileName, $"{s.Start:dd/MM/yyyy HH:mm}",
+            Value(s.Duration is { } d ? $"{(int)d.TotalHours} h {d.Minutes:00} min" : Tr("sem registro do fim"), "TextSecondaryBrush"))))));
+        return section;
     }
 }

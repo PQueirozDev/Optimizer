@@ -3,29 +3,34 @@
         Background="{DynamicResource BackgroundBrush}" Foreground="{DynamicResource TextBrush}" FontFamily="{StaticResource UiFont}"
         TextOptions.TextFormattingMode="Display" UseLayoutRounding="True"
         Icon="pack://application:,,,/Qrztweaks;component/Assets/app.ico">
-  <Grid>
-    <Border Background="{DynamicResource GlowBrush}" IsHitTestVisible="False"/>
-    <StackPanel Margin="26,22,26,18">
-      <DockPanel>
-        <Border Width="42" Height="42" CornerRadius="12" Background="{DynamicResource AccentGradientBrush}">
-          <TextBlock x:Name="HeaderIcon" Text="&#xE0C2;" Style="{StaticResource IconText}" FontSize="16" Foreground="{DynamicResource OnAccentBrush}"/>
-        </Border>
-        <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
-          <TextBlock Text="Modo de energia" FontSize="16" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}"/>
-          <TextBlock x:Name="SourceText" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextWrapping="Wrap"/>
-        </StackPanel>
-      </DockPanel>
-
-      <TextBlock x:Name="ModesHeader" Text="MODO DE ENERGIA DO WINDOWS" Style="{StaticResource SectionHeaderStyle}" Margin="2,20,0,8"/>
-      <StackPanel x:Name="ModesPanel"/>
-      <TextBlock x:Name="PlansHeader" Text="PLANOS DE ENERGIA" Style="{StaticResource SectionHeaderStyle}" Margin="2,12,0,8"/>
-      <StackPanel x:Name="PlansPanel"/>
-
-      <DockPanel Margin="0,8,0,0">
-        <Button Content="Fechar" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Margin="0" Padding="14,6" Click="Close_Click"/>
-        <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource MutedBrush}"
-                   Text="O modo de energia vale para o plano Equilibrado; os planos substituem o modo."/>
+  <DockPanel Margin="24,20,24,20">
+    <StackPanel DockPanel.Dock="Top">
+      <TextBlock Text="Modo de energia" FontSize="20" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}"/>
+      <DockPanel Margin="0,6,0,0">
+        <TextBlock x:Name="HeaderIcon" Text="&#xE0C2;" Style="{StaticResource IconText}" FontSize="16" Foreground="{DynamicResource MutedBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+        <TextBlock x:Name="SourceText" FontSize="13" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
       </DockPanel>
     </StackPanel>
-  </Grid>
+
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0">
+      <Button Content="Fechar" DockPanel.Dock="Right" Margin="16,0,0,0" Click="Close_Click"/>
+      <TextBlock x:Name="StatusText" VerticalAlignment="Center" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource MutedBrush}" AutomationProperties.LiveSetting="Polite"
+                 Text="O modo de energia vale para o plano Equilibrado; os planos substituem o modo."/>
+    </DockPanel>
+
+    <!-- Com muitos planos instalados a lista rola em vez de passar da tela -->
+    <ScrollViewer x:Name="OptionsScroll" MaxHeight="460" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,0,-8,0" Padding="0,0,8,0">
+      <StackPanel Margin="3,0">
+        <TextBlock x:Name="ModesHeader" Text="Modo de energia do Windows" FontSize="14" FontWeight="SemiBold" Margin="0,20,0,8"/>
+        <StackPanel x:Name="ModesPanel"/>
+        <TextBlock x:Name="PlansHeader" Text="Planos de energia" FontSize="14" FontWeight="SemiBold" Margin="0,16,0,8"/>
+        <StackPanel x:Name="PlansPanel"/>
+        <StackPanel x:Name="EmptyPanel" Visibility="Collapsed" Margin="0,24,0,8">
+          <TextBlock Text="Nenhum plano de energia encontrado" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock Text="O Windows não informou os planos deste PC. Tente de novo ou abra Opções de energia no Painel de Controle." FontSize="13" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,12"/>
+          <Button Content="Tentar de novo" HorizontalAlignment="Left" Margin="0" Click="Retry_Click"/>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
 </Window>

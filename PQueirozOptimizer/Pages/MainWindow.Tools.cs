@@ -19,48 +19,88 @@ public partial class MainWindow
         PageTitle.Text = "Utilitários";
         PageBadge.Visibility = Visibility.Collapsed;
         var root = new StackPanel();
-        var featured = Responsive(new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -14, 0) }, 360, 2);
+        root.Children.Add(GroupTitle("Ferramentas do Qrztweaks"));
+        root.Children.Add(RowList(new UIElement[] { NotebookEnergyRow(), DiskLensRow(), QuickCleanRow(), AllBlackRow() }));
 
-        var diskLens = new DockPanel();
-        var diskOpen = IconButton(Glyphs.Drive, "Abrir DiskLens", primary: true);
-        diskOpen.Margin = new Thickness(0, 16, 0, 0);
-        diskOpen.Click += (_, _) => OpenDiskLens();
-        DockPanel.SetDock(diskOpen, Dock.Bottom); diskLens.Children.Add(diskOpen);
-        diskLens.Children.Add(FeatureHeader(Glyphs.Drive, "Accent", "DiskLens · Analisador de armazenamento",
-            "Descubra pastas gigantes, explore o mapa visual de arquivos e encontre duplicados pelo conteúdo. Limpeza com revisão e envio à Lixeira.",
-            "Análise de espaço", "Accent"));
-        var diskCard = Surface(diskLens); diskCard.Margin = new Thickness(0, 0, 14, 14); featured.Children.Add(diskCard);
+        var tools = new[]
+        {
+            ("Gerenciador de Tarefas", "taskmgr.exe", Glyphs.Speed),
+            ("Gerenciador de Dispositivos", "devmgmt.msc", Glyphs.Chip),
+            ("Serviços do Windows", "services.msc", Glyphs.Services),
+            ("Configurações do Sistema", "ms-settings:", Glyphs.Settings),
+            ("Prompt de Comando", "cmd.exe", Glyphs.Code),
+            ("PowerShell", "powershell.exe", Glyphs.Code),
+            ("Editor do Registro", "regedit.exe", Glyphs.Repair),
+            ("Informações do Sistema", "msinfo32.exe", Glyphs.Info),
+            ("Gerenciamento de Disco", "diskmgmt.msc", Glyphs.Drive),
+            ("Visualizador de Eventos", "eventvwr.msc", Glyphs.History),
+        };
+        var windowsTitle = GroupTitle("Utilitários do Windows"); windowsTitle.Margin = new Thickness(0, AppearanceService.Space(24), 0, AppearanceService.Space(12));
+        root.Children.Add(windowsTitle);
+        root.Children.Add(LinkGrid(tools.Select(t => ActionTile(t.Item3, t.Item1, null, () => Launch(t.Item2)))));
 
-        // 1. Barra de tarefas All Black
-        var isAbActive = IsAllBlackTaskbarActive();
-        var allBlack = new DockPanel();
-        var abButtons = new WrapPanel { Margin = new Thickness(0, 16, 0, 0) };
-        var applyAbBtn = IconButton(Glyphs.Check, "Aplicar All Black", primary: !isAbActive);
-        applyAbBtn.Click += async (_, _) => await ApplyAllBlackTaskbarAsync(enable: true);
-        var revertAbBtn = IconButton(Glyphs.Undo, "Restaurar padrão", primary: isAbActive);
-        revertAbBtn.Click += async (_, _) => await ApplyAllBlackTaskbarAsync(enable: false);
-        var copyAbBtn = IconButton(Glyphs.Document, "Copiar comando");
-        copyAbBtn.SetResourceReference(StyleProperty, "GhostButton");
-        copyAbBtn.Click += (_, _) => CopyText(AllBlackCommand, "Comando PowerShell copiado para a área de transferência.");
-        abButtons.Children.Add(applyAbBtn); abButtons.Children.Add(revertAbBtn); abButtons.Children.Add(copyAbBtn);
-        DockPanel.SetDock(abButtons, Dock.Bottom); allBlack.Children.Add(abButtons);
-        allBlack.Children.Add(FeatureHeader(Glyphs.Monitor, "Accent", "Barra de tarefas All Black",
-            "Aplica uma paleta de acentuação preta e desativa a transparência, deixando a barra de tarefas em preto puro.",
-            isAbActive ? "Ativa" : "Padrão do Windows", isAbActive ? "Success" : "Accent"));
-        var abCard = Surface(allBlack); abCard.Margin = new Thickness(0, 0, 14, 14);
-        featured.Children.Add(abCard);
+        ContentHost.Children.Clear();
+        ContentHost.Children.Add(root);
+    }
 
-        // 2. Atalho de limpeza rápida
-        var configured = _cleaner.IsShortcutConfigured();
-        var quickClean = new DockPanel();
-        var qcButtons = new WrapPanel { Margin = new Thickness(0, 16, 0, 0) };
-        var create = IconButton(configured ? Glyphs.Delete : Glyphs.Check, configured ? "Remover atalhos" : "Criar atalho de limpeza", primary: !configured);
-        create.Tag = configured;
-        create.Click += (_, _) =>
+    /// <summary>Linha de lista cujas ações descem para baixo do texto quando a página está estreita.</summary>
+    private static Grid ActionRow(string? glyph, string title, string? detail, params FrameworkElement[] right)
+    {
+        var row = BenchRow(glyph, title, detail, right);
+        if (right.Length > 0) StackWhenNarrow(row, (FrameworkElement)row.Children[row.Children.Count - 1], 300);
+        return row;
+    }
+
+    /// <summary>Painel completo de notebooks, com modo automático e execução independente na bandeja.</summary>
+    private Grid NotebookEnergyRow()
+    {
+        var hasShortcut = NotebookEnergyService.IsShortcutCreated();
+        var shortcut = GhostButton(hasShortcut ? "Remover atalho" : "Criar atalho");
+        shortcut.ToolTip = Translator.Tr(hasShortcut ? "Remove o atalho da Área de Trabalho." : "Cria um atalho na Área de Trabalho que abre o painel sem pedir administrador.");
+        shortcut.Click += (_, _) =>
         {
             try
             {
-                if ((bool)create.Tag)
+                if (hasShortcut) { NotebookEnergyService.RemoveShortcut(_log); OperationStatus.Text = "Atalho de modo de energia removido."; }
+                else { NotebookEnergyService.CreateShortcut(_log); OperationStatus.Text = "Atalho de energia para notebooks criado. Ele abre o painel completo sem pedir permissão de administrador."; }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+            {
+                _log.Write("ERROR", "Atalho de modo de energia: " + ex.Message);
+                Msg("Não foi possível alterar os atalhos: " + ex.Message, "Modo de energia", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            ShowTools();
+        };
+        var plans = GhostButton("Trocar plano");
+        plans.ToolTip = Translator.Tr("Seletor rápido de planos");
+        plans.Click += (_, _) => new PowerModeWindow(_log, closeAfterChoice: false) { Owner = this }.ShowDialog();
+        var open = new Button { Content = "Abrir painel completo" };
+        open.Click += (_, _) => OpenNotebookEnergy();
+        var actions = new List<FrameworkElement> { shortcut, plans, open };
+        if (PowerModeService.GetSource().HasBattery) actions.Insert(0, Pill("Recomendado para este PC", "Accent"));
+        return ActionRow(Glyphs.Battery, "Modo de energia para notebooks",
+            "Modo automático na tomada e na bateria, desempenho e economia fixos, limite de brilho, Wallpaper Engine, barra transparente, notificações e início com o Windows. Continua na bandeja ao fechar o painel.",
+            actions.ToArray());
+    }
+
+    private Grid DiskLensRow()
+    {
+        var open = new Button { Content = "Abrir DiskLens" };
+        open.Click += (_, _) => OpenDiskLens();
+        return ActionRow(Glyphs.Drive, "DiskLens · Analisador de armazenamento",
+            "Descubra pastas gigantes, explore o mapa visual de arquivos e encontre duplicados pelo conteúdo. Limpeza com revisão e envio à Lixeira.", open);
+    }
+
+    private Grid QuickCleanRow()
+    {
+        var configured = _cleaner.IsShortcutConfigured();
+        var shortcut = GhostButton(configured ? "Remover atalhos" : "Criar atalho");
+        shortcut.ToolTip = Translator.Tr(configured ? "Remove os atalhos da Área de Trabalho e do Menu Iniciar." : "Cria atalhos na Área de Trabalho e no Menu Iniciar que limpam arquivos temporários sem abrir o aplicativo.");
+        shortcut.Click += (_, _) =>
+        {
+            try
+            {
+                if (configured)
                 {
                     _cleaner.RemoveShortcut();
                     Msg("Atalhos de Limpeza Rápida removidos com sucesso.", "Limpeza Rápida", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -78,89 +118,28 @@ public partial class MainWindow
             }
             ShowTools();
         };
-        var test = IconButton(Glyphs.Broom, "Limpar agora", primary: configured);
-        test.Click += async (_, _) => await PrepareOperationAsync("quickclean");
-        qcButtons.Children.Add(create); qcButtons.Children.Add(test);
-        DockPanel.SetDock(qcButtons, Dock.Bottom); quickClean.Children.Add(qcButtons);
-        quickClean.Children.Add(FeatureHeader(Glyphs.Broom, "Info", "Limpeza rápida em um clique",
-            "Cria atalhos na Área de Trabalho e no Menu Iniciar que limpam arquivos temporários sem abrir o aplicativo.",
-            configured ? "Atalhos criados" : "Sem atalhos", configured ? "Success" : "Info"));
-        var qcCard = Surface(quickClean); qcCard.Margin = new Thickness(0, 0, 14, 14);
-        featured.Children.Add(qcCard);
+        var clean = new Button { Content = "Limpar agora" };
+        clean.Click += async (_, _) => await PrepareOperationAsync("quickclean");
+        FrameworkElement[] actions = configured ? new FrameworkElement[] { Pill("Atalhos criados", "Success"), shortcut, clean } : new FrameworkElement[] { shortcut, clean };
+        return ActionRow(Glyphs.Broom, "Limpeza rápida em um clique", "Limpa arquivos temporários com revisão antes. Pelos atalhos, a limpeza roda sem abrir o aplicativo.", actions);
+    }
 
-        // 3. Painel completo de notebooks, com modo automático e execução independente na bandeja.
-        var powerSource = PowerModeService.GetSource();
-        var powerShortcut = NotebookEnergyService.IsShortcutCreated();
-        var power = new DockPanel();
-        var pmButtons = new WrapPanel { Margin = new Thickness(0, 16, 0, 0) };
-        var pmShortcut = IconButton(powerShortcut ? Glyphs.Delete : Glyphs.Check, powerShortcut ? "Remover atalho" : "Criar atalho na Área de Trabalho");
-        pmShortcut.Click += (_, _) =>
+    private Grid AllBlackRow()
+    {
+        var active = IsAllBlackTaskbarActive();
+        var copy = QuietIcon(Glyphs.Document, "Copiar comando", () => CopyText(AllBlackCommand, "Comando PowerShell copiado para a área de transferência."));
+        var revert = active ? new Button { Content = "Restaurar padrão" } : GhostButton("Restaurar padrão");
+        revert.Click += async (_, _) => await ApplyAllBlackTaskbarAsync(enable: false, revert);
+        var actions = new List<FrameworkElement> { copy, revert };
+        if (active) actions.Insert(0, Pill("Ativa", "Success"));
+        else
         {
-            try
-            {
-                if (powerShortcut) { NotebookEnergyService.RemoveShortcut(_log); OperationStatus.Text = "Atalho de modo de energia removido."; }
-                else { NotebookEnergyService.CreateShortcut(_log); OperationStatus.Text = "Atalho de energia para notebooks criado. Ele abre o painel completo sem pedir permissão de administrador."; }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Runtime.InteropServices.COMException)
-            {
-                _log.Write("ERROR", "Atalho de modo de energia: " + ex.Message);
-                Msg("Não foi possível alterar os atalhos: " + ex.Message, "Modo de energia", MessageBoxButton.OK, MessageBoxImage.Warning);
-            }
-            ShowTools();
-        };
-        var pmOpen = IconButton(Glyphs.Battery, "Abrir painel completo", primary: true);
-        pmOpen.Click += (_, _) => OpenNotebookEnergy();
-        var pmPlans = IconButton(Glyphs.Power, "Seletor rápido de planos");
-        pmPlans.Click += (_, _) => new PowerModeWindow(_log, closeAfterChoice: false) { Owner = this }.ShowDialog();
-        pmButtons.Children.Add(pmOpen); pmButtons.Children.Add(pmShortcut); pmButtons.Children.Add(pmPlans);
-        DockPanel.SetDock(pmButtons, Dock.Bottom); power.Children.Add(pmButtons);
-        var (pmStatus, pmTone) = powerShortcut ? ("Atalho criado", "Success") : powerSource.HasBattery ? ("Recomendado para este PC", "Accent") : ("Recomendado para notebooks", "Info");
-        power.Children.Add(FeatureHeader(Glyphs.Battery, "Success", "Modo de energia para notebooks",
-            "Modo automático na tomada e na bateria, desempenho e economia fixos, limite de brilho, Wallpaper Engine, barra transparente, notificações e início com o Windows. Continua na bandeja ao fechar o painel.",
-            pmStatus, pmTone));
-        var pmCard = Surface(power); pmCard.Margin = new Thickness(0, 0, 14, 14);
-        featured.Children.Insert(0, pmCard);
-        root.Children.Add(featured);
-
-        // 4. Utilitários nativos do Windows
-        root.Children.Add(SectionHeader("Utilitários do Windows", "Atalhos para as ferramentas administrativas mais usadas."));
-        var tools = new[]
-        {
-            ("Gerenciador de Tarefas", "taskmgr.exe", Glyphs.Speed),
-            ("Gerenciador de Dispositivos", "devmgmt.msc", Glyphs.Chip),
-            ("Serviços do Windows", "services.msc", Glyphs.Settings),
-            ("Configurações do Sistema", "ms-settings:", Glyphs.Settings),
-            ("Prompt de Comando", "cmd.exe", Glyphs.Document),
-            ("PowerShell", "powershell.exe", Glyphs.Document),
-            ("Editor do Registro", "regedit.exe", Glyphs.Repair),
-            ("Informações do Sistema", "msinfo32.exe", Glyphs.Info),
-            ("Gerenciamento de Disco", "diskmgmt.msc", Glyphs.Drive),
-            ("Visualizador de Eventos", "eventvwr.msc", Glyphs.History),
-        };
-        var grid = Responsive(new UniformGrid { Columns = 4, Margin = new Thickness(0, 0, -12, 0) }, 210, 4);
-        foreach (var (name, target, glyph) in tools)
-        {
-            var tile = new Button { Tag = target, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 0, 12, 12) };
-            tile.SetResourceReference(Button.BackgroundProperty, "CardBgBrush");
-            tile.SetResourceReference(Button.BorderBrushProperty, "BorderSubtleBrush");
-            var row = new DockPanel();
-            var chip = IconChip(glyph, "Accent", 34); DockPanel.SetDock(chip, Dock.Left); row.Children.Add(chip);
-            var arrow = GlyphIcon(Glyphs.ChevronRight, 11, "MutedBrush"); DockPanel.SetDock(arrow, Dock.Right); row.Children.Add(arrow);
-            var label = new TextBlock { Text = name, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = name };
-            label.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-            row.Children.Add(label);
-            tile.Content = row;
-            tile.Click += (_, _) =>
-            {
-                try { Process.Start(new ProcessStartInfo(target) { UseShellExecute = true }); }
-                catch (Exception ex) { _log.Write("ERROR", $"Não foi possível abrir {name}: {ex.Message}"); OperationStatus.Text = $"Não foi possível abrir {name}."; }
-            };
-            grid.Children.Add(tile);
+            var apply = new Button { Content = "Aplicar" };
+            apply.Click += async (_, _) => await ApplyAllBlackTaskbarAsync(enable: true, apply);
+            actions.Add(apply);
         }
-        root.Children.Add(grid);
-
-        ContentHost.Children.Clear();
-        ContentHost.Children.Add(root);
+        return ActionRow(Glyphs.Monitor, "Barra de tarefas All Black",
+            "Deixa a barra de tarefas em preto puro e desliga a transparência. O Explorer reinicia: as pastas abertas fecham.", actions.ToArray());
     }
 
     private DiskLensWindow? _diskLensWindow;
@@ -195,11 +174,11 @@ public partial class MainWindow
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 12), LastChildFill = false };
         var badge = Pill(status, statusTone); DockPanel.SetDock(badge, Dock.Right); badge.VerticalAlignment = VerticalAlignment.Top;
         head.Children.Add(badge);
-        head.Children.Add(IconChip(glyph, tone, 44));
+        head.Children.Add(IconChip(glyph, tone, 40));
         panel.Children.Add(head);
         var t = Label(title, 16); t.FontWeight = FontWeights.SemiBold; t.Margin = new Thickness(0, 0, 0, 4);
         panel.Children.Add(t);
-        var d = Label(description, 12.5, true); d.Margin = new Thickness(0); d.LineHeight = 19;
+        var d = Label(description, 13, true); d.Margin = new Thickness(0); d.LineHeight = 20;
         panel.Children.Add(d);
         return panel;
     }
@@ -224,9 +203,9 @@ public partial class MainWindow
         }
     }
 
-    private async Task ApplyAllBlackTaskbarAsync(bool enable)
+    private async Task ApplyAllBlackTaskbarAsync(bool enable, Button button)
     {
-        Mouse.OverrideCursor = Cursors.Wait;
+        SetBusy(button, true);
         try
         {
             string ps;
@@ -270,7 +249,7 @@ Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
                 MessageBoxImage.Information
             );
 
-            ShowTools();
+            if (_currentPage == "tools") ShowTools();
         }
         catch (Exception ex)
         {
@@ -278,7 +257,7 @@ Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
         }
         finally
         {
-            Mouse.OverrideCursor = null;
+            SetBusy(button, false);
         }
     }
     #endregion

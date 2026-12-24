@@ -3,26 +3,25 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
 using System.Windows.Threading;
+using PQueirozOptimizer.Controls;
 
 namespace PQueirozOptimizer;
 
 /// <summary>
 /// Tela de abertura. Roda numa thread própria, então continua animada enquanto a thread principal
-/// monta a janela, e mostra as etapas reais da inicialização. Com as animações ligadas, toca uma
-/// sequência curta (logo, nome letra a letra e anel de progresso) e fica pelo menos <see cref="MinimumDuration"/>;
+/// monta a janela, e mostra as etapas reais da inicialização numa régua de traços, a mesma peça das leituras
+/// do app. Com as animações ligadas, a régua acende aos poucos e a tela fica pelo menos <see cref="MinimumDuration"/>;
 /// com elas desligadas, fecha assim que a janela principal desenha o primeiro quadro.
 /// </summary>
 public static class StartupSplash
 {
     /// <summary>Cores do tema ativo, copiadas como valores: os pincéis do app pertencem à thread principal.</summary>
-    public sealed record Palette(Color Background, Color Card, Color Border, Color Text, Color Muted, Color Accent, bool Animations);
+    public sealed record Palette(Color Background, Color Card, Color Border, Color Text, Color Muted, Color Accent, Color Track, bool Animations);
 
     /// <summary>Tempo mínimo na tela com as animações ligadas: o suficiente para a sequência de entrada terminar.</summary>
-    private static readonly TimeSpan MinimumDuration = TimeSpan.FromMilliseconds(2400);
+    private static readonly TimeSpan MinimumDuration = TimeSpan.FromMilliseconds(1400);
 
     // Estado compartilhado entre a thread principal e a da tela de abertura (sempre sob Gate)
     private static readonly object Gate = new();
@@ -35,9 +34,8 @@ public static class StartupSplash
     // Só usados na thread da tela de abertura
     private static Window? _window;
     private static TextBlock? _status;
-    private static Ellipse? _ring;
-    private static Border? _logo;
-    private static double _ringLength;
+    private static TickBar? _ruler;
+    private static TextBlock? _percent;
     private static double _shownProgress;
     private static readonly Stopwatch Clock = new();
 
@@ -50,7 +48,7 @@ public static class StartupSplash
         Color C(string key, Color fallback) => resources[key] is SolidColorBrush b ? b.Color with { A = 255 } : fallback;
         return new Palette(C("BackgroundBrush", Color.FromRgb(0x07, 0x08, 0x0B)), C("SurfaceBrush", Color.FromRgb(0x0F, 0x11, 0x16)),
             C("BorderBrush", Color.FromRgb(0x23, 0x26, 0x2E)), C("TextBrush", Colors.White), C("MutedBrush", Color.FromRgb(0x8A, 0x92, 0xA1)),
-            C("AccentBrush", Color.FromRgb(0x3B, 0x82, 0xF6)), Services.AppearanceService.AnimationsEnabled);
+            C("AccentBrush", Color.FromRgb(0x5F, 0xDD, 0xE5)), C("TrackBrush", Color.FromRgb(0x36, 0x36, 0x36)), Services.AppearanceService.AnimationsEnabled);
     }
 
     /// <summary>Abre a tela de abertura sem bloquear: ela é montada na própria thread, em paralelo à inicialização.</summary>
@@ -110,7 +108,7 @@ public static class StartupSplash
     }
 
     /// <summary>
-    /// Pede para fechar. Com as animações ligadas, espera completar o tempo mínimo, fecha o anel e sai;
+    /// Pede para fechar. Com as animações ligadas, espera completar o tempo mínimo, acende a régua inteira e sai;
     /// <paramref name="immediate"/> pula a espera (quando outra janela, como a ativação, precisa aparecer já).
     /// A tarefa termina quando a tela de abertura sumiu.
     /// </summary>
@@ -150,9 +148,9 @@ public static class StartupSplash
         return Closed.Task;
     }
 
-    private static SolidColorBrush Frozen(Color color, double opacity = 1)
+    private static SolidColorBrush Frozen(Color color)
     {
-        var brush = new SolidColorBrush(color) { Opacity = opacity };
+        var brush = new SolidColorBrush(color);
         brush.Freeze();
         return brush;
     }
@@ -160,113 +158,77 @@ public static class StartupSplash
     private static DoubleAnimation Ease(double? from, double to, double ms, double beginMs = 0, IEasingFunction? easing = null) =>
         new(to, TimeSpan.FromMilliseconds(ms)) { From = from, BeginTime = TimeSpan.FromMilliseconds(beginMs), EasingFunction = easing ?? Motion.Ease };
 
+    // As mesmas fontes de Themes/Tokens.xaml, criadas aqui porque esta thread não lê os recursos do app
+    private const string Fonts = "pack://application:,,,/Qrztweaks;component/Assets/Fonts/";
+
     private static Window Build(Palette p, string version, string firstStatus)
     {
-        const double width = 480, height = 300, ringSize = 104, ringStroke = 3;
+        const double width = 480, height = 208;
         var window = new Window
         {
-            Width = width + 60, Height = height + 60, WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent,
+            Width = width, Height = height, WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent,
             ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, Topmost = true, ShowActivated = false,
-            WindowStartupLocation = WindowStartupLocation.CenterScreen, Title = "Qrztweaks", Tag = p.Animations,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen, Title = "Qrztweaks", Tag = p.Animations, UseLayoutRounding = true,
         };
-        var accent = Frozen(p.Accent);
+        var ui = new FontFamily(Fonts + "#Geist, Segoe UI Variable Text, Segoe UI");
+        var mono = new FontFamily(Fonts + "#Geist Mono, Cascadia Mono, Consolas");
+        TextBlock Line(string text, double size, Color color, FontFamily font, FontWeight weight) =>
+            new() { Text = text, FontSize = size, Foreground = Frozen(color), FontFamily = font, FontWeight = weight, VerticalAlignment = VerticalAlignment.Center };
 
-        var card = new Border
-        {
-            Width = width, Height = height, CornerRadius = new CornerRadius(12), Background = Frozen(p.Card), BorderBrush = Frozen(p.Border), BorderThickness = new Thickness(1),
-            Effect = new DropShadowEffect { BlurRadius = 40, ShadowDepth = 10, Opacity = 0.4, Color = Colors.Black },
-        };
-        var layers = new Grid { ClipToBounds = true };
-        var content = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(36, 0, 36, 6) };
-
-        // Logo dentro de um anel: o anel é a barra de progresso da abertura
-        var logoHost = new Grid { Width = ringSize, Height = ringSize, HorizontalAlignment = HorizontalAlignment.Center };
-        var track = new Ellipse { Stroke = Frozen(p.Border), StrokeThickness = ringStroke };
-        logoHost.Children.Add(track);
-        _ringLength = Math.PI * (ringSize - ringStroke) / ringStroke;
-        _ring = new Ellipse
-        {
-            Stroke = accent, StrokeThickness = ringStroke, StrokeDashCap = PenLineCap.Round, StrokeDashArray = new DoubleCollection { _ringLength, _ringLength },
-            StrokeDashOffset = _ringLength, RenderTransformOrigin = new Point(0.5, 0.5), RenderTransform = new RotateTransform(-90),
-        };
-        logoHost.Children.Add(_ring);
-        var logo = _logo = new Border { Width = 68, Height = 68, RenderTransformOrigin = new Point(0.5, 0.5) }; // o logo já tem o próprio bloco arredondado
+        // Em cima, a marca e a versão; embaixo, a etapa, quanto falta e a régua de ponta a ponta
+        var layers = new Grid { Margin = new Thickness(32, 28, 32, 32) };
+        var brand = new DockPanel { VerticalAlignment = VerticalAlignment.Top, LastChildFill = false };
         try
         {
             var image = new BitmapImage();
-            image.BeginInit(); image.UriSource = new Uri("pack://application:,,,/Qrztweaks;component/Assets/app.png"); image.CacheOption = BitmapCacheOption.OnLoad; image.DecodePixelWidth = 192; image.EndInit(); image.Freeze();
-            logo.Child = new Image { Source = image, Width = 68, Height = 68 };
-            RenderOptions.SetBitmapScalingMode(logo.Child, BitmapScalingMode.HighQuality);
+            image.BeginInit(); image.UriSource = new Uri("pack://application:,,,/Qrztweaks;component/Assets/app.png"); image.CacheOption = BitmapCacheOption.OnLoad; image.DecodePixelWidth = 96; image.EndInit(); image.Freeze();
+            var logo = new Image { Source = image, Width = 36, Height = 36, Margin = new Thickness(0, 0, 14, 0) };
+            RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
+            brand.Children.Add(logo);
         }
         catch (Exception ex) when (ex is System.IO.IOException or NotSupportedException) { }
-        logoHost.Children.Add(logo);
-        content.Children.Add(logoHost);
+        brand.Children.Add(Line("Qrztweaks", 24, p.Text, ui, FontWeights.SemiBold));
+        var versionText = Line("v" + version, 12, p.Muted, mono, FontWeights.Normal);
+        DockPanel.SetDock(versionText, Dock.Right); brand.Children.Add(versionText);
+        layers.Children.Add(brand);
 
-        // Nome letra a letra (cada letra é um bloco para poder entrar com atraso próprio)
-        var word = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 20, 0, 0) };
-        var display = new FontFamily("Segoe UI Variable Display, Segoe UI");
-        foreach (var letter in "Qrztweaks")
-            word.Children.Add(new TextBlock { Text = letter.ToString(), FontSize = 24, FontWeight = FontWeights.Bold, Foreground = Frozen(p.Text), FontFamily = display, RenderTransform = new TranslateTransform() });
-        content.Children.Add(word);
-        var subtitle = new TextBlock { Text = "P C   O P T I M I Z E R", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = accent, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 22), RenderTransform = new TranslateTransform() };
-        content.Children.Add(subtitle);
+        var reading = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom };
+        var line = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+        _percent = Line("0%", 13, p.Text, mono, FontWeights.Medium);
+        DockPanel.SetDock(_percent, Dock.Right); line.Children.Add(_percent);
+        _status = Line(firstStatus, 13, p.Muted, ui, FontWeights.Normal);
+        _status.TextTrimming = TextTrimming.CharacterEllipsis;
+        line.Children.Add(_status);
+        reading.Children.Add(line);
+        _ruler = new TickBar { Height = 16, Maximum = 1, Fill = Frozen(p.Accent), Track = Frozen(p.Track) };
+        reading.Children.Add(_ruler);
+        layers.Children.Add(reading);
 
-        _status = new TextBlock { Text = firstStatus, FontSize = 13, Foreground = Frozen(p.Muted), HorizontalAlignment = HorizontalAlignment.Center };
-        content.Children.Add(_status);
-        layers.Children.Add(content);
-
-        layers.Children.Add(new TextBlock { Text = "v" + version, FontSize = 12, Foreground = Frozen(p.Muted, 0.8), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 16, 12) });
-        card.Child = layers;
+        var card = new Border { Width = width, Height = height, CornerRadius = new CornerRadius(12), Background = Frozen(p.Background), BorderBrush = Frozen(p.Border), BorderThickness = new Thickness(1), Child = layers };
         window.Content = card;
 
-        if (!p.Animations)
-        {
-            // Sem animações: tudo no lugar; o anel acompanha as etapas sem transição (em ApplyPending)
-            return window;
-        }
+        // Sem animações: tudo no lugar; a régua acompanha as etapas sem transição (em ApplyPending)
+        if (!p.Animations) return window;
 
-        // Sequência de entrada (em ms): cartão → logo → anel → letras → subtítulo → etapa
         window.Opacity = 0;
-        window.BeginAnimation(UIElement.OpacityProperty, Ease(0, 1, 220));
-        var cardScale = new ScaleTransform(0.94, 0.94);
-        card.RenderTransformOrigin = new Point(0.5, 0.5); card.RenderTransform = cardScale;
-        var pop = Ease(0.94, 1, 520, 0, new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut });
-        cardScale.BeginAnimation(ScaleTransform.ScaleXProperty, pop); cardScale.BeginAnimation(ScaleTransform.ScaleYProperty, pop);
-
-        var logoScale = new ScaleTransform(0.55, 0.55);
-        var logoTurn = new RotateTransform(-14);
-        logo.RenderTransform = new TransformGroup { Children = { logoScale, logoTurn } };
-        logo.Opacity = 0;
-        var back = new BackEase { Amplitude = 0.5, EasingMode = EasingMode.EaseOut };
-        logo.BeginAnimation(UIElement.OpacityProperty, Ease(0, 1, 260, 160));
-        logoScale.BeginAnimation(ScaleTransform.ScaleXProperty, Ease(0.55, 1, 620, 160, back));
-        logoScale.BeginAnimation(ScaleTransform.ScaleYProperty, Ease(0.55, 1, 620, 160, back));
-        logoTurn.BeginAnimation(RotateTransform.AngleProperty, Ease(-14, 0, 700, 160));
-        track.Opacity = 0;
-        track.BeginAnimation(UIElement.OpacityProperty, Ease(0, 1, 400, 380));
-
-        var delay = 520.0;
-        foreach (TextBlock letter in word.Children)
+        window.BeginAnimation(UIElement.OpacityProperty, Ease(0, 1, 200));
+        foreach (var (part, begin) in new (UIElement, double)[] { (brand, 60), (reading, 140) })
         {
-            letter.Opacity = 0;
-            letter.BeginAnimation(UIElement.OpacityProperty, Ease(0, 1, 280, delay));
-            ((TranslateTransform)letter.RenderTransform).BeginAnimation(TranslateTransform.YProperty, Ease(12, 0, 380, delay));
-            delay += 50;
+            var slide = new TranslateTransform();
+            part.RenderTransform = slide;
+            part.Opacity = 0;
+            part.BeginAnimation(UIElement.OpacityProperty, Ease(0, 1, 240, begin));
+            slide.BeginAnimation(TranslateTransform.YProperty, Ease(8, 0, 280, begin));
         }
-        subtitle.Opacity = 0;
-        subtitle.BeginAnimation(UIElement.OpacityProperty, Ease(0, 1, 360, delay + 80));
-        ((TranslateTransform)subtitle.RenderTransform).BeginAnimation(TranslateTransform.YProperty, Ease(8, 0, 420, delay + 80));
-        _status.Opacity = 0;
-        _status.BeginAnimation(UIElement.OpacityProperty, Ease(0, 1, 300, delay + 260));
 
-        // O anel avança suavemente a cada quadro rumo à etapa atual
+        // A régua acende suavemente a cada quadro rumo à etapa atual
         CompositionTarget.Rendering += (_, _) => SetRing(TargetProgress());
         return window;
     }
 
     /// <summary>
-    /// Progresso mostrado no anel: a etapa real informada e, com animações, nunca abaixo do tempo já
-    /// passado da sequência (até 90%), para o anel não ficar parado enquanto a interface monta.
+    /// Progresso mostrado na régua: a etapa real informada e, com animações, nunca abaixo do tempo já
+    /// passado da sequência (até 90%), para a régua não ficar parada enquanto a interface monta.
     /// </summary>
     private static double TargetProgress()
     {
@@ -278,30 +240,20 @@ public static class StartupSplash
         return _shownProgress;
     }
 
+    /// <summary>Progresso de 0 a 1 na régua e no número (o nome vem do anel da versão anterior).</summary>
     private static void SetRing(double progress)
     {
-        if (_ring is null) return;
-        _ring.StrokeDashOffset = _ringLength * (1 - Math.Clamp(progress, 0, 1));
+        if (_ruler is null || _percent is null) return;
+        var value = Math.Clamp(progress, 0, 1);
+        _ruler.Value = value;
+        var text = $"{Math.Round(value * 100):0}%";
+        if (_percent.Text != text) _percent.Text = text;
     }
 
-    /// <summary>Saída: o anel fecha, o logo dá um pulso e o cartão some crescendo de leve.</summary>
+    /// <summary>Saída: a régua termina de acender e a tela some.</summary>
     private static void PlayExit(Window window, Action finish)
     {
-        var card = (Border)window.Content;
-        if (_logo?.RenderTransform is TransformGroup { Children: [ScaleTransform logoScale, ..] })
-        {
-            var pulse = new DoubleAnimationUsingKeyFrames { BeginTime = TimeSpan.FromMilliseconds(260) };
-            pulse.KeyFrames.Add(new EasingDoubleKeyFrame(1.08, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(160)), Motion.Ease));
-            pulse.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(340)), new CubicEase { EasingMode = EasingMode.EaseInOut }));
-            logoScale.BeginAnimation(ScaleTransform.ScaleXProperty, pulse);
-            logoScale.BeginAnimation(ScaleTransform.ScaleYProperty, pulse);
-        }
-        if (card.RenderTransform is ScaleTransform cardScale)
-        {
-            var grow = Ease(null, 1.03, 280, 620, new CubicEase { EasingMode = EasingMode.EaseIn });
-            cardScale.BeginAnimation(ScaleTransform.ScaleXProperty, grow); cardScale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
-        }
-        var fade = Ease(null, 0, 280, 620, new CubicEase { EasingMode = EasingMode.EaseIn });
+        var fade = Ease(null, 0, 200, 420);
         fade.Completed += (_, _) => finish();
         window.BeginAnimation(UIElement.OpacityProperty, fade);
     }

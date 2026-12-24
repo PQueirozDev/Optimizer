@@ -45,7 +45,7 @@ public partial class MainWindow
     /// <summary>Verificação pedida pelo usuário: sempre dá uma resposta (nova versão, já atualizado ou falha).</summary>
     private async Task CheckForUpdateManuallyAsync(Button button, TextBlock status)
     {
-        button.IsEnabled = false;
+        SetBusy(button, true);
         status.Text = _loc.T("Verificando...", "Checking...");
         try
         {
@@ -58,47 +58,32 @@ public partial class MainWindow
             _pendingUpdate = info;
             status.Text = _loc.T($"Nova versão disponível: {info.LatestVersion}", $"New version available: {info.LatestVersion}");
             if (!_operationRunning) OperationStatus.Text = $"Atualização disponível: {info.LatestVersion}";
-            if (Msg($"A versão {info.LatestVersion} está disponível. Deseja atualizar agora?", "Atualização disponível", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
-                await InstallUpdateAsync(info, button);
+            // A mesma janela do aviso ao abrir: mostra as novidades e só instala se o usuário confirmar
+            ShowUpdateDialog(info);
         }
         catch (Exception ex)
         {
             status.Text = _loc.T("Não foi possível verificar agora. Confira a conexão com a internet.", "Could not check right now. Check your internet connection.");
             _log.Write("WARN", "Não foi possível verificar atualizações: " + ex.Message);
         }
-        finally { button.IsEnabled = true; }
+        finally { SetBusy(button, false); }
     }
 
     /// <summary>Mostra o aviso de nova versão no painel (é recriado sempre que o painel é redesenhado).</summary>
     private void ShowUpdateBanner()
     {
         if (_pendingUpdate is not { } info || _currentPage != "dashboard" || _updateSlot is null) return;
-        var update = IconButton(Glyphs.Download, UpdateService.CanAutoInstall(info) ? $"Atualizar para {info.LatestVersion}" : $"Baixar {info.LatestVersion}", primary: true);
-        update.Margin = new Thickness(12, 0, 0, 0); update.VerticalAlignment = VerticalAlignment.Center;
+        var update = SecondaryButton(Glyphs.Download, UpdateService.CanAutoInstall(info) ? $"Atualizar para {info.LatestVersion}" : $"Baixar {info.LatestVersion}");
         update.Click += async (_, _) => await InstallUpdateAsync(info, update);
-
-        var banner = new DockPanel();
-        DockPanel.SetDock(update, Dock.Right); banner.Children.Add(update);
-        var details = IconButton(Glyphs.Info, "Ver novidades");
-        details.Margin = new Thickness(12, 0, 0, 0); details.VerticalAlignment = VerticalAlignment.Center;
+        var details = GhostButton("Ver novidades");
         details.Click += (_, _) => ShowUpdateDialog(info);
-        DockPanel.SetDock(details, Dock.Right); banner.Children.Add(details);
-        var chip = IconChip(Glyphs.Download, "Accent", 46); DockPanel.SetDock(chip, Dock.Left); banner.Children.Add(chip);
-        var bannerText = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var bt = Label($"Nova versão disponível · {info.LatestVersion}", 16); bt.FontWeight = FontWeights.Bold; bt.Margin = new Thickness(0);
-        bannerText.Children.Add(bt);
-        var bs = Label(UpdateService.CanAutoInstall(info) ? "Instalador verificado por SHA256 e pela assinatura do Qrztweaks, pronto para atualizar." : "Baixe a versão pela página oficial do GitHub.", 12, true); bs.Margin = new Thickness(0, 4, 0, 0);
-        bannerText.Children.Add(bs);
-        banner.Children.Add(bannerText);
-        var bannerCard = Surface(banner); bannerCard.Padding = new Thickness(20, 16, 20, 16);
-        bannerCard.SetResourceReference(Border.BackgroundProperty, "HeroBrush");
-        bannerCard.SetResourceReference(Border.BorderBrushProperty, "InfoBrush");
-        bannerCard.BorderThickness = new Thickness(1);
+        var bannerCard = NoticeBanner(Glyphs.CloudDownload, "Info", $"Nova versão disponível: {info.LatestVersion}",
+            UpdateService.CanAutoInstall(info) ? "Instalador verificado por SHA256 e pela assinatura do Qrztweaks, pronto para atualizar." : "Baixe a versão pela página oficial do GitHub.", details, update);
         _updateSlot.Children.Clear();
         _updateSlot.Children.Add(bannerCard);
     }
 
-    private bool _installingUpdate;
+    private bool _installingUpdate, _updateFailed;
 
     private sealed record PendingUpdate(string From, string To, DateTime At);
     private static string PendingUpdatePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PQueirozOptimizer", "update-pending.json");
@@ -129,18 +114,21 @@ public partial class MainWindow
         else if (DateTime.Now - pending.At > TimeSpan.FromMinutes(2))
         {
             _log.Write("WARN", $"A atualização para {pending.To} não foi concluída (versão atual {AppVersion})");
-            ShowToast("Atualização não concluída", $"O app continua na versão {AppVersion}. Tente atualizar de novo em Configurações → Atualizações ou baixe pelo site.", "Warning");
+            ShowActionToast("Atualização não concluída", $"O app continua na versão {AppVersion}. Tente atualizar de novo em Configurações → Atualizações ou baixe pelo site.", "Warning",
+                "Abrir Atualizações", () => NavigateTo("updates"));
         }
     }
 
     private async Task InstallUpdateAsync(UpdateInfo info, Button? button)
     {
-        if (_operationRunning) { OperationStatus.Text = "Aguarde a operação em andamento terminar antes de atualizar."; return; }
+        _updateFailed = false;
+        // A janela de atualização pode estar por cima da barra de estado: o motivo aparece nos dois lugares
+        if (_operationRunning) { _updateFailed = true; ReportUpdateProgress("Aguarde a operação em andamento terminar antes de atualizar.", 0); return; }
         if (!UpdateService.CanAutoInstall(info)) { OpenUrl(info.DownloadUrl); return; }
         // O aviso ao abrir e o botão do painel podem pedir a mesma atualização
         if (_installingUpdate) return;
         _installingUpdate = true;
-        if (button != null) button.IsEnabled = false;
+        if (button != null) SetBusy(button, true);
         OperationProgress.Visibility = Visibility.Visible;
         try
         {
@@ -160,7 +148,7 @@ public partial class MainWindow
             await Task.Delay(500);
             Application.Current.Shutdown();
         }
-        catch (Exception ex) { ReportUpdateProgress("Falha na atualização: " + ex.Message, 0); _log.Write("ERROR", "Atualização: " + ex.Message); }
-        finally { _installingUpdate = false; OperationProgress.Visibility = Visibility.Collapsed; if (button != null) button.IsEnabled = true; if (_updateLater != null) _updateLater.IsEnabled = true; }
+        catch (Exception ex) { _updateFailed = true; ReportUpdateProgress("Falha na atualização: " + ex.Message, 0); _log.Write("ERROR", "Atualização: " + ex.Message); }
+        finally { _installingUpdate = false; OperationProgress.Visibility = Visibility.Collapsed; if (button != null) SetBusy(button, false); if (_updateLater != null) _updateLater.IsEnabled = true; }
     }
 }

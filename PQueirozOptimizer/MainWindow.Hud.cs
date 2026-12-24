@@ -55,7 +55,6 @@ public partial class MainWindow
         else { HudGpuBar.Value = 0; HudGpuText.Text = "--"; }
         HudPing.Text = s.PingMs is { } ping ? $"{ping:0} ms" : "-- ms";
         HudPing.SetResourceReference(TextBlock.ForegroundProperty, s.PingMs switch { null => "MutedBrush", < 60 => "SuccessBrush", < 120 => "WarningBrush", _ => "DangerBrush" });
-        HudLiveDot.Opacity = HudLiveDot.Opacity > 0.6 ? 0.45 : 1; // pisca a cada leitura: mostra que está ao vivo
     }
 
     private bool IsInContent(DependencyObject element)
@@ -108,7 +107,7 @@ public partial class MainWindow
         NavGamingBadge.SetResourceReference(Border.BackgroundProperty, pending ? "WarningSoftBrush" : "SuccessSoftBrush");
         if (NavGamingBadge.Child is TextBlock label)
         {
-            label.Text = Translator.Tr(pending ? "Pendente" : "ATIVO");
+            label.Text = Translator.Tr(pending ? "Pendente" : "Ativo");
             label.SetResourceReference(TextBlock.ForegroundProperty, pending ? "WarningBrush" : "SuccessBrush");
         }
         if (RailNav != null) RefreshTopNav(_topNavPage);

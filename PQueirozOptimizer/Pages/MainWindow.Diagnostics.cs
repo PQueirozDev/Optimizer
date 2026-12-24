@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using PQueirozOptimizer.Services;
@@ -15,71 +16,89 @@ public partial class MainWindow
         PageBadge.Visibility = Visibility.Visible;
         PageBadgeText.Text = "somente leitura";
         var root = new StackPanel();
+        // O diagnóstico inteligente abre a página com a única ação principal; a verificação rápida vem depois, em lista
+        AddSmartDiagnostics(root);
         var results = new StackPanel();
-        var run = IconButton(Glyphs.Play, "Executar diagnóstico completo", primary: true);
+        var run = IconButton(Glyphs.Play, "Executar diagnóstico completo");
         run.Click += async (_, _) => await RunDiagnosticsAsync(run, results);
-        var intro = new DockPanel { Margin = new Thickness(0, 0, 0, AppearanceService.Space(16)) };
-        DockPanel.SetDock(run, Dock.Right); intro.Children.Add(run);
-        intro.Children.Add(SectionHeader("Diagnóstico do PC", "Verifique sistema, drivers, serviços, rede, Bluetooth e integridade do Windows."));
-        root.Children.Add(SmartDiagnosticsPanel());
-        root.Children.Add(Surface(intro));
+        run.Margin = new Thickness(12, 0, 0, 0);
+        var head = GroupTitle("Diagnóstico do PC", null, run);
+        head.Margin = new Thickness(0, AppearanceService.Space(24), 0, AppearanceService.Space(4));
+        root.Children.Add(head);
+        var intro = Text("Verifique sistema, drivers, serviços, rede, Bluetooth e integridade do Windows.", 13, "MutedBrush", wrap: true);
+        intro.Margin = new Thickness(0, 0, 0, AppearanceService.Space(12));
+        root.Children.Add(intro);
         root.Children.Add(results);
+        ShowDiagnosticRows(results, DiagnosticItems.Select(item => new DiagnosticState(item, "Ainda não verificado", "Muted")));
         ContentHost.Children.Clear();
         ContentHost.Children.Add(root);
     }
 
+    /// <summary>Resultado de uma verificação: o texto e o tom (Muted = sem resultado, Success, Warning ou Danger).</summary>
+    private sealed record DiagnosticState(DiagnosticItem Item, string Status, string Tone);
+
+    private static readonly DiagnosticItem[] DiagnosticItems =
+    {
+        new DiagnosticItem("Sistema", Glyphs.Monitor, "$os=(Get-CimInstance Win32_OperatingSystem).Caption; Write-Output $os", "settings"),
+        new DiagnosticItem("Drivers", Glyphs.Monitor, "$bad=Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object Status -ne 'OK'; if($bad){Write-Output ('Atenção: '+$bad.Count+' dispositivo(s) com problema')}else{Write-Output 'Todos os dispositivos presentes estão funcionando'}", "drivers"),
+        new DiagnosticItem("Serviços essenciais", Glyphs.Services, "$s=Get-Service bthserv,wuauserv,AudioSrv -ErrorAction SilentlyContinue; $bad=$s|Where-Object Status -ne 'Running'; if($bad){Write-Output ('Atenção: '+(($bad|% Name)-join ', ')+' parado(s)')}else{Write-Output 'Serviços essenciais em execução'}", "services"),
+        new DiagnosticItem("Rede", Glyphs.Network, "if(Test-Connection 1.1.1.1 -Count 1 -Quiet){'Internet acessível'}else{'Atenção: sem resposta da internet'}", "network"),
+        new DiagnosticItem("Bluetooth", Glyphs.Bluetooth, "$a=Get-PnpDevice -Class Bluetooth -PresentOnly -ErrorAction SilentlyContinue|? Status -eq 'OK'; if($a){'Adaptador Bluetooth disponível'}else{'Atenção: adaptador Bluetooth não disponível'}", "fixes", "bluetooth"),
+        new DiagnosticItem("Integridade do Windows", Glyphs.Shield, "if((Get-Command sfc.exe -ErrorAction SilentlyContinue)){'Ferramentas SFC e DISM disponíveis'}else{'Não disponível neste Windows'}", "fixes")
+    };
+
     private async Task RunDiagnosticsAsync(Button run, Panel results)
     {
-        run.IsEnabled = false;
-        results.Children.Clear();
-        var items = new[]
-        {
-            new DiagnosticItem("Sistema", Glyphs.Monitor, "$os=(Get-CimInstance Win32_OperatingSystem).Caption; Write-Output $os", "settings"),
-            new DiagnosticItem("Drivers", Glyphs.Monitor, "$bad=Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Where-Object Status -ne 'OK'; if($bad){Write-Output ('Atenção: '+$bad.Count+' dispositivo(s) com problema')}else{Write-Output 'Todos os dispositivos presentes estão funcionando'}", "drivers"),
-            new DiagnosticItem("Serviços essenciais", Glyphs.Services, "$s=Get-Service bthserv,wuauserv,AudioSrv -ErrorAction SilentlyContinue; $bad=$s|Where-Object Status -ne 'Running'; if($bad){Write-Output ('Atenção: '+(($bad|% Name)-join ', ')+' parado(s)')}else{Write-Output 'Serviços essenciais em execução'}", "services"),
-            new DiagnosticItem("Rede", Glyphs.Network, "if(Test-Connection 1.1.1.1 -Count 1 -Quiet){'Internet acessível'}else{'Atenção: sem resposta da internet'}", "network"),
-            new DiagnosticItem("Bluetooth", Glyphs.Bluetooth, "$a=Get-PnpDevice -Class Bluetooth -PresentOnly -ErrorAction SilentlyContinue|? Status -eq 'OK'; if($a){'Adaptador Bluetooth disponível'}else{'Atenção: adaptador Bluetooth não disponível'}", "fixes", "bluetooth"),
-            new DiagnosticItem("Integridade do Windows", Glyphs.Shield, "if((Get-Command sfc.exe -ErrorAction SilentlyContinue)){'Ferramentas SFC e DISM disponíveis'}else{'Não disponível neste Windows'}", "fixes")
-        };
+        SetBusy(run, true);
+        var states = DiagnosticItems.Select(item => new DiagnosticState(item, "Aguardando", "Muted")).ToArray();
         try
         {
-            foreach (var item in items)
+            for (var i = 0; i < states.Length; i++)
             {
-                var row = DiagnosticRow(item, "Verificando...");
-                results.Children.Add(row);
+                var item = states[i].Item;
+                states[i] = new(item, "Verificando...", "Muted");
+                ShowDiagnosticRows(results, states);
                 try
                 {
-                    var output = await Services.PowerShellBridge.RunScriptAsync(item.Script, timeout: TimeSpan.FromSeconds(25));
-                    UpdateDiagnosticRow(row, item, string.IsNullOrWhiteSpace(output) ? "Sem informação retornada." : output);
+                    var output = (await Services.PowerShellBridge.RunScriptAsync(item.Script, timeout: TimeSpan.FromSeconds(25))).Trim();
+                    states[i] = output.Length == 0 ? new(item, "Sem informação retornada.", "Muted") : new(item, output, DiagnosticTone(output));
                 }
-                catch (Exception ex) { UpdateDiagnosticRow(row, item, "Não foi possível verificar: " + ex.Message, "Danger"); }
+                catch (Exception ex) { states[i] = new(item, "Não foi possível verificar: " + ex.Message, "Danger"); }
             }
+            // Terminou: o que precisa de atenção sobe para o topo
+            ShowDiagnosticRows(results, states.OrderBy(s => s.Tone switch { "Danger" => 0, "Warning" => 1, "Muted" => 2, _ => 3 }));
         }
-        finally { run.IsEnabled = true; }
+        finally { SetBusy(run, false); }
     }
 
-    private Border DiagnosticRow(DiagnosticItem item, string status)
+    private static string DiagnosticTone(string output) =>
+        output.Contains("Atenção", StringComparison.OrdinalIgnoreCase) || output.StartsWith("Não", StringComparison.OrdinalIgnoreCase) ? "Warning" : "Success";
+
+    private void ShowDiagnosticRows(Panel results, IEnumerable<DiagnosticState> states)
     {
-        var body = new DockPanel();
-        var action = IconButton(Glyphs.OpenInNew, "Abrir");
-        action.Click += (_, _) => { if (item.RepairId != null) OpenFixById(item.RepairId); else NavigateTo(item.RepairPage); };
-        DockPanel.SetDock(action, Dock.Right); body.Children.Add(action);
-        body.Children.Add(IconChip(item.Glyph, "Info", 38));
-        var text = new StackPanel { Margin = new Thickness(12, 0, 12, 0) };
-        text.Children.Add(Label(item.Name, 13.5));
-        text.Children.Add(Label(status, 12, true));
-        body.Children.Add(text);
-        var card = Surface(body); card.Margin = new Thickness(0, 0, 0, 10); card.Tag = item;
-        return card;
+        results.Children.Clear();
+        results.Children.Add(RowList(states.Select(state =>
+        {
+            var item = state.Item;
+            var open = new Button { Content = "Abrir", MinWidth = 88, HorizontalContentAlignment = HorizontalAlignment.Center };
+            System.Windows.Automation.AutomationProperties.SetName(open, Tr("Abrir") + ": " + Tr(item.Name));
+            open.Click += (_, _) => { if (item.RepairId != null) OpenFixById(item.RepairId); else NavigateTo(item.RepairPage); };
+            var row = BenchRow(item.Glyph, item.Name, null, open);
+            // Resultado em palavras; a cor só aparece quando algo foge do normal
+            var status = HomeText(DiagnosticText(state.Status), 13, state.Tone is "Warning" or "Danger" ? state.Tone + "Brush" : state.Tone == "Success" ? "TextSecondaryBrush" : "MutedBrush", wrap: true);
+            status.Margin = new Thickness(0, 2, 0, 0);
+            row.Children.OfType<StackPanel>().First().Children.Add(status);
+            return (UIElement)row;
+        })));
     }
 
-    private void UpdateDiagnosticRow(Border row, DiagnosticItem item, string status, string? tone = null)
+    /// <summary>Traduz as respostas que trazem contagem ou nomes no meio da frase.</summary>
+    private static string DiagnosticText(string status)
     {
-        if (row.Child is not DockPanel body || body.Children.OfType<StackPanel>().FirstOrDefault() is not { } text) return;
-        var label = text.Children.OfType<TextBlock>().Skip(1).FirstOrDefault();
-        if (label == null) return;
-        label.Text = status;
-        label.SetResourceReference(TextBlock.ForegroundProperty, tone ?? (status.Contains("Atenção", StringComparison.OrdinalIgnoreCase) ? "WarningBrush" : "SuccessBrush"));
+        if (Regex.Match(status, @"^Atenção: (\d+) dispositivo\(s\) com problema$") is { Success: true } devices) return string.Format(Tr("Atenção: {0} dispositivo(s) com problema"), devices.Groups[1].Value);
+        if (Regex.Match(status, @"^Atenção: (.+) parado\(s\)$") is { Success: true } services) return string.Format(Tr("Atenção: {0} parado(s)"), services.Groups[1].Value);
+        const string failed = "Não foi possível verificar: ";
+        return status.StartsWith(failed, StringComparison.Ordinal) ? Tr("Não foi possível verificar") + ": " + status[failed.Length..] : Tr(status);
     }
 
     private void OpenFixById(string id)

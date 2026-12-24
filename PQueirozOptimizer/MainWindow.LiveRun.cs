@@ -61,8 +61,8 @@ public partial class MainWindow
         // Ponto colorido + texto; a cor vem do "Tone" (Success, Danger, Warning, Info, Muted, Text)
         var panel = new FrameworkElementFactory(typeof(DockPanel));
         var dot = new FrameworkElementFactory(typeof(System.Windows.Shapes.Ellipse));
-        dot.SetValue(FrameworkElement.WidthProperty, 7.0);
-        dot.SetValue(FrameworkElement.HeightProperty, 7.0);
+        dot.SetValue(FrameworkElement.WidthProperty, 6.0);
+        dot.SetValue(FrameworkElement.HeightProperty, 6.0);
         dot.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 5, 10, 0));
         dot.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Top);
         dot.SetBinding(System.Windows.Shapes.Shape.FillProperty, new System.Windows.Data.Binding(nameof(OutputLine.Tone)) { Converter = ToneBrushConverter.Instance });
@@ -70,8 +70,9 @@ public partial class MainWindow
         var text = new FrameworkElementFactory(typeof(TextBlock));
         text.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding(nameof(OutputLine.Text)));
         text.SetValue(TextBlock.TextWrappingProperty, TextWrapping.Wrap);
-        text.SetValue(TextBlock.FontSizeProperty, 12.5);
-        text.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 0, 4)); // fonte normal do app: a saída não parece mais um terminal
+        text.SetValue(TextBlock.FontSizeProperty, 12.0);
+        text.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont"); // registro técnico: fonte mono, como as leituras
+        text.SetValue(FrameworkElement.MarginProperty, new Thickness(0, 0, 0, 2));
         text.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding(nameof(OutputLine.Tone)) { Converter = ToneBrushConverter.Instance, ConverterParameter = "text" });
         panel.AppendChild(text);
         return new DataTemplate { VisualTree = panel };

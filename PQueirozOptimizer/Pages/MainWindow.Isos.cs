@@ -1,7 +1,6 @@
-﻿using System.IO;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using Microsoft.Win32;
 using PQueirozOptimizer.Models;
@@ -16,135 +15,83 @@ public partial class MainWindow
     private void ShowIsos()
     {
         PageTitle.Text = "Imagens do Windows";
-        PageBadge.Visibility = Visibility.Visible;
-        PageBadgeText.Text = "Download & Gerenciamento";
+        PageBadge.Visibility = Visibility.Collapsed;
         var root = new StackPanel();
 
-        // 1. Destaque com a ação de adicionar
-        var hero = new DockPanel();
-        var addBtn = IconButton(Glyphs.Folder, "Adicionar Imagem ISO", primary: true);
-        addBtn.VerticalAlignment = VerticalAlignment.Center; addBtn.Margin = new Thickness(16, 0, 0, 0);
-        addBtn.Click += AddIso_Click;
-        DockPanel.SetDock(addBtn, Dock.Right); hero.Children.Add(addBtn);
-        var heroChip = IconChip(Glyphs.Disc, "Accent", 52); DockPanel.SetDock(heroChip, Dock.Left); hero.Children.Add(heroChip);
-        var heroText = new StackPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var heroTitle = Label("Central de Instalação & Download do Windows 11", 18); heroTitle.Margin = new Thickness(0, 0, 0, 4);
-        heroText.Children.Add(heroTitle);
-        var heroSub = Label("Baixe a ISO oficial direto dos servidores da Microsoft e organize aqui as imagens que você já tem no PC.", 12.5, true); heroSub.Margin = new Thickness(0);
-        heroText.Children.Add(heroSub);
-        hero.Children.Add(heroText);
-        var heroCard = Surface(hero); heroCard.SetResourceReference(Border.BackgroundProperty, "HeroBrush");
-        root.Children.Add(heroCard);
-
-        var cards = new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -14, 0) };
-
-        // 2. Windows 11 oficial
-        var officialButtons = new WrapPanel();
+        // 1. A imagem oficial é o caminho recomendado
         var downloadOfficial = IconButton(Glyphs.Download, "Baixar ISO Oficial", primary: true);
         downloadOfficial.Click += (_, _) => OpenUrl(OfficialWindowsIsoUrl);
-        var mediaTool = IconButton(Glyphs.Download, "Media Creation Tool");
+        var mediaTool = IconButton(Glyphs.OpenInNew, "Media Creation Tool");
         mediaTool.Click += (_, _) => OpenUrl("https://go.microsoft.com/fwlink/?linkid=2156295");
-        var copyLink = IconButton(Glyphs.Document, "Copiar Link");
+        var copyLink = GhostButton("Copiar Link", Glyphs.Document);
         copyLink.Click += (_, _) => CopyText(OfficialWindowsIsoUrl, "Link oficial copiado para a área de transferência!");
-        foreach (var b in new[] { downloadOfficial, mediaTool, copyLink }) officialButtons.Children.Add(b);
-        cards.Children.Add(IsoCard("Windows 11 Oficial (Microsoft)", "Oficial 24H2", ("Disponível para Download Gratuito", "Success"),
-            "Imagem original e limpa direto da Microsoft. Permite gerar pendrive bootável via Media Creation Tool ou baixar a imagem ISO oficial para instalação limpa.", null, officialButtons));
+        root.Children.Add(Lead("Windows 11 direto da Microsoft",
+            "Imagem original e limpa direto da Microsoft. Permite gerar pendrive bootável via Media Creation Tool ou baixar a imagem ISO oficial para instalação limpa.",
+            null, downloadOfficial, mediaTool, copyLink));
 
-        // 3. Catálogo (as imagens adicionadas pelo usuário)
-        foreach (var iso in _configService.Config.IsoCatalog)
-        {
-            // O config.json de fábrica repete o Windows oficial, que já tem o cartão acima
-            if (iso.DownloadUrl.Equals(OfficialWindowsIsoUrl, StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(iso.LocalPath)) continue;
+        // 2. As imagens que a pessoa já tem
+        var add = IconButton(Glyphs.Folder, "Adicionar Imagem ISO");
+        add.Click += AddIso_Click;
+        root.Children.Add(OptGroupTitle("Suas imagens", "Monte uma imagem para abrir como se fosse um DVD, sem gravar nada.", add));
+        // O config.json de fábrica repete o Windows oficial, que já é a abertura da página
+        var images = _configService.Config.IsoCatalog.Where(iso => !iso.DownloadUrl.Equals(OfficialWindowsIsoUrl, StringComparison.OrdinalIgnoreCase) || !string.IsNullOrWhiteSpace(iso.LocalPath)).ToList();
+        root.Children.Add(images.Count == 0
+            ? HomeCard(EmptyState(Glyphs.Disc, "Nenhuma imagem adicionada", "Adicione um arquivo .iso que já está no PC para montar e abrir por aqui."))
+            : RowList(images.Select(IsoRow)));
 
-            var exists = !string.IsNullOrWhiteSpace(iso.LocalPath) && File.Exists(iso.LocalPath);
-            var status = ("Imagem disponível para download / associação", "Muted");
-            if (exists)
-            {
-                try { status = ($"Disponível Localmente • {new FileInfo(iso.LocalPath).Length / 1073741824d:N2} GB", "Success"); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { status = ("Disponível Localmente", "Success"); }
-            }
-
-            var buttons = new WrapPanel();
-            if (exists)
-            {
-                var mount = IconButton(Glyphs.Disc, "Montar ISO", primary: true);
-                mount.Click += async (_, _) => await MountIsoAsync(iso.LocalPath);
-                var unmount = IconButton(Glyphs.Undo, "Desmontar");
-                unmount.Click += async (_, _) => await DismountIsoAsync(iso.LocalPath);
-                var folder = IconButton(Glyphs.Folder, "Abrir Pasta");
-                folder.Click += (_, _) => ShowInFolder(iso.LocalPath);
-                foreach (var b in new[] { mount, unmount, folder }) buttons.Children.Add(b);
-            }
-            else
-            {
-                var locate = IconButton(Glyphs.Folder, "Localizar no Meu PC", primary: string.IsNullOrWhiteSpace(iso.DownloadUrl));
-                locate.Click += (_, _) =>
-                {
-                    var dlg = new OpenFileDialog { Filter = "Imagens ISO (*.iso)|*.iso", Title = $"Localizar arquivo para {iso.Name}" };
-                    if (dlg.ShowDialog(this) != true) return;
-                    iso.LocalPath = dlg.FileName;
-                    SaveIsoCatalog();
-                    ShowIsos();
-                };
-                buttons.Children.Add(locate);
-            }
-            if (!string.IsNullOrWhiteSpace(iso.DownloadUrl))
-            {
-                var download = IconButton(Glyphs.Download, "Baixar", primary: !exists);
-                download.Click += (_, _) => OpenUrl(iso.DownloadUrl);
-                buttons.Children.Add(download);
-            }
-            if (!string.IsNullOrWhiteSpace(iso.LocalPath))
-            {
-                var copyPath = IconButton(Glyphs.Document, "Copiar Caminho");
-                copyPath.Click += (_, _) => CopyText(iso.LocalPath, "Caminho copiado para a área de transferência!");
-                buttons.Children.Add(copyPath);
-            }
-            cards.Children.Add(IsoCard(iso.Name, string.IsNullOrWhiteSpace(iso.Version) ? "Personalizada" : iso.Version, status, iso.Description, iso.LocalPath, buttons));
-        }
-
-        root.Children.Add(cards);
         ContentHost.Children.Clear();
         ContentHost.Children.Add(root);
     }
 
-    private Border IsoCard(string name, string version, (string Text, string Tone) status, string description, string? localPath, Panel buttons)
+    private Grid IsoRow(IsoEntry iso)
     {
-        var body = new DockPanel();
-        buttons.Margin = new Thickness(0, 14, 0, 0);
-        DockPanel.SetDock(buttons, Dock.Bottom); body.Children.Add(buttons);
-
-        var head = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-        var badge = Pill(version, "Accent"); badge.VerticalAlignment = VerticalAlignment.Top; badge.Margin = new Thickness(12, 2, 0, 0);
-        DockPanel.SetDock(badge, Dock.Right); head.Children.Add(badge);
-        var chip = IconChip(Glyphs.Disc, "Info", 40); chip.VerticalAlignment = VerticalAlignment.Top;
-        DockPanel.SetDock(chip, Dock.Left); head.Children.Add(chip);
-        var titles = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var title = Label(name, 15); title.FontWeight = FontWeights.SemiBold; title.Margin = new Thickness(0, 0, 0, 2);
-        titles.Children.Add(title);
-        var state = Label(status.Text, 12); state.Margin = new Thickness(0);
-        state.SetResourceReference(TextBlock.ForegroundProperty, status.Tone + "Brush");
-        titles.Children.Add(state);
-        head.Children.Add(titles);
-        DockPanel.SetDock(head, Dock.Top); body.Children.Add(head);
-
-        var text = new StackPanel();
-        if (!string.IsNullOrWhiteSpace(description))
+        var hasPath = !string.IsNullOrWhiteSpace(iso.LocalPath);
+        var exists = hasPath && File.Exists(iso.LocalPath);
+        var status = "Imagem disponível para download / associação";
+        if (exists)
         {
-            var d = Label(description, 12, true); d.Margin = new Thickness(0); d.LineHeight = 18;
-            text.Children.Add(d);
+            try { status = $"Disponível Localmente • {new FileInfo(iso.LocalPath).Length / 1073741824d:N2} GB"; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { status = "Disponível Localmente"; }
         }
-        if (!string.IsNullOrWhiteSpace(localPath))
+
+        var right = new List<FrameworkElement>();
+        if (hasPath && !exists) right.Add(Pill("Arquivo não encontrado", "Warning"));
+        if (exists)
         {
-            var path = Label(localPath, 11, true); path.Margin = new Thickness(0, 10, 0, 0);
-            path.TextWrapping = TextWrapping.NoWrap; path.TextTrimming = TextTrimming.CharacterEllipsis; path.ToolTip = localPath;
+            var mount = IconButton(Glyphs.Disc, "Montar ISO");
+            mount.Click += async (_, _) => { SetBusy(mount, true); try { await MountIsoAsync(iso.LocalPath); } finally { SetBusy(mount, false); } };
+            var unmount = QuietIcon(Glyphs.Undo, "Desmontar");
+            unmount.Click += async (_, _) => { unmount.IsEnabled = false; try { await DismountIsoAsync(iso.LocalPath); } finally { unmount.IsEnabled = true; } };
+            right.Add(mount); right.Add(unmount);
+            right.Add(QuietIcon(Glyphs.Folder, "Abrir Pasta", () => ShowInFolder(iso.LocalPath)));
+        }
+        else
+        {
+            var locate = IconButton(Glyphs.Folder, "Localizar no Meu PC");
+            locate.Click += (_, _) =>
+            {
+                var dlg = new OpenFileDialog { Filter = "Imagens ISO (*.iso)|*.iso", Title = $"Localizar arquivo para {iso.Name}" };
+                if (dlg.ShowDialog(this) != true) return;
+                iso.LocalPath = dlg.FileName;
+                SaveIsoCatalog();
+                ShowIsos();
+            };
+            right.Add(locate);
+        }
+        if (!string.IsNullOrWhiteSpace(iso.DownloadUrl)) right.Add(QuietIcon(Glyphs.Download, "Baixar", () => OpenUrl(iso.DownloadUrl)));
+        if (hasPath) right.Add(QuietIcon(Glyphs.Document, "Copiar Caminho", () => CopyText(iso.LocalPath, "Caminho copiado para a área de transferência!")));
+
+        var row = OptSystemRow(BenchRow(Glyphs.Disc, iso.Name, status, right.ToArray()));
+        var texts = OptRowTexts(row);
+        if (!string.IsNullOrWhiteSpace(iso.Version) && iso.Version != "Custom") texts.Children.Add(Text(iso.Version, 13, "MutedBrush", wrap: true));
+        if (!string.IsNullOrWhiteSpace(iso.Description)) { var about = Text(iso.Description, 13, "MutedBrush", wrap: true); about.Margin = new Thickness(0, 2, 0, 0); texts.Children.Add(about); }
+        if (hasPath)
+        {
+            var path = Text(iso.LocalPath, 12, "MutedBrush"); path.Margin = new Thickness(0, 4, 0, 0); path.ToolTip = iso.LocalPath; path.Tag = Translator.SystemDataTag;
             path.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
-            text.Children.Add(path);
+            texts.Children.Add(path);
         }
-        body.Children.Add(text);
-
-        var card = Surface(body); card.Margin = new Thickness(0, 0, 14, 14); card.Padding = new Thickness(20, 18, 20, 18);
-        return card;
+        return row;
     }
 
     private void SaveIsoCatalog()

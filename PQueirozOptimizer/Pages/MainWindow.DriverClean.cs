@@ -1,6 +1,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using PQueirozOptimizer.Services;
 
 namespace PQueirozOptimizer;
@@ -10,7 +11,7 @@ public partial class MainWindow
 {
     private string? _cleanInstaller;
 
-    private Border DriverCleanCard()
+    private void AddDriverClean(StackPanel root)
     {
         var gpus = DriverCleanService.DetectGpus();
         var gpu = gpus.FirstOrDefault(g => g.Vendor != GpuVendor.Intel);
@@ -18,53 +19,6 @@ public partial class MainWindow
         var vendor = gpu.Vendor;
         var ddu = DriverCleanService.DduPath();
 
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.3, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-        var left = new StackPanel();
-        left.Children.Add(FeatureHeader(Glyphs.Refresh, "Accent", "Instalação limpa de driver (DDU)",
-            "Remove completamente o driver de vídeo atual com o Display Driver Uninstaller, reinicia e abre o instalador do driver novo assim que você entrar no Windows. Resolve travadas, telas pretas e restos de drivers antigos.",
-            ddu is null ? "DDU será instalado" : "DDU instalado", ddu is null ? "Info" : "Success"));
-        var gpuLine = Label(gpu == default ? "Nenhuma placa de vídeo reconhecida." : $"Placa detectada: {gpu.Name}", 12.5);
-        gpuLine.Margin = new Thickness(0, 14, 0, 0); gpuLine.FontWeight = FontWeights.SemiBold;
-        left.Children.Add(gpuLine);
-        grid.Children.Add(left);
-
-        // Passo a passo à direita
-        var steps = new StackPanel();
-        var stepItems = new[]
-        {
-            ("1", "Baixe o driver novo", "No site oficial da fabricante da sua placa."),
-            ("2", "Escolha o instalador", _cleanInstaller is null ? "O arquivo .exe que você baixou." : Path.GetFileName(_cleanInstaller)),
-            ("3", "Remova e reinstale", "Ponto de restauração, DDU, reinício e instalação."),
-        };
-        foreach (var (number, title, detail) in stepItems)
-        {
-            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-            var badge = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Top };
-            var done = number == "2" && _cleanInstaller != null;
-            badge.SetResourceReference(Border.BackgroundProperty, done ? "SuccessBrush" : "AccentGradientBrush");
-            // Cor do número pelo contraste com o fundo (branco sobre o verde ou o ciano ficava ilegível)
-            var badgeText = new TextBlock { Text = done ? "✓" : number, FontWeight = FontWeights.Bold, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Tag = Translator.SystemDataTag };
-            badgeText.SetResourceReference(TextBlock.ForegroundProperty, done ? "OnSuccessBrush" : "OnPrimaryBrush");
-            badge.Child = badgeText;
-            DockPanel.SetDock(badge, Dock.Left); row.Children.Add(badge);
-            var text = new StackPanel();
-            var t = Label(title, 13); t.FontWeight = FontWeights.SemiBold; t.Margin = new Thickness(0);
-            var d = Label(detail, 11.5, true); d.Margin = new Thickness(0, 1, 0, 0);
-            if (number == "2" && _cleanInstaller != null) d.Tag = Translator.SystemDataTag;
-            text.Children.Add(t); text.Children.Add(d);
-            row.Children.Add(text);
-            steps.Children.Add(row);
-        }
-        Grid.SetColumn(steps, 2);
-        grid.Children.Add(steps);
-
-        var panel = new StackPanel();
-        panel.Children.Add(grid);
-        var actions = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
         var site = IconButton(Glyphs.OpenInNew, "Baixar driver oficial");
         site.Click += (_, _) => OpenUrl(DriverCleanService.DriverPage(vendor));
         var pick = IconButton(Glyphs.Folder, _cleanInstaller is null ? "Escolher instalador" : "Trocar instalador");
@@ -75,6 +29,11 @@ public partial class MainWindow
         };
         var run = IconButton(Glyphs.Play, "Iniciar instalação limpa", primary: _cleanInstaller != null);
         run.IsEnabled = _cleanInstaller != null && vendor != GpuVendor.Unknown;
+        if (!run.IsEnabled)
+        {
+            run.ToolTip = vendor == GpuVendor.Unknown ? "Nenhuma placa de vídeo reconhecida." : "Escolha o instalador no passo 2 primeiro.";
+            ToolTipService.SetShowOnDisabled(run, true);
+        }
         run.Click += async (_, _) =>
         {
             if (Msg($"O driver de vídeo atual será removido e o PC vai reiniciar sozinho. Depois de entrar no Windows, o instalador \"{Path.GetFileName(_cleanInstaller)}\" abre automaticamente.\n\nSalve seus trabalhos e feche os programas. Continuar?",
@@ -87,11 +46,22 @@ public partial class MainWindow
                 await new DriverCleanService(_log).RunCleanInstallAsync(vendor, _cleanInstaller!, progress);
             });
         };
-        actions.Children.Add(site); actions.Children.Add(pick); actions.Children.Add(run);
-        panel.Children.Add(actions);
 
-        var card = Surface(panel);
-        card.SetResourceReference(Border.BackgroundProperty, "HeroBrush");
-        return card;
+        root.Children.Add(OptGroupTitle("Instalação limpa de driver (DDU)",
+            "Remove completamente o driver de vídeo atual com o Display Driver Uninstaller, reinicia e abre o instalador do driver novo assim que você entrar no Windows. Resolve travadas, telas pretas e restos de drivers antigos."));
+        // O reinício acontece sozinho: o aviso vem antes dos passos, não só na confirmação
+        var facts = Responsive(new UniformGrid { Columns = 2 }, 280, 2);
+        facts.Children.Add(OptFact(Glyphs.Warning, "WarningBrush", "O PC reinicia sozinho", "Salve seus trabalhos e feche os programas antes do passo 3."));
+        facts.Children.Add(OptFact(Glyphs.Undo, "TextSecondaryBrush", "Para desfazer", "O app tenta criar um ponto de restauração antes. Se o Windows recusar, a remoção continua."));
+        root.Children.Add(facts);
+
+        var second = OptNumberedRow(2, "Escolha o instalador", _cleanInstaller is null ? "O arquivo .exe que você baixou." : Path.GetFileName(_cleanInstaller), pick);
+        if (_cleanInstaller != null) OptRowTexts(second).Children.OfType<TextBlock>().Last().Tag = Translator.SystemDataTag;
+        root.Children.Add(RowList(new[]
+        {
+            OptNumberedRow(1, "Baixe o driver novo", gpu == default ? "Nenhuma placa de vídeo reconhecida." : $"Placa detectada: {gpu.Name}", site),
+            second,
+            OptNumberedRow(3, "Remova e reinstale", ddu is null ? "Ponto de restauração, DDU, reinício e instalação. O DDU será baixado antes." : "Ponto de restauração, DDU, reinício e instalação.", run),
+        }));
     }
 }

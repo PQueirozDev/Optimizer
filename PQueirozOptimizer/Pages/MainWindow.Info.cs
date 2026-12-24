@@ -383,33 +383,52 @@ public partial class MainWindow
     private void ShowPatchNotes()
     {
         PageTitle.Text = "Novidades"; PageBadge.Visibility = Visibility.Visible; PageBadgeText.Text = "Versão atual " + AppVersion;
-        var root = new StackPanel { MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
-        for (var i = 0; i < PatchNotes.Length; i++)
+        var root = new StackPanel();
+        var (version, date, latest) = PatchNotes[0];
+
+        // A versão mais recente aberta: número e data numa coluna, novidades na outra
+        var open = new Grid();
+        open.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(136) });
+        open.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var number = Text(version, 20, "TextBrush", FontWeights.Medium);
+        number.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont"); number.Tag = Translator.SystemDataTag;
+        var when = Text(date, 13, "MutedBrush"); when.Margin = new Thickness(0, 4, 0, 10);
+        var pill = Pill("Mais recente", "Success"); pill.HorizontalAlignment = HorizontalAlignment.Left;
+        open.Children.Add(new StackPanel { Children = { number, when, pill } });
+        var notes = NotesList(latest); Grid.SetColumn(notes, 1); open.Children.Add(notes);
+        var card = HomeCard(open); card.Padding = new Thickness(AppearanceService.Space(24));
+        root.Children.Add(card);
+
+        // As anteriores fechadas; o texto só é montado quando a versão é aberta
+        var title = GroupTitle("Versões anteriores"); title.Margin = new Thickness(0, AppearanceService.Space(24), 0, AppearanceService.Space(12));
+        root.Children.Add(title);
+        root.Children.Add(RowList(PatchNotes.Skip(1).Select(n => OlderVersion(n.Version, n.Date, n.Notes))));
+        ContentHost.Children.Clear(); ContentHost.Children.Add(ReadingColumn(root, 760));
+    }
+
+    /// <summary>Novidades em lista, com no máximo uns 70 caracteres por linha.</summary>
+    private static StackPanel NotesList(string[] notes)
+    {
+        var list = new StackPanel { MaxWidth = 520, HorizontalAlignment = HorizontalAlignment.Left };
+        foreach (var note in notes)
         {
-            var (version, date, notes) = PatchNotes[i];
-            var content = new StackPanel();
-            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
-            var title = Label(version, 20); title.Margin = new Thickness(0); title.VerticalAlignment = VerticalAlignment.Center;
-            title.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
-            head.Children.Add(title);
-            if (i == 0) { var latest = Pill("Mais recente", "Success"); latest.Margin = new Thickness(12, 0, 0, 0); head.Children.Add(latest); }
-            var when = Label(date, 12, true); when.Margin = new Thickness(12, 0, 0, 0); when.VerticalAlignment = VerticalAlignment.Center;
-            head.Children.Add(when);
-            content.Children.Add(head);
-            foreach (var note in notes)
-            {
-                var row = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
-                var mark = GlyphIcon(Glyphs.Check, 12, i == 0 ? "AccentBrush" : "MutedBrush"); mark.VerticalAlignment = VerticalAlignment.Top; mark.Margin = new Thickness(0, 3, 12, 0);
-                row.Children.Add(mark);
-                var text = Label(note, 13, i != 0); text.Margin = new Thickness(0);
-                row.Children.Add(text);
-                content.Children.Add(row);
-            }
-            var card = Surface(content);
-            if (i == 0) card.SetResourceReference(Border.BorderBrushProperty, "AccentSoftBrush");
-            root.Children.Add(card);
+            var text = Text(note, 13, "TextSecondaryBrush", wrap: true);
+            text.LineHeight = 20; text.Margin = new Thickness(0, 0, 0, 10);
+            list.Children.Add(text);
         }
-        ContentHost.Children.Clear(); ContentHost.Children.Add(root);
+        return list;
+    }
+
+    private static Expander OlderVersion(string version, string date, string[] notes)
+    {
+        var number = Text(version, 14, "TextBrush", FontWeights.Medium); number.Width = 100;
+        number.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont"); number.Tag = Translator.SystemDataTag;
+        var when = Text(date, 13, "MutedBrush"); when.Width = 100;
+        var count = Text(string.Format(Translator.Tr("{0} novidades"), notes.Length), 13, "MutedBrush");
+        var row = new Expander { Header = new StackPanel { Orientation = Orientation.Horizontal, Children = { number, when, count } }, Padding = new Thickness(0, 8, 0, 8) };
+        System.Windows.Automation.AutomationProperties.SetName(row, version);
+        row.Expanded += (_, _) => row.Content ??= NotesList(notes);
+        return row;
     }
 
     private void ShowBios()
@@ -417,9 +436,8 @@ public partial class MainWindow
         PageTitle.Text = "Editor de BIOS"; PageBadge.Visibility = Visibility.Collapsed;
         var root = new StackPanel();
 
-        var hero = new DockPanel();
-        var open = IconButton(Glyphs.Refresh, "Reiniciar na BIOS/UEFI", primary: true);
-        open.VerticalAlignment = VerticalAlignment.Center; open.Margin = new Thickness(16, 0, 0, 0);
+        // O botão principal desta página fica no editor (marcar os grupos); reiniciar é um caminho à parte
+        var open = IconButton(Glyphs.Refresh, "Reiniciar na BIOS/UEFI");
         open.Click += (_, _) =>
         {
             var answer = Msg(
@@ -434,40 +452,20 @@ public partial class MainWindow
             }
             catch (Exception ex) { Msg("Não foi possível reiniciar na BIOS: " + ex.Message, "BIOS / UEFI", MessageBoxButton.OK, MessageBoxImage.Warning); }
         };
-        DockPanel.SetDock(open, Dock.Right); hero.Children.Add(open);
-        var chip = IconChip(Glyphs.Chip, "Accent", 52); DockPanel.SetDock(chip, Dock.Left); hero.Children.Add(chip);
-        var heroText = new StackPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var ht = Label("Assistente seguro de BIOS", 20); ht.Margin = new Thickness(0, 0, 0, 4);
-        heroText.Children.Add(ht);
-        var hs = Label("Ajuste a BIOS pelo Windows com o editor abaixo (SCEWIN) ou reinicie direto na BIOS para fazer à mão. Os ajustes que costumam trazer ganho real estão listados no fim da página.", 12.5, true); hs.Margin = new Thickness(0);
-        heroText.Children.Add(hs);
-        hero.Children.Add(heroText);
-        var heroCard = Surface(hero); heroCard.SetResourceReference(Border.BackgroundProperty, "HeroBrush");
-        root.Children.Add(heroCard);
-        root.Children.Add(BiosEditorCard());
+        root.Children.Add(HomeCard(ActionRow(Glyphs.Chip, "Assistente seguro de BIOS",
+            "Ajuste a BIOS pelo Windows com o editor abaixo (SCEWIN) ou reinicie direto na BIOS para fazer à mão. Os ajustes que costumam trazer ganho real estão listados no fim da página.", open), "HeroBrush"));
+        var editor = BiosEditorCard(); editor.Margin = new Thickness(0, AppearanceService.Space(12), 0, 0);
+        root.Children.Add(editor);
 
-        var tips = new[]
+        var tips = GroupTitle("O que costuma trazer ganho real"); tips.Margin = new Thickness(0, AppearanceService.Space(24), 0, AppearanceService.Space(12));
+        root.Children.Add(tips);
+        root.Children.Add(RowList(new UIElement[]
         {
-            (Glyphs.Memory, "Info", "XMP / EXPO", "Faz a memória rodar na velocidade anunciada. Costuma dar o maior ganho em jogos."),
-            (Glyphs.Monitor, "Accent", "Resizable BAR", "Permite à placa de vídeo acessar toda a VRAM de uma vez. Exige CSM desativado."),
-            (Glyphs.Speed, "Success", "Modo de energia", "Mantenha C-States habilitados em notebooks; em desktops, o perfil padrão da placa já é bom."),
-            (Glyphs.Shield, "Warning", "Atualização de BIOS", "Use apenas o atualizador oficial da fabricante e nunca desligue o PC durante o processo."),
-        };
-        var grid = Responsive(new UniformGrid { Columns = 2, Margin = new Thickness(0, 0, -14, 0) }, 360, 2);
-        foreach (var (glyph, tone, title, text) in tips)
-        {
-            var body = new DockPanel();
-            var c = IconChip(glyph, tone, 40); c.VerticalAlignment = VerticalAlignment.Top; DockPanel.SetDock(c, Dock.Left); body.Children.Add(c);
-            var t = new StackPanel { Margin = new Thickness(14, 0, 0, 0) };
-            var tt = Label(title, 14); tt.FontWeight = FontWeights.SemiBold; tt.Margin = new Thickness(0, 0, 0, 4);
-            t.Children.Add(tt);
-            var td = Label(text, 12, true); td.Margin = new Thickness(0);
-            t.Children.Add(td);
-            body.Children.Add(t);
-            var card = Surface(body); card.Margin = new Thickness(0, 0, 14, 14);
-            grid.Children.Add(card);
-        }
-        root.Children.Add(grid);
+            BenchRow(Glyphs.Memory, "XMP / EXPO", "Faz a memória rodar na velocidade anunciada. Costuma dar o maior ganho em jogos."),
+            BenchRow(Glyphs.Monitor, "Resizable BAR", "Permite à placa de vídeo acessar toda a VRAM de uma vez. Exige CSM desativado."),
+            BenchRow(Glyphs.Speed, "Modo de energia", "Mantenha C-States habilitados em notebooks; em desktops, o perfil padrão da placa já é bom."),
+            BenchRow(Glyphs.Shield, "Atualização de BIOS", "Use apenas o atualizador oficial da fabricante e nunca desligue o PC durante o processo."),
+        }));
         ContentHost.Children.Clear(); ContentHost.Children.Add(root);
     }
 
@@ -478,59 +476,53 @@ public partial class MainWindow
     {
         PageTitle.Text = _loc.T("Sobre", "About");
         PageBadge.Visibility = Visibility.Collapsed;
-        var root = new StackPanel { MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
+        var root = new StackPanel();
 
         var hero = new DockPanel();
-        var logo = new Border { Width = 72, Height = 72, CornerRadius = new CornerRadius(12), VerticalAlignment = VerticalAlignment.Top };
+        var logo = new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(12), VerticalAlignment = VerticalAlignment.Top };
         // O logo já tem o próprio bloco arredondado; o fundo de destaque só aparece se a imagem não carregar
-        try { logo.Child = new Image { Source = new BitmapImage(new Uri("pack://application:,,,/Qrztweaks;component/Assets/app.png")), Width = 72, Height = 72 }; }
-        catch (Exception ex) when (ex is System.IO.IOException or UriFormatException) { logo.SetResourceReference(Border.BackgroundProperty, "AccentGradientBrush"); logo.Child = GlyphIcon(Glyphs.Lightning, 30, "OnAccentBrush"); }
+        try { logo.Child = new Image { Source = new BitmapImage(new Uri("pack://application:,,,/Qrztweaks;component/Assets/app.png")), Width = 56, Height = 56 }; }
+        catch (Exception ex) when (ex is System.IO.IOException or UriFormatException) { logo.SetResourceReference(Border.BackgroundProperty, "CardInsetBrush"); logo.Child = GlyphIcon(Glyphs.Lightning, 24, "AccentBrush"); }
         DockPanel.SetDock(logo, Dock.Left); hero.Children.Add(logo);
-        var heroText = new StackPanel { Margin = new Thickness(22, 0, 0, 0) };
-        var name = new TextBlock { Text = "Qrztweaks", FontSize = 24, FontWeight = FontWeights.Bold };
-        name.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
+        var heroText = new StackPanel { Margin = new Thickness(20, 0, 0, 0), MaxWidth = 560, HorizontalAlignment = HorizontalAlignment.Left };
+        var name = Text("Qrztweaks", 24, "TextBrush", FontWeights.SemiBold); name.Tag = Translator.SystemDataTag;
         heroText.Children.Add(name);
-        var badges = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 12) };
-        badges.Children.Add(Pill(AppVersion, "Accent"));
-        var dev = Pill(_loc.T("Desenvolvido por Pedro Queiroz", "Developed by Pedro Queiroz"), "Info"); dev.Margin = new Thickness(8, 0, 0, 0);
-        badges.Children.Add(dev);
-        heroText.Children.Add(badges);
-        var desc = Label(_loc.T(
-            "Otimização, manutenção e gerenciamento do Windows em um só lugar — com revisão de cada ajuste antes de aplicar, backup automático e reversão com um clique.",
-            "Windows optimization, maintenance and management in one place — every change is reviewed before applying, with automatic backup and one-click restore."), 13.5, true);
-        desc.LineHeight = 21; desc.Margin = new Thickness(0);
+        var line = Text(AppVersion + " · " + _loc.T("Desenvolvido por Pedro Queiroz", "Developed by Pedro Queiroz"), 13, "MutedBrush", wrap: true);
+        line.Tag = Translator.SystemDataTag; line.Margin = new Thickness(0, 2, 0, 12);
+        heroText.Children.Add(line);
+        var desc = Text(_loc.T(
+            "Otimização, manutenção e gerenciamento do Windows em um só lugar, com revisão de cada ajuste antes de aplicar, backup automático e reversão com um clique.",
+            "Windows optimization, maintenance and management in one place: every change is reviewed before applying, with automatic backup and one-click restore."), 13, "TextSecondaryBrush", wrap: true);
+        desc.LineHeight = 20; desc.Tag = Translator.SystemDataTag;
         heroText.Children.Add(desc);
         hero.Children.Add(heroText);
-        var heroCard = Surface(hero); heroCard.Padding = new Thickness(28); heroCard.SetResourceReference(Border.BackgroundProperty, "HeroBrush");
+        var heroCard = HomeCard(hero, "HeroBrush"); heroCard.Padding = new Thickness(AppearanceService.Space(24));
         root.Children.Add(heroCard);
 
-        var grid = Responsive(new UniformGrid { Columns = 3, Margin = new Thickness(0, 0, -14, 0) }, 260, 3);
-        grid.Children.Add(Card(_loc.T("SEGURANÇA", "SAFETY"), _loc.T("Ponto de restauração e backup antes de cada ajuste", "Restore point and backup before every change"), Glyphs.Shield, "SuccessBrush"));
-        grid.Children.Add(Card(_loc.T("TRANSPARÊNCIA", "TRANSPARENCY"), _loc.T("Você escolhe item por item o que aplicar", "You choose exactly what to apply"), Glyphs.Check, "AccentBrush"));
-        grid.Children.Add(Card(_loc.T("ATUALIZAÇÕES", "UPDATES"), _loc.T("Instalador verificado por SHA256", "SHA256-verified installer"), Glyphs.Download, "InfoBrush"));
-        root.Children.Add(grid);
+        var facts = RowList(new UIElement[]
+        {
+            BenchRow(Glyphs.Shield, _loc.T("Segurança", "Safety"), _loc.T("Ponto de restauração e backup antes de cada ajuste", "Restore point and backup before every change")),
+            BenchRow(Glyphs.Check, _loc.T("Transparência", "Transparency"), _loc.T("Você escolhe item por item o que aplicar", "You choose exactly what to apply")),
+            BenchRow(Glyphs.Download, _loc.T("Atualizações", "Updates"), _loc.T("Instalador verificado por SHA256", "SHA256-verified installer")),
+        });
+        facts.Margin = new Thickness(0, AppearanceService.Space(12), 0, 0);
+        root.Children.Add(facts);
 
-        var promo = new DockPanel();
-        var promoBtn = IconButton(Glyphs.ChevronRight, _loc.T("Visitar site", "Visit website"), primary: true);
-        promoBtn.VerticalAlignment = VerticalAlignment.Center; promoBtn.Margin = new Thickness(16, 0, 0, 0);
-        promoBtn.Click += (_, _) => OpenAuthorSite();
-        DockPanel.SetDock(promoBtn, Dock.Right); promo.Children.Add(promoBtn);
-        var promoText = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var pt = Label(_loc.T("Precisa de um serviço ou automação?", "Need a service or automation?"), 15); pt.FontWeight = FontWeights.SemiBold; pt.Margin = new Thickness(0, 0, 0, 3);
-        promoText.Children.Add(pt);
-        var ps = Label(AuthorSiteUrl, 12.5); ps.Margin = new Thickness(0); ps.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
-        promoText.Children.Add(ps);
-        promo.Children.Add(promoText);
-        root.Children.Add(Surface(promo));
+        var site = IconButton(Glyphs.OpenInNew, _loc.T("Visitar site", "Visit website"));
+        site.Click += (_, _) => OpenAuthorSite();
+        var service = HomeCard(BenchRow(null, _loc.T("Precisa de um serviço ou automação?", "Need a service or automation?"), AuthorSiteUrl, site));
+        service.Padding = new Thickness(AppearanceService.Space(20), AppearanceService.Space(4), AppearanceService.Space(20), AppearanceService.Space(4));
+        service.Margin = new Thickness(0, AppearanceService.Space(12), 0, 0);
+        root.Children.Add(service);
 
-        var disclaimer = Label(_loc.T(
+        var disclaimer = Text(_loc.T(
             "Remoções de arquivos e aplicativos não são desfeitas pelo backup de configurações; consulte os detalhes antes de aplicar.",
-            "File and app removals cannot be undone by the configuration backup; review the details before applying."), 12, true);
-        disclaimer.Margin = new Thickness(4, 0, 0, 0);
+            "File and app removals cannot be undone by the configuration backup; review the details before applying."), 13, "MutedBrush", wrap: true);
+        disclaimer.Margin = new Thickness(0, AppearanceService.Space(12), 0, 0);
         root.Children.Add(disclaimer);
 
         ContentHost.Children.Clear();
-        ContentHost.Children.Add(root);
+        ContentHost.Children.Add(ReadingColumn(root, 760));
     }
 
     private void OpenAuthorSite() => OpenUrl(AuthorSiteUrl);

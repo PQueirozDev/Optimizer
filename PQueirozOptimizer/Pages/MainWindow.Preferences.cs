@@ -11,21 +11,10 @@ namespace PQueirozOptimizer;
 /// </summary>
 public partial class MainWindow
 {
-    private Border PreferencesSection()
+    /// <summary>Frequência do monitor ao vivo.</summary>
+    private Grid MonitorIntervalRow()
     {
-        var panel = new StackPanel();
-        panel.Children.Add(SectionHeader("Preferências", "Monitoramento, avisos e uma cópia das suas preferências para outro PC ou para depois de reinstalar."));
-
-        if (_configService.LastLoadError is { } loadError)
-        {
-            var warning = Label("As preferências salvas não puderam ser lidas na abertura: " + loadError, 12.5);
-            warning.SetResourceReference(TextBlock.ForegroundProperty, "WarningBrush");
-            warning.Margin = new Thickness(0, 0, 0, 12);
-            panel.Children.Add(warning);
-        }
-
-        // Frequência do monitor ao vivo
-        var interval = new ComboBox { Width = 170, Height = 34 };
+        var interval = new ComboBox { Width = 190 };
         foreach (var seconds in HardwareMonitorService.AllowedIntervals)
             interval.Items.Add(new ComboBoxItem { Content = Tr(seconds switch { 1 => "A cada 1 s (padrão)", 2 => "A cada 2 s", _ => "A cada 5 s (economia)" }), Tag = seconds });
         interval.SelectedIndex = Math.Max(0, Array.IndexOf(HardwareMonitorService.AllowedIntervals, HardwareMonitorService.Shared.IntervalSeconds));
@@ -33,40 +22,24 @@ public partial class MainWindow
         {
             if (interval.SelectedItem is not ComboBoxItem { Tag: int seconds }) return;
             HardwareMonitorService.Shared.IntervalSeconds = seconds;
-            try { _configService.SaveMonitorInterval(seconds); }
-            catch (IOException ex) { ShowToast("Preferências", ex.Message, "Warning"); }
+            SavePreference(() => _configService.SaveMonitorInterval(seconds));
         };
-        panel.Children.Add(SettingRow("Atualização do monitor ao vivo", "Com que frequência CPU, GPU, memória e rede são lidas. Intervalos maiores usam menos CPU. O monitor já para sozinho com a janela minimizada.", interval));
+        return SettingRow("Atualização do monitor ao vivo", "Com que frequência CPU, GPU, memória e rede são lidas. Intervalos maiores usam menos CPU. O monitor já para sozinho com a janela minimizada.", interval);
+    }
 
-        // Avisos de sucesso
-        var toasts = new CheckBox { IsChecked = _configService.Config.SuccessNotifications, Content = "" };
-        toasts.SetResourceReference(StyleProperty, "SwitchCheckBox");
-        void SaveToasts(bool enabled)
+    private Grid SuccessNoticesRow() => SettingRow("Avisos de sucesso", "Mostra um aviso no canto da tela quando uma ação termina bem. Erros e alertas aparecem sempre.",
+        Switch(_configService.Config.SuccessNotifications, on => SavePreference(() => _configService.SaveSuccessNotifications(on))));
+
+    private Grid OnlineArtRow() => SettingRow("Capas dos jogos pela internet", "Baixa as capas da Biblioteca e do Modo Jogo da Steam e da Epic, o que envia a elas o número de cada jogo. Desligado, aparecem só as capas já baixadas e os ícones dos jogos.",
+        Switch(_configService.Config.OnlineGameArt, on =>
         {
-            try { _configService.SaveSuccessNotifications(enabled); }
-            catch (IOException ex) { ShowToast("Preferências", ex.Message, "Warning"); }
-        }
-        toasts.Checked += (_, _) => SaveToasts(true);
-        toasts.Unchecked += (_, _) => SaveToasts(false);
-        panel.Children.Add(SettingRow("Avisos de sucesso", "Mostra um aviso no canto da tela quando uma ação termina bem. Erros e alertas aparecem sempre.", toasts));
+            GameArtService.OnlineAllowed = on;
+            SavePreference(() => _configService.SaveOnlineGameArt(on));
+        }));
 
-        // Capas dos jogos pela internet
-        var art = new CheckBox { IsChecked = _configService.Config.OnlineGameArt, Content = "" };
-        art.SetResourceReference(StyleProperty, "SwitchCheckBox");
-        void SaveArt(bool enabled)
-        {
-            GameArtService.OnlineAllowed = enabled;
-            try { _configService.SaveOnlineGameArt(enabled); }
-            catch (IOException ex) { ShowToast("Preferências", ex.Message, "Warning"); }
-        }
-        art.Checked += (_, _) => SaveArt(true);
-        art.Unchecked += (_, _) => SaveArt(false);
-        panel.Children.Add(SettingRow("Capas dos jogos pela internet", "Baixa as capas da Biblioteca e do Modo Jogo da Steam e da Epic, o que envia a elas o número de cada jogo. Desligado, aparecem só as capas já baixadas e os ícones dos jogos.", art));
-
-        // Exportar e importar
-        var actions = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
-        var export = IconButton(Glyphs.Download, "Exportar preferências");
-        export.Margin = new Thickness(0, 0, 8, 8);
+    private Grid PreferencesBackupRow()
+    {
+        var export = new Button { Content = "Exportar", Margin = new Thickness(0, 0, 8, 0) };
         export.Click += (_, _) =>
         {
             var dialog = new Microsoft.Win32.SaveFileDialog { FileName = "qrztweaks-preferencias.json", Filter = "JSON (*.json)|*.json" };
@@ -74,8 +47,7 @@ public partial class MainWindow
             try { _configService.ExportTo(dialog.FileName); ShowToast("Preferências", "Preferências exportadas.", "Success"); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { ShowToast("Preferências", ex.Message, "Danger"); }
         };
-        var import = IconButton(Glyphs.Folder, "Importar preferências");
-        import.Margin = new Thickness(0, 0, 8, 8);
+        var import = new Button { Content = "Importar", Margin = new Thickness(0) };
         import.Click += (_, _) =>
         {
             var dialog = new Microsoft.Win32.OpenFileDialog { Filter = "JSON (*.json)|*.json" };
@@ -98,10 +70,7 @@ public partial class MainWindow
                 ShowToast("Importar preferências", ex.Message, "Danger");
             }
         };
-        actions.Children.Add(export); actions.Children.Add(import);
-        panel.Children.Add(actions);
-        var card = Surface(panel);
-        card.Margin = new Thickness(0, 0, 0, 24);
-        return card;
+        return SettingRow("Cópia das preferências", "Leva aparência, modos, tutoriais e monitor para outro PC ou para depois de reinstalar. Nenhuma otimização é aplicada.",
+            new StackPanel { Orientation = Orientation.Horizontal, Children = { export, import } });
     }
 }
