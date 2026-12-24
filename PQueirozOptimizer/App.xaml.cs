@@ -189,5 +189,15 @@ public partial class App : Application
         Services.StartupProfiler.Mark("window-created");
         ShutdownMode = ShutdownMode.OnMainWindowClose;
         MainWindow.Show();
+        if (Services.StartupProfiler.Enabled) return; // a medição de abertura não liga nada
+        _ = Services.TurboSession.RecoverAsync(Log);
+        OverlayController.Attach();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        OverlayController.Shutdown();
+        Services.TurboSession.Shutdown();
+        base.OnExit(e);
     }
 }

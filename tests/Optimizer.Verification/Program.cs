@@ -609,7 +609,9 @@ internal static class Program
             if (args.Contains("--switches")) return Switches();
             if (args.Contains("--videoshots")) return Media.VideoShots(root);
             if (args.Contains("--ui")) return UiShots.Run(root, args);
+            if (args.Contains("--v4-system")) { V4SystemTests.Run(Path.Combine(root, "v4-system")); return 0; }
             RecoveryTests.Run();
+            V4SystemTests.Run(Path.Combine(root, "v4-system"));
             SafetyTests.Run(Path.Combine(root, "safety"));
             V2Tests.Run(Path.Combine(root, "v2"));
             HardeningTests.Run(Path.Combine(root, "hardening"));
@@ -792,11 +794,17 @@ internal static class Program
                 foreach (var page in new[] { "resources", "gaming", "network", "services", "bios" })
                     if (typeof(MainWindow).GetMethod("PageTutorial", flags)!.Invoke(window, new object[] { page }) is System.Collections.IList pageSteps) WalkTutorial("pagina-" + page, page, pageSteps);
                 PrepareBiosAdvisor(window);
-                foreach (var page in new[] { "dashboard", "mypc", "optimization", "startup", "drivers", "tools", "gaming", "network", "restore", "resources", "fixes", "services", "apps", "history", "settings", "about", "patchnotes", "bios", "biosadvisor", "smart", "perflab", "profiles", "diagnostics", "health", "devices", "stress", "library", "overlay" })
+                foreach (var page in new[] { "dashboard", "mypc", "optimization", "startup", "drivers", "tools", "gaming", "network", "restore", "resources", "fixes", "services", "apps", "history", "settings", "about", "patchnotes", "bios", "biosadvisor", "smart", "perflab", "profiles", "diagnostics", "health", "devices", "stress", "library", "overlay", "turbo" })
                 {
                     typeof(MainWindow).GetMethod("NavigateTo", flags)!.Invoke(window, new object[] { page });
-                    Wait(page is "dashboard" or "mypc" ? 4000 : page == "startup" ? 8000 : 600);
+                    Wait(page is "dashboard" or "mypc" or "turbo" ? 7000 : page == "startup" ? 8000 : 600);
                     Collect(window); Snap("en-" + page);
+                }
+                foreach (var tab in Enumerable.Range(0, 6))
+                {
+                    typeof(MainWindow).GetField("_overlayTab", flags)!.SetValue(window, tab);
+                    typeof(MainWindow).GetMethod("NavigateTo", flags)!.Invoke(window, new object[] { "overlay" });
+                    Wait(300); Collect(window); Snap("en-overlay-" + tab);
                 }
                 // 2.0: análise real da Otimização inteligente (lê o PC, não aplica nada) e as abas do Laboratório de desempenho
                 typeof(MainWindow).GetMethod("NavigateTo", flags)!.Invoke(window, new object[] { "smart" });
@@ -1037,12 +1045,25 @@ internal static class Program
                     Render(page + "-dark", 1320, 860);
                 }
                 // Páginas de hardware: leem WMI, log e lojas em segundo plano; espera a leitura terminar antes da captura
-                foreach (var page in new[] { "health", "devices", "stress", "library", "overlay" })
+                foreach (var page in new[] { "health", "devices", "stress", "library", "overlay", "turbo" })
                 {
                     typeof(MainWindow).GetMethod("NavigateTo", flags)!.Invoke(window, new object[] { page });
-                    Pump(Task.Delay(page is "health" or "devices" or "library" ? 6000 : 400));
-                    Render(page + "-dark", 1320, 860);
+                    Pump(Task.Delay(page is "health" or "devices" or "library" or "turbo" ? 6000 : 400));
+                    Render(page + "-dark", 1320, page == "turbo" ? 2400 : 860);
                 }
+                foreach (var tab in Enumerable.Range(0, 6))
+                {
+                    typeof(MainWindow).GetField("_overlayTab", flags)!.SetValue(window, tab);
+                    typeof(MainWindow).GetMethod("NavigateTo", flags)!.Invoke(window, new object[] { "overlay" });
+                    Pump(Task.Delay(300));
+                    Render($"overlay-{tab}-dark", 1320, tab is 1 or 2 ? 1900 : 1300);
+                }
+                // Cartão do Turbo ligado, com uma sessão de exemplo
+                typeof(MainWindow).GetMethod("NavigateTo", flags)!.Invoke(window, new object[] { "turbo" });
+                Pump(Task.Delay(400));
+                ((System.Windows.Controls.Panel)window.FindName("ContentHost")).Children.Clear();
+                ((System.Windows.Controls.Panel)window.FindName("ContentHost")).Children.Add((UIElement)typeof(MainWindow).GetMethod("TurboActiveCard", flags)!.Invoke(window, new object[] { V4SystemTests.SampleJournal() })!);
+                Render("turbo-exemplo-ligado-dark", 1320, 860);
                 typeof(MainWindow).GetField("_servicesTab", flags)!.SetValue(window, 1);
                 typeof(MainWindow).GetMethod("NavigateTo", flags)!.Invoke(window, new object[] { "services" });
                 Render("services-status-dark", 1320, 860);

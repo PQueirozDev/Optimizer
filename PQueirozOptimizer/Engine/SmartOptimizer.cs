@@ -14,6 +14,8 @@ public sealed record MachineSummary(
 {
     /// <summary>Tipo do disco do Windows ("SSD", "HDD"); null quando o Windows não informa.</summary>
     public string? SystemDiskType { get; init; }
+    /// <summary>O Modo Turbo está ligado e vai devolver o plano de energia ao terminar.</summary>
+    public bool TurboActive { get; init; }
 }
 
 /// <summary>Avaliação de um ajuste: estado lido e se entra pré-selecionado para o objetivo.</summary>
@@ -67,6 +69,8 @@ public static class SmartOptimizer
         var list = new List<ConflictNotice>();
         if (m.GameModeSessionActive)
             list.Add(new("Modo Jogo ativo", "O Modo Jogo temporário está ligado e controla o plano de energia e os serviços pausados. Desative-o antes de aplicar ajustes de energia.", new[] { "power.qrz" }, false));
+        if (m.TurboActive)
+            list.Add(new("Modo Turbo ligado", "O Turbo vai devolver o plano de energia e os serviços ao ser desligado. Desligue-o antes de aplicar ajustes de energia.", new[] { "power.qrz" }, false));
         if (m.DualCcdX3d)
             list.Add(new("Ryzen X3D com dois CCDs", "O Windows usa a Game Bar e o plano Equilibrado para levar o jogo ao CCD com 3D V-Cache. Esses ajustes ficam bloqueados neste PC.", new[] { "power.qrz", "game.dvr" }, false));
         if (m.WslInstalled || m.DockerInstalled || m.HyperVInstalled || m.HypervisorPresent)
@@ -94,6 +98,8 @@ public static class SmartOptimizer
                 new[] { "privacy.policies", "privacy.diagrequired" }, true));
         if (machine.GameModeSessionActive && selected.Contains("power.qrz"))
             list.Add(new("Plano de energia com Modo Jogo ativo", "O Modo Jogo vai restaurar o plano anterior ao ser desligado e desfaria a troca. Desative o Modo Jogo antes.", new[] { "power.qrz" }, true));
+        if (machine.TurboActive && selected.Contains("power.qrz"))
+            list.Add(new("Plano de energia com o Turbo ligado", "O Turbo vai devolver o plano anterior ao ser desligado e desfaria a troca. Desligue o Turbo antes.", new[] { "power.qrz" }, true));
         if (selected.Contains("power.hibernate") && machine.IsLaptop)
             list.Add(new("Hibernação em notebook", "Notebooks usam a hibernação quando a bateria acaba.", new[] { "power.hibernate" }, true));
         return list;
@@ -204,7 +210,7 @@ public static class MachineReader
             hw.Cpu.Name.Length > 0 ? hw.Cpu.Name : snapshot.Processor, gpu?.Name ?? snapshot.Graphics, gpu?.DriverVersion ?? "", snapshot.MemoryGb,
             $"{snapshot.FreeSpace} livres de {snapshot.Storage}", board.Length > 0 ? board : "Não informado", snapshot.OperatingSystem, SystemConditions.WindowsBuild,
             planName, hw.IsLaptop || !SystemConditions.IsDesktop, hw.Cpu.HypervisorPresent, wsl, docker, ServiceExists("vmms"),
-            GamingService.ActiveSession() is not null, SmartOptimizer.IsDualCcdX3d(hw.Cpu.Name)) { SystemDiskType = DiagnosticsCollector.SystemDiskType() };
+            GamingService.ActiveSession() is not null, SmartOptimizer.IsDualCcdX3d(hw.Cpu.Name)) { SystemDiskType = DiagnosticsCollector.SystemDiskType(), TurboActive = TurboService.IsActive };
     }
 
     private static bool ServiceExists(string name)
