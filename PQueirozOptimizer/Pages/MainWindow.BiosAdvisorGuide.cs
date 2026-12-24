@@ -38,7 +38,7 @@ public partial class MainWindow
         DockPanel.SetDock(close, Dock.Right); head.Children.Add(close);
         var chip = IconChip(Glyphs.Chip, rec.Risk == Level.High ? "Danger" : "Accent", 46); DockPanel.SetDock(chip, Dock.Left); head.Children.Add(chip);
         var titles = new StackPanel { Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var iface = new TextBlock { Text = guide?.Interface ?? "BIOS / UEFI", FontSize = 11, FontWeight = FontWeights.Bold, Tag = Translator.SystemDataTag };
+        var iface = new TextBlock { Text = guide?.Interface ?? "BIOS / UEFI", FontSize = 12, FontWeight = FontWeights.Bold, Tag = Translator.SystemDataTag };
         iface.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
         titles.Children.Add(iface);
         var title = Label(L(rec.Name), 18); title.Margin = new Thickness(0, 2, 0, 0);
@@ -97,7 +97,7 @@ public partial class MainWindow
         if (rec.BiosValue is { } read)
         {
             var exact = new TextBlock { Text = T($"Nesta BIOS a opção se chama \"{read.Question}\" e está em \"{read.Value}\". Opções: {string.Join(" · ", read.Options)}.",
-                $"In this BIOS the option is called \"{read.Question}\" and is set to \"{read.Value}\". Options: {string.Join(" · ", read.Options)}."), FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Tag = Translator.SystemDataTag };
+                $"In this BIOS the option is called \"{read.Question}\" and is set to \"{read.Value}\". Options: {string.Join(" · ", read.Options)}."), FontSize = 13, TextWrapping = TextWrapping.Wrap, Tag = Translator.SystemDataTag };
             exact.SetResourceReference(TextBlock.ForegroundProperty, "SuccessBrush");
             var box = new Border { Child = exact, Padding = new Thickness(14, 10, 14, 10), CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 12, 0, 0) };
             box.SetResourceReference(Border.BackgroundProperty, "SuccessSoftBrush");
@@ -125,16 +125,16 @@ public partial class MainWindow
 
     private TextBlock SectionLabel(string text)
     {
-        var t = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 18, 0, 8) };
+        var t = new TextBlock { Text = text, FontSize = 12, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 18, 0, 8) };
         t.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         return t;
     }
 
     private Border StepRow(string text, bool last)
     {
-        var t = new TextBlock { Text = text, FontSize = 12.5, FontWeight = last ? FontWeights.Bold : FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Tag = last ? null : Translator.SystemDataTag };
+        var t = new TextBlock { Text = text, FontSize = 13, FontWeight = last ? FontWeights.Bold : FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Tag = last ? null : Translator.SystemDataTag };
         t.SetResourceReference(TextBlock.ForegroundProperty, last ? "OnPrimaryBrush" : "TextBrush");
-        var b = new Border { Child = t, Padding = new Thickness(12, 7, 12, 7), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left };
+        var b = new Border { Child = t, Padding = new Thickness(12, 7, 12, 7), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left };
         if (last) b.SetResourceReference(Border.BackgroundProperty, "PrimaryFillBrush");
         else b.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
         b.SetResourceReference(Border.BorderBrushProperty, last ? "PrimaryFillBrush" : "BorderSubtleBrush");

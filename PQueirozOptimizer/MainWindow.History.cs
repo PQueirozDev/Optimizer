@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
@@ -74,7 +74,7 @@ public partial class MainWindow
             if (type == "PlanoEnergia") detail = "Plano de energia";
             var pill = Pill((type == "Irreversivel" ? "Não reversível · " : "") + detail, type == "Irreversivel" ? "Warning" : "Accent");
             pill.Margin = new Thickness(0, 0, 6, 6);
-            ((TextBlock)pill.Child).FontSize = 11;
+            ((TextBlock)pill.Child).FontSize = 12;
             pills.Children.Add(pill);
         }
         text.Children.Add(pills);
@@ -212,8 +212,8 @@ public partial class MainWindow
                 <Ellipse x:Name="dot" Width="11" Height="11" Fill="{DynamicResource AccentBrush}" Stroke="{DynamicResource SurfaceBrush}" StrokeThickness="2"
                          HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,3,0,0"/>
                 <StackPanel Grid.Column="1" Margin="8,0,0,14">
-                  <TextBlock Text="{Binding Heading}" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,3"/>
-                  <TextBlock Text="{Binding Message}" FontSize="12.5" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"/>
+                  <TextBlock Text="{Binding Heading}" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,3"/>
+                  <TextBlock Text="{Binding Message}" FontSize="13" Foreground="{DynamicResource TextBrush}" TextWrapping="Wrap"/>
                 </StackPanel>
               </Grid>
               <DataTemplate.Triggers>

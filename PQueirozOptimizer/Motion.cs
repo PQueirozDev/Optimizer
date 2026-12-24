@@ -25,7 +25,10 @@ public static class Motion
     public static void SetKind(DependencyObject d, string? value) => d.SetValue(KindProperty, value);
 
     private static bool Animate(FrameworkElement element) => element.IsLoaded && Services.AppearanceService.AnimationsEnabled;
-    private static IEasingFunction EaseOut => new CubicEase { EasingMode = EasingMode.EaseOut };
+    /// <summary>Curva única do app: QuinticEase de saída é a cubic-bezier(0.22, 1, 0.36, 1) do sistema de design.</summary>
+    public static readonly IEasingFunction Ease = Frozen(new QuinticEase { EasingMode = EasingMode.EaseOut });
+    private static IEasingFunction EaseOut => Ease;
+    private static T Frozen<T>(T freezable) where T : Freezable { freezable.Freeze(); return freezable; }
 
     private static void OnKindChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
@@ -103,8 +106,8 @@ public static class Motion
         var target = on ? distance : 0;
         if (animate && Math.Abs(move.X - target) > 0.5)
         {
-            // Desliza com um leve quique no fim e "estica" no meio do caminho
-            To(move, TranslateTransform.XProperty, target, 200, true, new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.25 });
+            // Desliza e "estica" no meio do caminho
+            To(move, TranslateTransform.XProperty, target, 200, true);
             var stretch = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(200) };
             stretch.KeyFrames.Add(new EasingDoubleKeyFrame(1.22, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(80)), EaseOut));
             stretch.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(200)), EaseOut));
@@ -131,8 +134,7 @@ public static class Motion
     {
         if (!toggle.IsEnabled || Part<FrameworkElement>(toggle, "knob") is not { } knob) return;
         var (_, scale) = KnobTransforms(knob);
-        To(scale, ScaleTransform.ScaleYProperty, pressed ? 0.85 : 1, pressed ? 80 : 180, Animate(toggle),
-            pressed ? null : new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.5 });
+        To(scale, ScaleTransform.ScaleYProperty, pressed ? 0.85 : 1, pressed ? 80 : 240, Animate(toggle));
     }
 
     private static void SyncCheck(ToggleButton toggle, bool on, bool animate)
@@ -152,7 +154,7 @@ public static class Motion
         if (animate && on)
         {
             check.BeginAnimation(Shape.StrokeDashOffsetProperty, new DoubleAnimation(length, 0, TimeSpan.FromMilliseconds(200)) { EasingFunction = EaseOut });
-            var bounce = new DoubleAnimation(0.7, 1, TimeSpan.FromMilliseconds(220)) { EasingFunction = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.45 } };
+            var bounce = new DoubleAnimation(0.7, 1, TimeSpan.FromMilliseconds(220)) { EasingFunction = EaseOut };
             pop.BeginAnimation(ScaleTransform.ScaleXProperty, bounce); pop.BeginAnimation(ScaleTransform.ScaleYProperty, bounce);
         }
         else
@@ -183,10 +185,9 @@ public static class Motion
             root.RenderTransformOrigin = new Point(0.5, 0.5);
             root.RenderTransform = scale;
         }
-        // Afunda rápido ao pressionar e volta com um pequeno "salto"
-        var ease = pressed ? null : new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.4 };
-        To(scale, ScaleTransform.ScaleXProperty, pressed ? 0.97 : 1, pressed ? 80 : 180, Animate(button), ease);
-        To(scale, ScaleTransform.ScaleYProperty, pressed ? 0.97 : 1, pressed ? 80 : 180, Animate(button), ease);
+        // Afunda rápido ao pressionar e volta sem quique
+        To(scale, ScaleTransform.ScaleXProperty, pressed ? 0.98 : 1, pressed ? 80 : 240, Animate(button));
+        To(scale, ScaleTransform.ScaleYProperty, pressed ? 0.98 : 1, pressed ? 80 : 240, Animate(button));
         Hover(button, pressed);
     }
 }

@@ -137,7 +137,7 @@ public sealed class CompactMonitorWindow : Window
 
     private static TextBlock Small()
     {
-        var t = new TextBlock { FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
+        var t = new TextBlock { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
         t.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         return t;
     }

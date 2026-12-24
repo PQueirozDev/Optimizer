@@ -44,7 +44,7 @@ public partial class MainWindow
         }
         // Filtros: busca e lojas (chips)
         var bar = new DockPanel { Margin = new Thickness(0, 0, 0, AppearanceService.Space(16)) };
-        var search = new TextBox { Width = 260, Height = 34, Padding = new Thickness(12, 7, 12, 7), FontSize = 12.5, Text = _libraryQuery, ToolTip = L("Buscar jogo", "Search game") };
+        var search = new TextBox { Width = 260, Height = 34, Padding = new Thickness(12, 7, 12, 7), FontSize = 13, Text = _libraryQuery, ToolTip = L("Buscar jogo", "Search game") };
         DockPanel.SetDock(search, Dock.Left); bar.Children.Add(search);
         var chips = new WrapPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         bar.Children.Add(chips);
@@ -60,7 +60,7 @@ public partial class MainWindow
             {
                 var label = store.Length == 0 ? L($"Todos · {count}", $"All · {count}") : $"{(store == "Manual" ? L("Adicionados", "Added") : store)} · {count}";
                 var chip = new Button { Content = label, Padding = new Thickness(13, 5, 13, 5), Margin = new Thickness(0, 0, 6, 6), Tag = Translator.SystemDataTag };
-                QrzUi.SetCornerRadius(chip, new CornerRadius(14));
+                QrzUi.SetCornerRadius(chip, new CornerRadius(12));
                 chip.SetResourceReference(StyleProperty, store == _libraryStore ? "PrimaryButton" : "SecondaryButton");
                 var s = store;
                 chip.Click += (_, _) => { _libraryStore = s; Render(); };

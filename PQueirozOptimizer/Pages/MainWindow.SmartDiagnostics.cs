@@ -27,7 +27,7 @@ public partial class MainWindow
             run.IsEnabled = false;
             results.Children.Clear();
             results.Children.Add(Label("Coletando dados (alguns segundos)...", 13, true));
-            results.Children.Add(new ProgressBar { IsIndeterminate = true, Height = 5 });
+            results.Children.Add(new ProgressBar { IsIndeterminate = true, Height = 8 });
             // O monitor ao vivo precisa estar rodando para haver histórico de uso
             HardwareMonitorService.Shared.Sampled += KeepMonitorAlive;
             try

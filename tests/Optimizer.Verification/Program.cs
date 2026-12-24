@@ -895,6 +895,7 @@ internal static class Program
                     var wave = Math.Sin(i / 6.0);
                     var sample = new HardwareSample(22 + 9 * wave + (i % 7), 54 + 3 * Math.Sin(i / 11.0), 8.6, 16, 31 + 14 * Math.Sin(i / 4.0), 2_400_000 + 900_000 * Math.Abs(wave), 310_000, 14 + (i % 5), CpuMhz: 4650, GpuTempC: 56);
                     foreach (var update in homeLive.ToList()) update(sample);
+                    typeof(MainWindow).GetMethod("UpdateSidebarMeters", flags)!.Invoke(window, new object[] { sample });
                 }
                 Shot("visao-geral");
                 GamingTab(0); Shot("modo-jogo");
@@ -985,7 +986,7 @@ internal static class Program
                 Render("review-dark", 1060, 700);
                 typeof(MainWindow).GetMethod("NavigateTo", flags)!.Invoke(window, new object[] { "history" });
                 Render("history-dark", 1320, 860);
-                foreach (var page in new[] { "drivers", "startup", "tools", "gaming", "network", "restore", "resources", "fixes", "services", "apps", "settings", "about", "patchnotes", "bios", "biosadvisor" })
+                foreach (var page in new[] { "mypc", "smart", "perflab", "profiles", "diagnostics", "drivers", "startup", "tools", "gaming", "network", "restore", "resources", "fixes", "services", "apps", "settings", "about", "patchnotes", "bios", "biosadvisor" })
                 {
                     typeof(MainWindow).GetMethod("NavigateTo", flags)!.Invoke(window, new object[] { page });
                     Render(page + "-dark", 1320, 860);
@@ -1051,6 +1052,9 @@ internal static class Program
                 Variant("ocean-orange", new() { Theme = PQueirozOptimizer.Models.ThemeMode.Ocean, AccentColor = "#F97316", SecondaryColor = "#FACC15" }, 1320, 860, "settings", "dashboard");
                 Variant("graphite-green", new() { Theme = PQueirozOptimizer.Models.ThemeMode.Graphite, AccentColor = "#10B981" }, 1320, 860, "dashboard");
                 Variant("light-blue", new() { Theme = PQueirozOptimizer.Models.ThemeMode.Light, AccentColor = "#3B82F6" }, 1320, 860, "dashboard");
+                // Trilho compacto nas larguras pequenas (a mínima da janela é 760) e as páginas densas no tema claro
+                Variant("760", new(), 760, 620, "dashboard", "gaming", "network", "settings");
+                Variant("claro", new() { Theme = PQueirozOptimizer.Models.ThemeMode.Light }, 1320, 860, "gaming", "services", "history", "network", "settings");
                 Variant("forest", new() { Theme = PQueirozOptimizer.Models.ThemeMode.Forest }, 1320, 860, "dashboard");
                 PQueirozOptimizer.Services.AppearanceService.Apply(PQueirozOptimizer.Services.AppearanceService.Defaults());
                 typeof(MainWindow).GetMethod("ApplyTheme", flags)!.Invoke(window, new object[] { false, false });

@@ -386,8 +386,8 @@ public partial class MainWindow
             foreach (var w in PerfMetrics.ConditionDifferences(before, r)) doc.Blocks.Add(new Paragraph(new Run("⚠ " + Translator.Tr(w))));
         }
         doc.Blocks.Add(table);
-        if (r.Conditions is { } c) doc.Blocks.Add(new Paragraph(new Run($"{c.Cpu} · {c.Gpu} ({c.GpuDriver}) · {c.Windows} {c.Build} · {c.Resolution} {c.RefreshHz} Hz · {c.PowerPlan} · Qrztweaks {c.AppVersion}")) { FontSize = 10 });
-        doc.Blocks.Add(new Paragraph(new Run(Translator.Tr("FPS e frametime vêm de dados reais de apresentação de quadros (PresentMon). Métricas ausentes não foram medidas."))) { FontSize = 10 });
+        if (r.Conditions is { } c) doc.Blocks.Add(new Paragraph(new Run($"{c.Cpu} · {c.Gpu} ({c.GpuDriver}) · {c.Windows} {c.Build} · {c.Resolution} {c.RefreshHz} Hz · {c.PowerPlan} · Qrztweaks {c.AppVersion}")) { FontSize = 12 });
+        doc.Blocks.Add(new Paragraph(new Run(Translator.Tr("FPS e frametime vêm de dados reais de apresentação de quadros (PresentMon). Métricas ausentes não foram medidas."))) { FontSize = 12 });
         var print = new PrintDialog();
         if (print.ShowDialog() != true) return;
         doc.PageWidth = print.PrintableAreaWidth; doc.PageHeight = print.PrintableAreaHeight;
@@ -485,7 +485,7 @@ public partial class MainWindow
         var r0 = 0;
         void Cell(string text, int col, bool bold = false, string brush = "TextBrush")
         {
-            var tb = new TextBlock { Text = text, FontSize = 12.5, Margin = new Thickness(0, 6, 8, 6), FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap };
+            var tb = new TextBlock { Text = text, FontSize = 13, Margin = new Thickness(0, 6, 8, 6), FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap };
             tb.SetResourceReference(TextBlock.ForegroundProperty, brush);
             Grid.SetRow(tb, r0); Grid.SetColumn(tb, col); table.Children.Add(tb);
         }

@@ -95,7 +95,7 @@ public partial class MainWindow
         var searchField = new Grid { Margin = new Thickness(0, 0, 0, 14) };
         var searchBox = new TextBox { Text = _customizeSearch, Height = 40, Padding = new Thickness(14, 0, 14, 0), VerticalContentAlignment = VerticalAlignment.Center };
         System.Windows.Automation.AutomationProperties.SetName(searchBox, Translator.Tr("Buscar uma opção"));
-        var searchHint = new TextBlock { Text = "Buscar uma opção: barra de tarefas, mouse, drivers…", IsHitTestVisible = false, Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5 };
+        var searchHint = new TextBlock { Text = "Buscar uma opção: barra de tarefas, mouse, drivers…", IsHitTestVisible = false, Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 13 };
         searchHint.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         searchField.Children.Add(searchBox); searchField.Children.Add(searchHint);
         root.Children.Add(searchField);

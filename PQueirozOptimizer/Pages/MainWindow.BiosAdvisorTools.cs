@@ -67,7 +67,7 @@ public partial class MainWindow
     private Border SmallStat(string label, string value, string? detail)
     {
         var cell = new StackPanel();
-        var l = new TextBlock { Text = label, FontSize = 11, FontWeight = FontWeights.SemiBold };
+        var l = new TextBlock { Text = label, FontSize = 12, FontWeight = FontWeights.SemiBold };
         l.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         cell.Children.Add(l);
         var v = new TextBlock { Text = value, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap, Tag = Translator.SystemDataTag };
@@ -75,7 +75,7 @@ public partial class MainWindow
         cell.Children.Add(v);
         if (!string.IsNullOrEmpty(detail))
         {
-            var d = new TextBlock { Text = detail, FontSize = 11, Margin = new Thickness(0, 2, 0, 0), Tag = Translator.SystemDataTag };
+            var d = new TextBlock { Text = detail, FontSize = 12, Margin = new Thickness(0, 2, 0, 0), Tag = Translator.SystemDataTag };
             d.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
             cell.Children.Add(d);
         }
@@ -136,7 +136,7 @@ public partial class MainWindow
         })
         {
             var cell = new StackPanel();
-            var l = new TextBlock { Text = label, FontSize = 11, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+            var l = new TextBlock { Text = label, FontSize = 12, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
             l.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
             cell.Children.Add(l);
             var v = new TextBlock { Text = "…", FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap, Tag = Translator.SystemDataTag };
@@ -298,7 +298,7 @@ public partial class MainWindow
             {
                 if (value is null) return;
                 var row = new DockPanel { Margin = new Thickness(0, 0, 0, 3) };
-                var v = new TextBlock { Text = string.Format(culture, format, value), FontSize = 12.5, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
+                var v = new TextBlock { Text = string.Format(culture, format, value), FontSize = 13, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
                 v.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
                 DockPanel.SetDock(v, Dock.Right); row.Children.Add(v);
                 var n = new TextBlock { Text = name, FontSize = 12 };
@@ -314,7 +314,7 @@ public partial class MainWindow
             Metric(T("GPU máx.", "GPU max"), run.GpuTempMax, "{0:0} °C");
             Metric(T("Uso médio da CPU", "Average CPU usage"), run.CpuUsageAvg, "{0:0}%");
             Metric(T("Uso médio da GPU", "Average GPU usage"), run.GpuUsageAvg, "{0:0}%");
-            var info = new TextBlock { Text = string.Join(" · ", new[] { run.Application, run.Frames is { } f ? T($"{f} quadros", $"{f} frames") : null, run.SensorSeconds is { } s ? T($"{s} leituras de sensores", $"{s} sensor readings") : null, "BIOS " + run.BiosVersion }.Where(x => !string.IsNullOrEmpty(x))), FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), Tag = Translator.SystemDataTag };
+            var info = new TextBlock { Text = string.Join(" · ", new[] { run.Application, run.Frames is { } f ? T($"{f} quadros", $"{f} frames") : null, run.SensorSeconds is { } s ? T($"{s} leituras de sensores", $"{s} sensor readings") : null, "BIOS " + run.BiosVersion }.Where(x => !string.IsNullOrEmpty(x))), FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0), Tag = Translator.SystemDataTag };
             info.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
             panel.Children.Add(info);
         }

@@ -169,14 +169,14 @@ public partial class MainWindow
                 var (lb, ls, _) = ThemeService.Swatch(ThemeMode.Light); var (db, dsurf, _) = ThemeService.Swatch(ThemeMode.Dark);
                 var split = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
                 split.GradientStops.Add(new GradientStop(lb, 0.5)); split.GradientStops.Add(new GradientStop(db, 0.5));
-                preview.Children.Add(new Border { Background = split, CornerRadius = new CornerRadius(9) });
+                preview.Children.Add(new Border { Background = split, CornerRadius = new CornerRadius(8) });
                 preview.Children.Add(new Border { Background = new SolidColorBrush(ls), CornerRadius = new CornerRadius(5), Width = 34, Height = 22, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10, 10, 0, 0) });
                 preview.Children.Add(new Border { Background = new SolidColorBrush(dsurf), CornerRadius = new CornerRadius(5), Width = 34, Height = 22, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 10, 10) });
             }
             else
             {
                 var (bg, surface, text) = ThemeService.Swatch(mode);
-                preview.Children.Add(new Border { Background = new SolidColorBrush(bg), CornerRadius = new CornerRadius(9) });
+                preview.Children.Add(new Border { Background = new SolidColorBrush(bg), CornerRadius = new CornerRadius(8) });
                 var card = new Border { Background = new SolidColorBrush(surface), CornerRadius = new CornerRadius(6), Margin = new Thickness(10, 10, 10, 10), Padding = new Thickness(8, 7, 8, 7) };
                 var lines = new StackPanel();
                 lines.Children.Add(new Border { Height = 5, Width = 40, CornerRadius = new CornerRadius(2.5), Background = new SolidColorBrush(text), HorizontalAlignment = HorizontalAlignment.Left, Opacity = 0.9 });
@@ -187,11 +187,11 @@ public partial class MainWindow
             }
             if (isSelected)
             {
-                var tick = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(9), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 6, 0), Child = GlyphIcon(Glyphs.Check, 9, "OnAccentBrush") };
+                var tick = new Border { Width = 18, Height = 18, CornerRadius = new CornerRadius(8), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 6, 0), Child = GlyphIcon(Glyphs.Check, 9, "OnAccentBrush") };
                 tick.SetResourceReference(Border.BackgroundProperty, "AccentBrush");
                 preview.Children.Add(tick);
             }
-            var label = new TextBlock { Text = name, FontSize = 12.5, FontWeight = isSelected ? FontWeights.SemiBold : FontWeights.Medium, Margin = new Thickness(2, 8, 0, 0) };
+            var label = new TextBlock { Text = name, FontSize = 13, FontWeight = isSelected ? FontWeights.SemiBold : FontWeights.Medium, Margin = new Thickness(2, 8, 0, 0) };
             label.SetResourceReference(TextBlock.ForegroundProperty, isSelected ? "TextBrush" : "MutedBrush");
             var content = new StackPanel(); content.Children.Add(preview); content.Children.Add(label);
             var tile = new Button { Content = content, Padding = new Thickness(6, 6, 6, 8), Margin = new Thickness(0, 0, 10, 10), HorizontalContentAlignment = HorizontalAlignment.Stretch, ToolTip = name };
@@ -214,7 +214,7 @@ public partial class MainWindow
         Button Swatch(Color color, string name, bool selected, Action click)
         {
             var dot = new System.Windows.Shapes.Ellipse { Width = 22, Height = 22, Fill = new SolidColorBrush(color) };
-            var ring = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), BorderThickness = new Thickness(2), Child = dot };
+            var ring = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(2), Child = dot };
             ring.SetResourceReference(Border.BorderBrushProperty, selected ? "TextBrush" : "SurfaceSecondaryBrush");
             var b = new Button { Content = ring, Padding = new Thickness(1), Margin = new Thickness(0, 0, 4, 0), Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = name };
             b.Click += (_, _) => click();
@@ -231,7 +231,7 @@ public partial class MainWindow
             row.Children.Add(Swatch(custom, "Personalizada " + normalized, true, () => { }));
 
         var input = new TextBox { Width = 92, Height = 32, Padding = new Thickness(8, 0, 8, 0), Text = isPreset ? "" : normalized ?? "", Margin = new Thickness(8, 0, 4, 0), VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "Código da cor, por exemplo #FF6A00", MaxLength = 7 };
-        var hint = new TextBlock { Text = "#RRGGBB", IsHitTestVisible = false, Margin = new Thickness(17, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5, Tag = Translator.SystemDataTag };
+        var hint = new TextBlock { Text = "#RRGGBB", IsHitTestVisible = false, Margin = new Thickness(17, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 13, Tag = Translator.SystemDataTag };
         hint.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         hint.Visibility = string.IsNullOrEmpty(input.Text) ? Visibility.Visible : Visibility.Collapsed;
         input.TextChanged += (_, _) => hint.Visibility = string.IsNullOrEmpty(input.Text) ? Visibility.Visible : Visibility.Collapsed;
@@ -274,7 +274,7 @@ public partial class MainWindow
         {
             var index = i;
             var isSelected = i == selected;
-            var label = new TextBlock { Text = options[i], FontSize = 12.5, FontWeight = isSelected ? FontWeights.SemiBold : FontWeights.Medium };
+            var label = new TextBlock { Text = options[i], FontSize = 13, FontWeight = isSelected ? FontWeights.SemiBold : FontWeights.Medium };
             label.SetResourceReference(TextBlock.ForegroundProperty, isSelected ? "TextBrush" : "MutedBrush");
             var button = new Button { Content = label, Padding = new Thickness(16, 7, 16, 7), Margin = new Thickness(0, 0, i == options.Length - 1 ? 0 : 2, 0), MinWidth = 86, ToolTip = options[i] };
             button.SetResourceReference(Button.BackgroundProperty, isSelected ? "AccentSoftBrush" : "SurfaceSecondaryBrush");
@@ -282,7 +282,7 @@ public partial class MainWindow
             button.Click += (_, _) => { if (index != selected) onSelect(index); };
             row.Children.Add(button);
         }
-        var host = new Border { Child = row, Padding = new Thickness(3), CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(1) };
+        var host = new Border { Child = row, Padding = new Thickness(3), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1) };
         host.SetResourceReference(Border.BackgroundProperty, "SurfaceSecondaryBrush");
         host.SetResourceReference(Border.BorderBrushProperty, "BorderSubtleBrush");
         return host;
@@ -306,7 +306,7 @@ public partial class MainWindow
         var ring = ScoreRing(100, "", 70 * AppearanceService.CardScale);
         DockPanel.SetDock(ring, Dock.Right); head.Children.Add(ring);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var l = new TextBlock { Text = "SAÚDE", FontSize = 11, FontWeight = FontWeights.SemiBold }; l.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        var l = new TextBlock { Text = "SAÚDE", FontSize = 12, FontWeight = FontWeights.SemiBold }; l.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         var v = new TextBlock { Text = "100", FontSize = 24 * AppearanceService.CardScale, FontWeight = FontWeights.Bold, Tag = Translator.SystemDataTag };
         v.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont"); v.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         text.Children.Add(l); text.Children.Add(v);
@@ -330,7 +330,7 @@ public partial class MainWindow
         var stack = new StackPanel();
         var top = new DockPanel();
         var chip = IconChip(glyph, tone, 26 * scale); DockPanel.SetDock(chip, Dock.Right); top.Children.Add(chip);
-        var label = new TextBlock { Text = title, FontSize = 11, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        var label = new TextBlock { Text = title, FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         label.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         top.Children.Add(label);
         stack.Children.Add(top);
@@ -338,7 +338,7 @@ public partial class MainWindow
         v.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
         v.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         stack.Children.Add(v);
-        var d = new TextBlock { Text = detail, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
+        var d = new TextBlock { Text = detail, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
         d.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         stack.Children.Add(d);
         stack.Children.Add(Sparkline(series, tone, max, 34 * scale));

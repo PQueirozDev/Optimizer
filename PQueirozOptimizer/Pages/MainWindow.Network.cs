@@ -106,7 +106,7 @@ public partial class MainWindow
     {
         var empty = value == "--";
         var stack = new StackPanel();
-        var l = new TextBlock { Text = label, FontSize = 11, FontWeight = FontWeights.SemiBold };
+        var l = new TextBlock { Text = label, FontSize = 12, FontWeight = FontWeights.SemiBold };
         l.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         stack.Children.Add(l);
         var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };

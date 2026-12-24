@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -35,7 +35,7 @@ public partial class MainWindow
         var filterBar = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
         var searchField = new Grid { Width = 280, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
         var searchBox = new TextBox { Text = _driverSearch, Height = 38 };
-        var placeholder = new TextBlock { Text = "Filtrar por nome, fabricante ou categoria…", IsHitTestVisible = false, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5, Visibility = string.IsNullOrEmpty(_driverSearch) ? Visibility.Visible : Visibility.Collapsed };
+        var placeholder = new TextBlock { Text = "Filtrar por nome, fabricante ou categoria…", IsHitTestVisible = false, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 13, Visibility = string.IsNullOrEmpty(_driverSearch) ? Visibility.Visible : Visibility.Collapsed };
         placeholder.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         searchField.Children.Add(searchBox); searchField.Children.Add(placeholder);
         DockPanel.SetDock(searchField, Dock.Right);
@@ -45,7 +45,7 @@ public partial class MainWindow
         foreach (var category in categories.Prepend(AllDriversCategory))
         {
             var count = category == AllDriversCategory ? allDrivers.Count : allDrivers.Count(d => d.Category == category);
-            var pill = new Button { Content = $"{category} ({count})", Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 8), FontSize = 12.5 };
+            var pill = new Button { Content = $"{category} ({count})", Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 8), FontSize = 13 };
             if (category == _driverCategory) Primary(pill);
             else
             {
@@ -138,7 +138,7 @@ public partial class MainWindow
             var status = Label(existingFile is null ? "Disponível para download oficial" : $"Instalador disponível: {Path.GetFileName(existingFile)}", 12, existingFile is null);
             status.Margin = new Thickness(0, 12, 0, 0);
             if (existingFile != null) status.SetResourceReference(TextBlock.ForegroundProperty, "SuccessBrush");
-            var progress = new ProgressBar { Height = 4, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
+            var progress = new ProgressBar { Height = 8, Margin = new Thickness(0, 8, 0, 0), Visibility = Visibility.Collapsed };
 
             if (!string.IsNullOrEmpty(driver.DirectDownloadUrl))
             {

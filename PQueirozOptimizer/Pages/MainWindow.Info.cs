@@ -481,7 +481,7 @@ public partial class MainWindow
         var root = new StackPanel { MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
 
         var hero = new DockPanel();
-        var logo = new Border { Width = 72, Height = 72, CornerRadius = new CornerRadius(20), VerticalAlignment = VerticalAlignment.Top };
+        var logo = new Border { Width = 72, Height = 72, CornerRadius = new CornerRadius(12), VerticalAlignment = VerticalAlignment.Top };
         // O logo já tem o próprio bloco arredondado; o fundo de destaque só aparece se a imagem não carregar
         try { logo.Child = new Image { Source = new BitmapImage(new Uri("pack://application:,,,/Qrztweaks;component/Assets/app.png")), Width = 72, Height = 72 }; }
         catch (Exception ex) when (ex is System.IO.IOException or UriFormatException) { logo.SetResourceReference(Border.BackgroundProperty, "AccentGradientBrush"); logo.Child = GlyphIcon(Glyphs.Lightning, 30, "OnAccentBrush"); }

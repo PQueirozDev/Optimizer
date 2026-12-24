@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -18,7 +18,7 @@ public partial class MainWindow
         PageBadgeText.Text = $"{FixesService.Fixes.Length} correções";
         var root = new StackPanel();
         var filterBar = new DockPanel { Margin = new Thickness(0, 0, 0, AppearanceService.Space(18) ) };
-        var search = new TextBox { Width = 270, Height = 34, Padding = new Thickness(12, 7, 12, 7), FontSize = 12.5, ToolTip = "Filtrar correções" };
+        var search = new TextBox { Width = 270, Height = 34, Padding = new Thickness(12, 7, 12, 7), FontSize = 13, ToolTip = "Filtrar correções" };
         search.SetResourceReference(Control.BackgroundProperty, "CardBgBrush");
         search.SetResourceReference(Control.BorderBrushProperty, "BorderSubtleBrush");
         search.SetResourceReference(Control.ForegroundProperty, "TextBrush");

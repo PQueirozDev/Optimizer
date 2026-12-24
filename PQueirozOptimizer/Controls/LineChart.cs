@@ -83,8 +83,9 @@ public sealed class LineChart : FrameworkElement
     private Brush? _baselineBrush;
     // Canetas e pincéis derivados do tema: refeitos só quando o tema troca o pincel (o gráfico redesenha a cada segundo)
     private Pen? _gridPen; private Brush? _gridBrush;
-    private Pen? _linePen, _dotPen; private Brush? _ringBrush, _strokeBrush;
-    private static readonly Typeface ScaleFace = new("Segoe UI Variable Text, Segoe UI");
+    private Pen? _linePen; private Brush? _ringBrush, _strokeBrush;
+    private Typeface? _scaleFace;
+    private Typeface ScaleFace => _scaleFace ??= new Typeface(TryFindResource("MonoFont") as FontFamily ?? new FontFamily("Consolas"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
 
     protected override void OnRender(DrawingContext dc)
     {
@@ -109,7 +110,7 @@ public sealed class LineChart : FrameworkElement
         // Sem dados e sem teto fixo, a escala ("1") não significa nada
         if (ShowScale && (Maximum is not null || presentCount > 0))
         {
-            var scale = new FormattedText(Describe(max), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, ScaleFace, 10, muted, dpi);
+            var scale = new FormattedText(Describe(max), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, ScaleFace, 11, muted, dpi);
             dc.DrawText(scale, new Point(4, 2));
         }
         if (presentCount == 0)
@@ -131,9 +132,8 @@ public sealed class LineChart : FrameworkElement
         double Y(double v) => h - Math.Clamp(v / max, 0, 1) * (h - 8) - 4;
         if (_linePen is null || !ReferenceEquals(_strokeBrush, stroke))
         {
-            _linePen = new Pen(stroke, 2) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+            _linePen = new Pen(stroke, 1.75) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
             _linePen.Freeze();
-            _dotPen = new Pen(stroke, 2); _dotPen.Freeze();
             var ringBrush = stroke.Clone(); ringBrush.Opacity = 0.28; ringBrush.Freeze();
             _ringBrush = ringBrush;
             _strokeBrush = stroke;
@@ -179,11 +179,11 @@ public sealed class LineChart : FrameworkElement
         }
         Flush();
 
-        // Ponto final: miolo claro com um anel azul translúcido (sem desfoque, custa o mesmo que um círculo)
+        // Ponto final: miolo na cor da linha com um anel translúcido (sem desfoque, custa o mesmo que um círculo)
         if (ShowEndDot && _hover is null && last is { } end && _values[^1] is not null)
         {
-            dc.DrawEllipse(_ringBrush, null, end, 7, 7);
-            dc.DrawEllipse(text, _dotPen, end, 3.6, 3.6);
+            dc.DrawEllipse(_ringBrush, null, end, 6, 6);
+            dc.DrawEllipse(stroke, null, end, 3, 3);
         }
 
         // Dica do ponto sob o mouse: linha guia, ponto e o valor (com há quanto tempo foi lido)
@@ -196,7 +196,7 @@ public sealed class LineChart : FrameworkElement
             dc.DrawEllipse(text, new Pen(stroke, 2), point, 3.6, 3.6);
             var ago = SecondsPerSample > 0 ? (_values.Count - 1 - index) * SecondsPerSample : -1;
             var label = Describe(hv) + (ago > 0.5 ? "  ·  " + string.Format(Services.Translator.Tr("há {0} s"), ago.ToString("0", CultureInfo.CurrentCulture)) : "");
-            var ft = new FormattedText(label, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal), 11, text, dpi);
+            var ft = new FormattedText(label, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, ScaleFace, 12, text, dpi);
             var boxW = ft.Width + 14; var boxH = ft.Height + 8;
             var bx = Math.Clamp(x - boxW / 2, 0, Math.Max(0, w - boxW));
             var by = point.Y - boxH - 10 < 0 ? point.Y + 10 : point.Y - boxH - 10;
@@ -210,16 +210,13 @@ public sealed class LineChart : FrameworkElement
     private Brush? _area;
     private Color _areaColor;
 
-    /// <summary>Gradiente vertical da cor da linha (translúcido no alto, transparente embaixo).</summary>
+    /// <summary>Malha de pontos da cor da linha sob a curva (o mesmo desenho do ChartFillBrush, para qualquer cor).</summary>
     private Brush? AreaFor(Brush stroke)
     {
         if (stroke is not SolidColorBrush solid) return TryFindResource("ChartFillBrush") as Brush;
         if (_area != null && _areaColor == solid.Color) return _area;
         _areaColor = solid.Color;
-        var top = Color.FromArgb(0x50, solid.Color.R, solid.Color.G, solid.Color.B);
-        var area = new LinearGradientBrush(top, Color.FromArgb(0, solid.Color.R, solid.Color.G, solid.Color.B), new Point(0, 0), new Point(0, 1));
-        area.Freeze();
-        return _area = area;
+        return _area = Services.ThemeService.DotPattern(Color.FromArgb(0x80, solid.Color.R, solid.Color.G, solid.Color.B));
     }
 
     /// <summary>

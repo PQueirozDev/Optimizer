@@ -51,10 +51,10 @@ public partial class MainWindow
         {
             var arrow = GlyphIcon(Glyphs.ChevronRight, 10, "MutedBrush"); DockPanel.SetDock(arrow, Dock.Right); row.Children.Add(arrow);
         }
-        var label = new TextBlock { Text = Translator.Tr(text), FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(11, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        var label = new TextBlock { Text = Translator.Tr(text), FontSize = 13, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(11, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         label.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         row.Children.Add(label);
-        var item = new Border { Child = row, Padding = new Thickness(8), CornerRadius = new CornerRadius(10), Background = System.Windows.Media.Brushes.Transparent };
+        var item = new Border { Child = row, Padding = new Thickness(8), CornerRadius = new CornerRadius(8), Background = System.Windows.Media.Brushes.Transparent };
         if (page != null)
         {
             item.Cursor = Cursors.Hand;

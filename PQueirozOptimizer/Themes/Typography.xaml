@@ -10,7 +10,7 @@
   </Style>
   <Style x:Key="IconText" TargetType="TextBlock">
     <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
-    <Setter Property="FontSize" Value="14"/>
+    <Setter Property="FontSize" Value="16"/>
     <Setter Property="VerticalAlignment" Value="Center"/>
     <Setter Property="HorizontalAlignment" Value="Center"/>
   </Style>
@@ -19,7 +19,7 @@
   <Style x:Key="PageTitleText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
     <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
     <Setter Property="FontSize" Value="{StaticResource FontSizePageTitle}"/>
-    <!-- SemiBold na fonte Display: firme sem o peso do Bold, como os títulos do Windows 11 -->
+    <!-- SemiBold na fonte Display: firme sem o peso do Bold -->
     <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
   <Style x:Key="CardTitleText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
@@ -29,7 +29,7 @@
   <Style x:Key="ValueText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
     <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
     <Setter Property="FontSize" Value="{StaticResource FontSizeValue}"/>
-    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
   <Style x:Key="BodyText" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
     <Setter Property="FontSize" Value="{StaticResource FontSizeBody}"/>
@@ -49,5 +49,16 @@
     <Setter Property="FontSize" Value="{StaticResource FontSizeSecondary}"/>
     <Setter Property="FontWeight" Value="Medium"/>
     <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+  </Style>
+  <!-- Leituras de instrumento: rótulo curto e valor na fonte mono, para os dígitos não dançarem a cada segundo -->
+  <Style x:Key="ReadingLabel" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+    <Setter Property="FontFamily" Value="{StaticResource MonoFont}"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+    <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="ReadingText" TargetType="TextBlock" BasedOn="{StaticResource ReadingLabel}">
+    <Setter Property="FontWeight" Value="Medium"/>
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
   </Style>
 </ResourceDictionary>

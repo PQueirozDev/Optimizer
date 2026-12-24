@@ -5,7 +5,7 @@
  <Window.Resources>
   <DataTemplate x:Key="SelectCell"><Grid>
    <CheckBox IsChecked="{Binding Selected, UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding SelectVisibility, Mode=OneTime}" Click="Selection_Changed" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0"/>
-   <TextBlock Text="Protegido" Visibility="{Binding ProtectedVisibility, Mode=OneTime}" Foreground="{DynamicResource MutedBrush}" FontSize="11.5" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="Pasta do Windows, de programas ou unidade sem Lixeira: o DiskLens não limpa este local."/>
+   <TextBlock Text="Protegido" Visibility="{Binding ProtectedVisibility, Mode=OneTime}" Foreground="{DynamicResource MutedBrush}" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="Pasta do Windows, de programas ou unidade sem Lixeira: o DiskLens não limpa este local."/>
   </Grid></DataTemplate>
   <Style TargetType="TabControl">
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabControl"><DockPanel>
@@ -44,7 +44,7 @@
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <DockPanel>
    <Button x:Name="CancelButton" Content="Cancelar" DockPanel.Dock="Right" Click="Cancel_Click" IsEnabled="False" Style="{StaticResource GhostButton}"/>
-   <StackPanel><TextBlock Text="DiskLens" FontSize="28" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}"/>
+   <StackPanel><TextBlock Text="DiskLens" FontSize="30" FontWeight="SemiBold" FontFamily="{StaticResource DisplayFont}"/>
     <TextBlock Text="Entenda seu armazenamento. Revise antes de limpar." Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"/></StackPanel>
   </DockPanel>
   <Grid Grid.Row="1" Margin="0,22,0,14">

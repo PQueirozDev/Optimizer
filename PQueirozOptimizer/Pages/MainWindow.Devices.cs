@@ -72,7 +72,7 @@ public partial class MainWindow
         }
         else
         {
-            var search = new TextBox { Width = 300, Height = 34, Padding = new Thickness(12, 7, 12, 7), FontSize = 12.5, Text = _deviceFilter, Margin = new Thickness(0, 4, 0, 10), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = L("Filtrar por nome ou classe", "Filter by name or class"), Tag = L("Filtrar por nome ou classe", "Filter by name or class") };
+            var search = new TextBox { Width = 300, Height = 34, Padding = new Thickness(12, 7, 12, 7), FontSize = 13, Text = _deviceFilter, Margin = new Thickness(0, 4, 0, 10), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = L("Filtrar por nome ou classe", "Filter by name or class"), Tag = L("Filtrar por nome ou classe", "Filter by name or class") };
             body.Children.Add(search);
             var checks = new List<(CheckBox Box, DeviceEntry Device)>();
             var listHost = new StackPanel();
@@ -140,9 +140,9 @@ public partial class MainWindow
         var tag = Pill(d.Class.Length > 0 ? d.Class : L("Sem driver", "No driver"), d.Class.Length > 0 ? "Info" : "Warning"); tag.Tag = Translator.SystemDataTag;
         DockPanel.SetDock(tag, Dock.Right); dock.Children.Add(tag);
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var name = new TextBlock { Text = d.Name + (d.Port != null ? $" ({d.Port})" : ""), FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis, Tag = Translator.SystemDataTag };
+        var name = new TextBlock { Text = d.Name + (d.Port != null ? $" ({d.Port})" : ""), FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, Tag = Translator.SystemDataTag };
         name.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-        var id = new TextBlock { Text = d.InstanceId, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Tag = Translator.SystemDataTag, ToolTip = d.InstanceId };
+        var id = new TextBlock { Text = d.InstanceId, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Tag = Translator.SystemDataTag, ToolTip = d.InstanceId };
         id.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         id.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
         text.Children.Add(name); text.Children.Add(id);

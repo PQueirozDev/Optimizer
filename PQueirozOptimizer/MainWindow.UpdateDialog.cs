@@ -38,7 +38,7 @@ public partial class MainWindow
         var body = new StackPanel { Margin = new Thickness(32, 30, 32, 28) };
         // Cabeçalho: ícone, título e versão atual → nova
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 18) };
-        var icon = new Border { Width = 52, Height = 52, CornerRadius = new CornerRadius(16), Child = GlyphIcon(Glyphs.Download, 22, "OnAccentBrush") };
+        var icon = new Border { Width = 52, Height = 52, CornerRadius = new CornerRadius(12), Child = GlyphIcon(Glyphs.Download, 22, "OnAccentBrush") };
         icon.SetResourceReference(Border.BackgroundProperty, "AccentGradientBrush");
         DockPanel.SetDock(icon, Dock.Left); head.Children.Add(icon);
         var titles = new StackPanel { Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -82,7 +82,7 @@ public partial class MainWindow
             var list = new StackPanel();
             foreach (var note in notes)
             {
-                var row = new Border { Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 0, 0, 7), CornerRadius = new CornerRadius(10) };
+                var row = new Border { Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 0, 0, 7), CornerRadius = new CornerRadius(8) };
                 row.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
                 row.SetResourceReference(Border.BorderBrushProperty, "BorderSubtleBrush");
                 row.BorderThickness = new Thickness(1);
@@ -103,7 +103,7 @@ public partial class MainWindow
         // Progresso (aparece ao atualizar)
         var progressArea = new StackPanel { Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 16) };
         _updateStatus = Label("Baixando instalador...", 12.5, true); _updateStatus.Margin = new Thickness(0, 0, 0, 8);
-        _updateProgress = new ProgressBar { Minimum = 0, Maximum = 100, Height = 6, IsIndeterminate = true };
+        _updateProgress = new ProgressBar { Minimum = 0, Maximum = 100, Height = 8, IsIndeterminate = true };
         progressArea.Children.Add(_updateStatus); progressArea.Children.Add(_updateProgress);
         body.Children.Add(progressArea);
 
@@ -152,7 +152,7 @@ public partial class MainWindow
             card.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
             scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(320)) { EasingFunction = ease });
             scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(320)) { EasingFunction = ease });
-            move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(320)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(320)) { EasingFunction = Motion.Ease });
             // O ícone "respira" para chamar atenção sem piscar
             icon.RenderTransformOrigin = new Point(0.5, 0.5);
             var pulse = new ScaleTransform(1, 1); icon.RenderTransform = pulse;

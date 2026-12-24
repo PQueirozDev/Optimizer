@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -220,7 +220,7 @@ public partial class MainWindow : Window
         {
             if (part.RenderTransform is not TranslateTransform slide) continue;
             var begin = TimeSpan.FromMilliseconds(delay);
-            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            var ease = Motion.Ease;
             part.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)) { BeginTime = begin, EasingFunction = ease });
             slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(220)) { BeginTime = begin, EasingFunction = ease });
             delay += 40;

@@ -22,17 +22,18 @@ public static class ThemeService
     private sealed record Palette(string Background, string Sidebar, string Panel, string PanelHover, string Card, string Border, string BorderSubtle,
         string Text, string TextSecondary, string Muted, string Success, string Warning, string Danger, string Shadow);
 
-    // Superfícies opacas e neutras: o destaque fica nas ações e nos dados, sem brilho atrás do conteúdo.
-    private static readonly Palette Dark = new("#0C1017", "#FF10151E", "#151C27", "#202A39", "#FF131A24", "#2C3747", "#253040",
-        "#F3F6FC", "#C0CAD9", "#96A5BA", "#5BD5AA", "#F5C76B", "#FC8A91", "#000000");
+    // Bancada (tema padrão): preto puro no fundo e degraus de cinza neutro nas superfícies, sem borda e sem degradê.
+    // A cor aparece só nas leituras, na seleção e nos estados.
+    private static readonly Palette Dark = new("#000000", "#FF000000", "#1F1F1F", "#272727", "#FF181818", "#313131", "#272727",
+        "#F5F5F5", "#C9C9C9", "#9B9B9B", "#6FD08C", "#E8C15A", "#F27C7C", "#000000");
 
     // OLED: preto puro no fundo; superfícies quase pretas para continuar havendo separação entre os blocos
     private static readonly Palette Oled = new("#000000", "#FF000000", "#0A0A0E", "#14141B", "#FF050507", "#22222C", "#131319",
         "#F2F4FA", "#BFC5D4", "#8A91A6", "#34D399", "#FBBF24", "#F87171", "#000000");
 
-    // Claro: branco, texto quase preto e o mesmo azul
-    private static readonly Palette Light = new("#F3F5F8", "#FFFFFFFF", "#EEF2F7", "#E5EBF4", "#FFFFFFFF", "#CFD8E5", "#DFE5ED",
-        "#0A0D14", "#353C4A", "#5C6576", "#059669", "#C26A05", "#DC2626", "#5B6488");
+    // Claro: o mesmo desenho do Bancada invertido (branco, degraus de cinza neutro e texto quase preto)
+    private static readonly Palette Light = new("#FFFFFF", "#FFFFFFFF", "#EBEBEB", "#E0E0E0", "#FFF5F5F5", "#D4D4D4", "#E3E3E3",
+        "#111111", "#3D3D3D", "#5F5F5F", "#0B7A4B", "#8F5600", "#C62828", "#404040");
 
     // Grafite: cinza neutro, sem o tom azulado do Escuro
     private static readonly Palette Graphite = new("#0E0F11", "#F2131417", "#17181B", "#202226", "#F2151619", "#2C2E33", "#1F2125",
@@ -95,15 +96,22 @@ public static class ThemeService
     /// saturação, Vibrante deixa mais viva; no tema claro a cor escurece para manter o contraste.
     /// Sem escolha, usa as cores originais do app (o azul e o azul-céu calibrados à mão abaixo).
     /// </summary>
-    /// <summary>O tema padrão (Escuro, ou Automático no modo escuro) é o Aurora: azul e ciano sobre preto azulado.</summary>
-    private static bool IsAurora(AppearanceSettings settings, bool light) => !light && PaletteFor(settings.Theme, dark: true) == Dark;
+    /// <summary>
+    /// Temas sem cor nas superfícies (Bancada, OLED, Grafite e Claro): o botão principal é da cor do texto e a segunda
+    /// série dos gráficos é cinza, então o destaque fica reservado às leituras e à seleção.
+    /// </summary>
+    private static bool IsNeutral(AppearanceSettings settings, bool light)
+    {
+        var palette = PaletteFor(settings.Theme, dark: !light);
+        return palette == Dark || palette == Oled || palette == Graphite || palette == Light;
+    }
 
     private static (Color Accent, Color AccentHover, Color Info, byte SoftAlpha, double Glow) AccentFor(AppearanceSettings settings, bool light)
     {
         // Roxo meia-noite usa o roxo #7C3AED e o lilás #A78BFA do Qrztweaks 2.0 quando o usuário não escolheu outra cor
         (Color Accent, Color AccentHover, Color Info, byte SoftAlpha, double Glow) standard = settings.Theme == ThemeMode.Midnight && !light && settings.Accent == AccentIntensity.Default
             ? (C("#7C3AED"), C("#A78BFA"), C("#A78BFA"), (byte)0x2B, 0.35)
-            : IsAurora(settings, light) ? AuroraAccent(settings.Accent)
+            : IsNeutral(settings, light) ? NeutralAccent(settings.Accent, light)
             : AccentFor(settings.Accent, light);
         var customAccent = ParseColor(settings.AccentColor);
         var customInfo = ParseColor(settings.SecondaryColor);
@@ -142,12 +150,18 @@ public static class ThemeService
         _ => (C("#1FC8E3"), C("#5ADAEE"), C("#4C8DFF"), 0x26, 0.4),
     };
 
-    /// <summary>Destaque do Aurora: azul (Padrão), azul mais vivo (Vibrante) ou acinzentado (Suave); a segunda série é ciano.</summary>
-    private static (Color Accent, Color AccentHover, Color Info, byte SoftAlpha, double Glow) AuroraAccent(AccentIntensity intensity) => intensity switch
+    /// <summary>
+    /// Destaque dos temas neutros: o verde-azulado dos mostradores fluorescentes (Padrão), acinzentado (Suave) ou aceso
+    /// (Vibrante). A segunda série é cinza: dois tons de cor competiriam entre si.
+    /// </summary>
+    private static (Color Accent, Color AccentHover, Color Info, byte SoftAlpha, double Glow) NeutralAccent(AccentIntensity intensity, bool light) => (intensity, light) switch
     {
-        AccentIntensity.Soft => (C("#8BA7DD"), C("#A6BCE7"), C("#83BDB7"), 0x18, 0.08),
-        AccentIntensity.Vibrant => (C("#6B94FF"), C("#94B2FF"), C("#64D9C3"), 0x28, 0.12),
-        _ => (C("#7C9DFF"), C("#A2BAFF"), C("#70CDBE"), 0x20, 0.08),
+        (AccentIntensity.Soft, false) => (C("#8CC5CB"), C("#A6D3D8"), C("#A8A8A8"), 0x1C, 0),
+        (AccentIntensity.Vibrant, false) => (C("#3FE6F2"), C("#7DEEF6"), C("#C4C4C4"), 0x2A, 0),
+        (_, false) => (C("#63DCE6"), C("#8FE7EE"), C("#B8B8B8"), 0x22, 0),
+        (AccentIntensity.Soft, true) => (C("#3D7680"), C("#33646C"), C("#6B6B6B"), 0x18, 0),
+        (AccentIntensity.Vibrant, true) => (C("#007F92"), C("#006C7C"), C("#4A4A4A"), 0x24, 0),
+        _ => (C("#0E7482"), C("#0B626E"), C("#595959"), 0x1C, 0),
     };
 
     public static bool IsDark { get; private set; } = true;
@@ -216,8 +230,9 @@ public static class ThemeService
         var palette = PaletteFor(settings.Theme, dark);
         var (accent, accentHover, info, softAlpha, glow) = AccentFor(settings, !dark);
         accent = EnsureAccentContrast(accent);
-        // Aurora: cards de vidro (fio claro no alto), brilho azul grande no topo e degradê azul → ciano
-        var aurora = IsAurora(settings, !dark);
+        var neutral = IsNeutral(settings, !dark);
+        // Uma cor principal escolhida pelo usuário vale também para os botões
+        var inkButtons = neutral && ParseColor(settings.AccentColor) is null;
 
         void Brush(string key, Color color) { var b = new SolidColorBrush(color); b.Freeze(); resources[key] = b; }
         // Translúcido: as superfícies ficam parcialmente transparentes e o Acrylic do Windows aparece por trás
@@ -241,8 +256,8 @@ public static class ThemeService
             Brush("On" + key + "Brush", BestAccentText(C(hex)) == Colors.Black ? C("#0B1210") : Colors.White);
         }
         Brush("OnInfoBrush", BestAccentText(info) == Colors.Black ? C("#04151A") : Colors.White);
-        // Borda ao passar o mouse: destaque discreto, sem gradiente chamativo
-        Brush("BorderHoverBrush", WithAlpha(accent, (byte)(dark ? 0x80 : 0x70)));
+        // Borda ao passar o mouse: um degrau neutro; o destaque fica para o foco e a seleção
+        Brush("BorderHoverBrush", Blend(C(palette.Border), dark ? Colors.White : Colors.Black, dark ? 0.2 : 0.24));
         // Borda neutra mais forte (hover de botões e cards sem destaque)
         Brush("BorderStrongBrush", Blend(C(palette.Border), dark ? Colors.White : Colors.Black, dark ? 0.12 : 0.14));
         resources["ShadowColor"] = C(palette.Shadow);
@@ -250,67 +265,74 @@ public static class ThemeService
         resources["InfoColor"] = info;
         resources["GlowOpacity"] = glow;
 
-        // Do destaque para a secundária, só um passo (não um arco-íris): anel de saúde, splash e capas sem imagem
-        resources["AccentGradientBrush"] = Frozen(aurora
-            ? new LinearGradientBrush(PrimaryPair(accent).Fill, info, new Point(0, 0), new Point(1, 1))
-            : new LinearGradientBrush(accent, Blend(accent, info, 0.6), new Point(0, 0), new Point(1, 1)));
+        // Mantém o tipo degradê que os componentes esperam, com a mesma cor nas duas pontas (nada de degradê na tela)
+        resources["AccentGradientBrush"] = Frozen(new LinearGradientBrush(accent, accent, new Point(0, 0), new Point(1, 1)));
 
-        // Borda neutra e uniforme para separar as superfícies.
-        Brush("CardBorderBrush", C(palette.BorderSubtle));
+        // Nos temas neutros o card se separa do fundo só pelo tom; nos coloridos e no OLED fica um fio
+        Brush("CardBorderBrush", neutral && palette != Oled ? WithAlpha(C(palette.BorderSubtle), 0) : C(palette.BorderSubtle));
         resources["CardHoverBorderBrush"] = resources["BorderBrush"];
 
-        // Navegação: item ativo com um véu da cor de destaque, ícone e barrinha no destaque
-        Brush("NavSelectedBrush", WithAlpha(accent, (byte)(dark ? 0x17 : 0x14)));
-        Brush("NavSelectedBorderBrush", WithAlpha(accent, (byte)(dark ? 0x26 : 0x22)));
-        Brush("NavHoverBrush", dark ? WithAlpha(Colors.White, 0x08) : WithAlpha(Colors.Black, 0x06));
+        // Navegação: item ativo um degrau mais claro, com texto forte e ícone preenchido
+        Brush("NavSelectedBrush", neutral ? WithAlpha(dark ? Colors.White : Colors.Black, (byte)(dark ? 0x20 : 0x12)) : WithAlpha(accent, (byte)(dark ? 0x1C : 0x18)));
+        Brush("NavSelectedBorderBrush", WithAlpha(accent, 0));
+        Brush("NavHoverBrush", dark ? WithAlpha(Colors.White, 0x12) : WithAlpha(Colors.Black, 0x0A));
 
-        // Botões: o principal é preenchido com o destaque nos dois temas (texto escuro ou claro conforme o contraste);
-        // o secundário é o destaque translúcido
-        // O texto do botão é pequeno (12,5 px): exige 4,5:1, e não os 3:1 de ícones. Sem contraste suficiente com
-        // branco nem com o escuro, o preenchimento escurece até alcançar (ex.: ciano Vibrante no tema claro).
-        var (primaryFill, onPrimary) = PrimaryPair(accent);
+        // Botões: o principal é da cor do texto nos temas neutros (só um por tela) e do destaque nos demais; os outros são
+        // degraus neutros, sem borda. O texto do botão é pequeno: exige 4,5:1 em repouso, hover e pressionado; sem
+        // contraste suficiente, o preenchimento escurece até alcançar.
+        var (primaryFill, onPrimary) = inkButtons ? (C(palette.Text), dark ? Colors.Black : Colors.White) : PrimaryPair(accent);
         Brush("PrimaryFillBrush", primaryFill);
         Brush("OnPrimaryBrush", onPrimary);
-        Brush("SecondaryFillBrush", WithAlpha(accent, (byte)(dark ? 0x24 : 0x16)));
-        Brush("SecondaryBorderBrush", WithAlpha(accent, (byte)(dark ? 0x4D : 0x3A)));
-        Brush("OnSecondaryBrush", dark ? Blend(accent, Colors.White, 0.55) : Blend(accent, Colors.Black, 0.18));
-        // Azul para números e textos de destaque (mais claro no escuro, mais fechado no claro)
+        var ink = dark ? Colors.White : Colors.Black;
+        var card = C(palette.Card) with { A = 255 };
+        Brush("ButtonFillBrush", Blend(card, ink, dark ? 0.065 : 0.05));
+        Brush("SecondaryFillBrush", Blend(card, ink, dark ? 0.11 : 0.1));
+        Brush("SecondaryBorderBrush", WithAlpha(C(palette.Border), 0));
+        Brush("OnSecondaryBrush", C(palette.Text));
+        // Trilha apagada dos medidores de traços
+        Brush("TrackBrush", Blend(card, ink, dark ? 0.13 : 0.14));
+        // Destaque para números e textos (mais claro no escuro, mais fechado no claro)
         Brush("AccentTextBrush", dark ? Blend(accent, Colors.White, 0.2) : Blend(accent, Colors.Black, 0.1));
 
-        // Superfícies uniformes, caixa interna mais escura e card elevado.
+        // Superfícies uniformes: a caixa interna e as camadas flutuantes ficam um degrau acima do card
         var baseColor = C(palette.Card) with { A = 255 };
         Color Surf(Color c) => translucent ? WithAlpha(c, 0xA8) : c;
         // Mantém o tipo de pincel usado pelos componentes, com a mesma cor nas duas pontas.
         resources["CardBgBrush"] = Frozen(new LinearGradientBrush(Surf(baseColor), Surf(baseColor), new Point(0, 0), new Point(0, 1)));
-        Brush("CardInsetBrush", Surf(dark ? Blend(baseColor, Colors.Black, 0.32) : Blend(baseColor, C("#EEF1F6"), 0.7)));
-        Brush("CardElevatedBrush", Surf(dark ? Blend(baseColor, Colors.White, 0.045) : Colors.White));
+        Brush("CardInsetBrush", Surf(Blend(baseColor, dark ? Colors.White : Colors.Black, dark ? 0.03 : 0.03)));
+        Brush("CardElevatedBrush", dark ? Blend(baseColor, Colors.White, 0.03) : Colors.White);
 
-        // Gráficos: linha azul, área em gradiente que some embaixo e grade quase invisível
+        // Gráficos: linha no destaque e, embaixo dela, uma malha de pontos no lugar do degradê
         Brush("ChartLineBrush", accent);
         Brush("ChartSecondaryBrush", info);
-        Brush("ChartGridBrush", WithAlpha(C(palette.Text), (byte)(dark ? 0x0C : 0x12)));
-        resources["ChartFillBrush"] = Frozen(new LinearGradientBrush(WithAlpha(accent, (byte)(dark ? 0x55 : 0x40)), WithAlpha(accent, 0), new Point(0, 0), new Point(0, 1)));
+        Brush("ChartGridBrush", WithAlpha(C(palette.Text), (byte)(dark ? 0x14 : 0x18)));
+        resources["ChartFillBrush"] = DotPattern(WithAlpha(accent, (byte)(dark ? 0x80 : 0x90)));
 
-        // Destaque de cartões principais: o destaque vem do canto superior direito (onde fica o anel de saúde) e some
-        // antes do meio, deixando o texto sobre o grafite
-        var hero = new LinearGradientBrush { StartPoint = new Point(1, 0), EndPoint = new Point(0, 1) };
-        hero.GradientStops.Add(new GradientStop(Surf(Blend(baseColor, accent, aurora ? 0.14 : dark ? 0.10 : 0.05)), 0));
-        hero.GradientStops.Add(new GradientStop(Surf(baseColor), 0.6));
-        resources["HeroBrush"] = Frozen(hero);
+        // Cartão de abertura da página: um degrau acima, plano
+        var lead = Surf(Blend(baseColor, dark ? Colors.White : Colors.Black, 0.03));
+        resources["HeroBrush"] = Frozen(new LinearGradientBrush(lead, lead, new Point(1, 0), new Point(0, 1)));
         // O fundo permanece neutro para não competir com os gráficos e os estados das operações.
         resources["GlowBrush"] = Frozen(new SolidColorBrush(Colors.Transparent));
 
         // Forma e espaço
         var density = settings.Density switch { Density.Compact => 0.78, Density.Comfortable => 1.22, _ => 1.0 };
-        // Raios em degraus: card 14 · caixa interna 9 · controle 8 · selo 6.
-        resources["CardRadius"] = new CornerRadius(14);
-        resources["InsetRadius"] = new CornerRadius(9);
+        // Raios em degraus: card 12 · caixa interna 8 · controle 8 · selo 4.
+        resources["CardRadius"] = new CornerRadius(12);
+        resources["InsetRadius"] = new CornerRadius(8);
         resources["ControlRadius"] = new CornerRadius(8);
-        resources["BadgeRadius"] = new CornerRadius(6);
+        resources["BadgeRadius"] = new CornerRadius(4);
         resources["CardPadding"] = new Thickness(Math.Round(20 * density));
         resources["ContentGap"] = Math.Round(16 * density);
-        resources["FastDuration"] = new Duration(TimeSpan.FromMilliseconds(settings.Animations ? 140 : 0));
-        resources["NormalDuration"] = new Duration(TimeSpan.FromMilliseconds(settings.Animations ? 200 : 0));
+        resources["FastDuration"] = new Duration(TimeSpan.FromMilliseconds(settings.Animations ? 160 : 0));
+        resources["NormalDuration"] = new Duration(TimeSpan.FromMilliseconds(settings.Animations ? 260 : 0));
+    }
+
+    /// <summary>Malha de pontos de 1,5 px a cada 4 px, em coordenadas fixas (não se mexe quando o gráfico anda).</summary>
+    internal static DrawingBrush DotPattern(Color color)
+    {
+        var dot = new GeometryDrawing(Frozen(new SolidColorBrush(color)), null, new RectangleGeometry(new Rect(1, 1, 1.5, 1.5)));
+        return Frozen(new DrawingBrush(dot) { TileMode = TileMode.Tile, Stretch = Stretch.None, AlignmentX = AlignmentX.Left, AlignmentY = AlignmentY.Top,
+            ViewportUnits = BrushMappingMode.Absolute, Viewport = new Rect(0, 0, 4, 4), ViewboxUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, 4, 4) });
     }
 
     private static Color C(string hex) => (Color)ColorConverter.ConvertFromString(hex);

@@ -266,13 +266,13 @@ public partial class MainWindow
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var marker = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center };
+            var marker = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1.5), VerticalAlignment = VerticalAlignment.Center };
             grid.Children.Add(marker);
             var nameText = LiveText(name, 13, "MutedBrush"); nameText.Margin = new Thickness(12, 0, 12, 0);
             Grid.SetColumn(nameText, 1); grid.Children.Add(nameText);
             var state = LiveText("", 11.5, "MutedBrush", bold: true);
             Grid.SetColumn(state, 2); grid.Children.Add(state);
-            var row = new Border { Child = grid, Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 0, 2) };
+            var row = new Border { Child = grid, Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 0, 2) };
             stepsList.Children.Add(row);
             var step = new LiveStep { Name = name, Prep = prep, Row = row, Marker = marker, Title = nameText, Status = state };
             steps.Add(step);
@@ -302,7 +302,7 @@ public partial class MainWindow
             {
                 var value = finished * 100.0 / main.Count;
                 progress.IsIndeterminate = false;
-                progress.BeginAnimation(RangeBase.ValueProperty, new DoubleAnimation(value, TimeSpan.FromMilliseconds(AppearanceService.AnimationsEnabled ? 350 : 0)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+                progress.BeginAnimation(RangeBase.ValueProperty, new DoubleAnimation(value, TimeSpan.FromMilliseconds(AppearanceService.AnimationsEnabled ? 350 : 0)) { EasingFunction = Motion.Ease });
                 percent.Visibility = Visibility.Visible;
                 percent.Text = $"{(int)Math.Round(value)}%";
                 summary.Text = $"{finished} de {main.Count} etapas · faltam {left}";

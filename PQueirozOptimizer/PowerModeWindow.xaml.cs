@@ -73,13 +73,13 @@ public partial class PowerModeWindow : Window
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var chip = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(10), Child = GlyphIcon(glyph, 15, active ? "OnAccentBrush" : "AccentBrush") };
+        var chip = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(8), Child = GlyphIcon(glyph, 15, active ? "OnAccentBrush" : "AccentBrush") };
         chip.SetResourceReference(Border.BackgroundProperty, active ? "AccentGradientBrush" : "AccentSoftBrush");
         grid.Children.Add(chip);
 
         var text = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
-        var detail = new TextBlock { Text = subtitle, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+        var detail = new TextBlock { Text = subtitle, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
         detail.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         text.Children.Add(detail);
         Grid.SetColumn(text, 1);

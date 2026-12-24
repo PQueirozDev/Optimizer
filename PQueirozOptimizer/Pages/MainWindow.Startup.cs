@@ -51,7 +51,7 @@ public partial class MainWindow
         var toolbar = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
         var searchField = new Grid { Width = 280, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
         var search = new TextBox { Text = _startupFilter, Height = 38 };
-        var placeholder = new TextBlock { Text = "Filtrar por nome, editor ou caminho…", IsHitTestVisible = false, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5, Visibility = string.IsNullOrEmpty(_startupFilter) ? Visibility.Visible : Visibility.Collapsed };
+        var placeholder = new TextBlock { Text = "Filtrar por nome, editor ou caminho…", IsHitTestVisible = false, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 13, Visibility = string.IsNullOrEmpty(_startupFilter) ? Visibility.Visible : Visibility.Collapsed };
         placeholder.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         searchField.Children.Add(search); searchField.Children.Add(placeholder);
         DockPanel.SetDock(searchField, Dock.Right); toolbar.Children.Add(searchField);
@@ -139,7 +139,7 @@ public partial class MainWindow
             _autorunsList.Children.Clear();
             var loading = new StackPanel();
             loading.Children.Add(SectionHeader("Lendo o que inicia com o Windows…", "Itens de logon, tarefas agendadas e serviços."));
-            loading.Children.Add(new ProgressBar { IsIndeterminate = true, Height = 5 });
+            loading.Children.Add(new ProgressBar { IsIndeterminate = true, Height = 8 });
             _autorunsList.Children.Add(Surface(loading));
             return;
         }
@@ -162,7 +162,7 @@ public partial class MainWindow
         foreach (var (category, label) in new (AutorunCategory?, string)[] { (null, "Tudo"), (AutorunCategory.Logon, "Logon"), (AutorunCategory.Tasks, "Tarefas agendadas"), (AutorunCategory.Services, "Serviços") })
         {
             var count = category is null ? visible.Count : visible.Count(e => e.Category == category);
-            var tab = new Button { Content = $"{label} ({count})", Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 8), FontSize = 12.5 };
+            var tab = new Button { Content = $"{label} ({count})", Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 8), FontSize = 13 };
             if (category == _autorunsCategory) Primary(tab);
             else
             {
@@ -189,7 +189,7 @@ public partial class MainWindow
             .ThenBy(g => g.Key.Location, StringComparer.OrdinalIgnoreCase);
         foreach (var group in groups)
         {
-            var header = new TextBlock { Text = group.Key.Location, FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4, list.Children.Count == 0 ? 0 : 16, 0, 6), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = group.Key.Location };
+            var header = new TextBlock { Text = group.Key.Location, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4, list.Children.Count == 0 ? 0 : 16, 0, 6), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = group.Key.Location };
             header.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
             header.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
             list.Children.Add(header);
@@ -225,12 +225,12 @@ public partial class MainWindow
 
         // Nomes, descrições dos fabricantes, editores e caminhos vêm do sistema: o tradutor não mexe neles
         var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
-        var name = new TextBlock { Text = entry.Name, FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Tag = Translator.SystemDataTag };
+        var name = new TextBlock { Text = entry.Name, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Tag = Translator.SystemDataTag };
         names.Children.Add(name);
         var about = entry.Description.Length > 0 ? entry.Description : entry.Detail;
         if (about.Length > 0)
         {
-            var aboutText = new TextBlock { Text = about, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0), Tag = entry.Description.Length > 0 ? Translator.SystemDataTag : null };
+            var aboutText = new TextBlock { Text = about, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0), Tag = entry.Description.Length > 0 ? Translator.SystemDataTag : null };
             aboutText.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
             names.Children.Add(aboutText);
         }
@@ -241,7 +241,7 @@ public partial class MainWindow
         var publisher = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
         var publisherName = entry.Signature == SignatureStatus.Verified && entry.Signer.Length > 0 ? entry.Signer : entry.Company;
         if (publisherName.Length > 0)
-            publisher.Children.Add(new TextBlock { Text = publisherName, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = publisherName, Tag = Translator.SystemDataTag });
+            publisher.Children.Add(new TextBlock { Text = publisherName, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = publisherName, Tag = Translator.SystemDataTag });
         var (badge, tone) = entry.ImagePath != null && !entry.FileExists ? ("Arquivo não encontrado", "Warning")
             : entry.Signature switch
             {
@@ -258,7 +258,7 @@ public partial class MainWindow
         }
         Grid.SetColumn(publisher, 3); grid.Children.Add(publisher);
 
-        var path = new TextBlock { Text = entry.ImagePath ?? entry.Command, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), ToolTip = entry.Command.Length > 0 ? entry.Command : entry.ImagePath, Tag = Translator.SystemDataTag };
+        var path = new TextBlock { Text = entry.ImagePath ?? entry.Command, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0), ToolTip = entry.Command.Length > 0 ? entry.Command : entry.ImagePath, Tag = Translator.SystemDataTag };
         path.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
         path.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         Grid.SetColumn(path, 4); grid.Children.Add(path);
@@ -300,7 +300,7 @@ public partial class MainWindow
         Grid.SetColumn(actions, 5); grid.Children.Add(actions);
 
         // Cores do Autoruns: amarelo = arquivo sumiu, vermelho = sem assinatura válida
-        var row = new Border { Child = grid, Padding = new Thickness(10, 7, 8, 7), CornerRadius = new CornerRadius(10), Margin = new Thickness(0, 0, 0, 3) };
+        var row = new Border { Child = grid, Padding = new Thickness(10, 7, 8, 7), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 0, 3) };
         if (entry.ImagePath != null && !entry.FileExists) row.SetResourceReference(Border.BackgroundProperty, "WarningSoftBrush");
         else if (entry.Signature is SignatureStatus.NotSigned or SignatureStatus.NotVerified) row.SetResourceReference(Border.BackgroundProperty, "DangerSoftBrush");
         if (!entry.Enabled) foreach (UIElement part in new UIElement[] { icon, names, publisher, path }) part.Opacity = 0.5;

@@ -69,8 +69,9 @@ public partial class MainWindow
     /// <summary>Botão "?" que abre a ajuda da função. Só leitura.</summary>
     private Button HelpButton(string title, FeatureHelp help)
     {
-        var button = new Button { Content = GlyphIcon(Glyphs.Info, 12, "MutedBrush"), ToolTip = Translator.Tr("Como funciona"), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        button.SetResourceReference(StyleProperty, "RoundIconButton");
+        var button = new Button { Content = GlyphIcon(Glyphs.Question, 16, "MutedBrush"), ToolTip = Translator.Tr("Como funciona"), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        button.SetResourceReference(StyleProperty, "QuietIconButton");
+        button.Width = button.Height = 28;
         System.Windows.Automation.AutomationProperties.SetName(button, Translator.Tr("Como funciona") + ": " + Translator.Tr(title));
         button.Click += (_, _) =>
         {
@@ -90,17 +91,17 @@ public partial class MainWindow
         panel.Children.Add(head);
         foreach (var (label, text, tone) in new[]
         {
-            ("O QUE FAZ", help.What, "MutedBrush"), ("QUANDO USAR", help.When, "MutedBrush"), ("BENEFÍCIO ESPERADO", help.Benefits, "MutedBrush"),
-            ("RISCOS", help.Risks, "WarningBrush"), ("COMO DESFAZER", help.Undo, "MutedBrush"),
+            ("O que faz", help.What, "MutedBrush"), ("Quando usar", help.When, "MutedBrush"), ("Benefício esperado", help.Benefits, "MutedBrush"),
+            ("Riscos", help.Risks, "WarningBrush"), ("Como desfazer", help.Undo, "MutedBrush"),
         })
         {
-            var l = new TextBlock { Text = Translator.Tr(label), FontSize = 10.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 2) };
+            var l = new TextBlock { Text = Translator.Tr(label), FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 10, 0, 2) };
             l.SetResourceReference(TextBlock.ForegroundProperty, tone);
-            var t = new TextBlock { Text = Translator.Tr(text), FontSize = 12.5, TextWrapping = TextWrapping.Wrap, LineHeight = 18 };
+            var t = new TextBlock { Text = Translator.Tr(text), FontSize = 13, TextWrapping = TextWrapping.Wrap, LineHeight = 18 };
             t.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
             panel.Children.Add(l); panel.Children.Add(t);
         }
-        var card = new Border { Child = panel, Padding = new Thickness(16, 14, 16, 16), CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1) };
+        var card = new Border { Child = panel, Padding = new Thickness(16, 14, 16, 16), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1) };
         card.SetResourceReference(Border.BackgroundProperty, "CardElevatedBrush");
         card.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
         return card;

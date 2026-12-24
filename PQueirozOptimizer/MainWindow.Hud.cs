@@ -69,8 +69,8 @@ public partial class MainWindow
     {
         bar.Value = value;
         text.Text = $"{value:0}%";
-        // Acima de 85% o medidor fica em alerta
-        text.SetResourceReference(TextBlock.ForegroundProperty, value >= 85 ? "DangerBrush" : value >= 65 ? "WarningBrush" : "TextBrush");
+        // Acima de 80% o medidor fica em alerta
+        text.SetResourceReference(TextBlock.ForegroundProperty, value >= 90 ? "DangerBrush" : value >= 80 ? "WarningBrush" : "TextBrush");
     }
 
     internal static string FormatRate(double bytesPerSecond)
@@ -84,19 +84,19 @@ public partial class MainWindow
     {
         if (!IsVisible || !AppearanceService.AnimationsEnabled) return; // janela não exibida, teste ou animações desligadas
         if (ContentHost.Children.Count == 0 || ContentHost.Children[0] is not Panel page) return;
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var ease = Motion.Ease;
         var index = 0;
         foreach (UIElement block in page.Children)
         {
             if (index >= 10) break; // o que está fora da tela não precisa de animação
-            // Transições curtas (até 220 ms): a página aparece rápido e a cascata só sugere a ordem
+            // Transições curtas (até 280 ms): a página aparece rápido e a cascata só sugere a ordem
             var delay = TimeSpan.FromMilliseconds(index++ * 30);
             // Reaproveita o deslocamento do efeito de "subir ao passar o mouse" dos cartões
             var slide = block.RenderTransform as TranslateTransform ?? new TranslateTransform();
             block.RenderTransform = slide;
             block.Opacity = 0; // invisível até a vez dele na cascata
-            block.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)) { BeginTime = delay, EasingFunction = ease });
-            slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(220)) { BeginTime = delay, EasingFunction = ease, FillBehavior = FillBehavior.Stop });
+            block.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(240)) { BeginTime = delay, EasingFunction = ease });
+            slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(280)) { BeginTime = delay, EasingFunction = ease, FillBehavior = FillBehavior.Stop });
         }
     }
 
@@ -111,6 +111,6 @@ public partial class MainWindow
             label.Text = Translator.Tr(pending ? "Pendente" : "ATIVO");
             label.SetResourceReference(TextBlock.ForegroundProperty, pending ? "WarningBrush" : "SuccessBrush");
         }
-        if (SubTabs != null) RefreshTopNav(_topNavPage);
+        if (RailNav != null) RefreshTopNav(_topNavPage);
     }
 }

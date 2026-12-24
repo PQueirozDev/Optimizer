@@ -238,7 +238,7 @@ public partial class MainWindow
         var slide = new TranslateTransform(0, 8);
         card.RenderTransform = slide;
         card.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
-        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(8, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = Motion.Ease });
         if (animate) TutorialLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(250)));
     }
 
@@ -247,7 +247,7 @@ public partial class MainWindow
         var total = _tutorialSteps!.Count;
         var panel = new StackPanel { Width = 340 };
         var top = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-        var count = new TextBlock { Text = $"{_tutorialIndex + 1} / {total}", FontSize = 11, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Tag = Translator.SystemDataTag };
+        var count = new TextBlock { Text = $"{_tutorialIndex + 1} / {total}", FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Tag = Translator.SystemDataTag };
         count.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         DockPanel.SetDock(count, Dock.Right); top.Children.Add(count);
         var chip = IconChip(Glyphs.Lightning, "Accent", 30); chip.HorizontalAlignment = HorizontalAlignment.Left; top.Children.Add(chip);
@@ -256,7 +256,7 @@ public partial class MainWindow
         title.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         title.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
         panel.Children.Add(title);
-        var text = new TextBlock { Text = Translator.Tr(step.Description), FontSize = 12.5, Margin = new Thickness(0, 6, 0, 14), TextWrapping = TextWrapping.Wrap, LineHeight = 19 };
+        var text = new TextBlock { Text = Translator.Tr(step.Description), FontSize = 13, Margin = new Thickness(0, 6, 0, 14), TextWrapping = TextWrapping.Wrap, LineHeight = 19 };
         text.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         panel.Children.Add(text);
 
@@ -292,7 +292,7 @@ public partial class MainWindow
         }
         panel.Children.Add(buttons);
 
-        var card = new Border { Child = panel, Padding = new Thickness(20, 18, 20, 18), CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(1) };
+        var card = new Border { Child = panel, Padding = new Thickness(20, 18, 20, 18), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1) };
         card.SetResourceReference(Border.BackgroundProperty, "PanelBrush");
         card.SetResourceReference(Border.BorderBrushProperty, "CardHoverBorderBrush");
         card.Effect = new DropShadowEffect { BlurRadius = 40, ShadowDepth = 10, Opacity = 0.55, Color = Colors.Black };

@@ -43,11 +43,11 @@ public partial class MainWindow
         foreach (var (number, title, detail) in stepItems)
         {
             var row = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
-            var badge = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Top };
+            var badge = new Border { Width = 26, Height = 26, CornerRadius = new CornerRadius(12), Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Top };
             var done = number == "2" && _cleanInstaller != null;
             badge.SetResourceReference(Border.BackgroundProperty, done ? "SuccessBrush" : "AccentGradientBrush");
             // Cor do número pelo contraste com o fundo (branco sobre o verde ou o ciano ficava ilegível)
-            var badgeText = new TextBlock { Text = done ? "✓" : number, FontWeight = FontWeights.Bold, FontSize = 12.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Tag = Translator.SystemDataTag };
+            var badgeText = new TextBlock { Text = done ? "✓" : number, FontWeight = FontWeights.Bold, FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Tag = Translator.SystemDataTag };
             badgeText.SetResourceReference(TextBlock.ForegroundProperty, done ? "OnSuccessBrush" : "OnPrimaryBrush");
             badge.Child = badgeText;
             DockPanel.SetDock(badge, Dock.Left); row.Children.Add(badge);

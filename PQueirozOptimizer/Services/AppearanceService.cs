@@ -24,9 +24,9 @@ public static class AppearanceService
 
     public static double Space(double value) => Math.Round(value * DensityFactor);
 
-    public static Thickness CardPadding => new(Space(22));
+    public static Thickness CardPadding => new(Space(20));
 
-    public static double Gap => Space(14);
+    public static double Gap => Space(12);
 
     /// <summary>Escala dos cards de monitoramento e hardware (Compacto/Médio/Grande).</summary>
     public static double CardScale => Current.CardSize switch { CardSize.Compact => 0.82, CardSize.Large => 1.2, _ => 1.0 };
@@ -41,6 +41,6 @@ public static class AppearanceService
     /// <summary>Guarda uma preferência que não muda o visual (ex.: categorias recolhidas), sem redesenhar a janela.</summary>
     public static void SetQuietly(AppearanceSettings settings) => Current = settings.Clone();
 
-    /// <summary>Valores de fábrica: Grafite ciano, intensidade Padrão, densidade Padrão, cards Médios, animações ligadas.</summary>
+    /// <summary>Valores de fábrica: Bancada (preto e cinza neutro), intensidade Padrão, densidade Padrão, cards Médios, animações ligadas.</summary>
     public static AppearanceSettings Defaults() => new();
 }

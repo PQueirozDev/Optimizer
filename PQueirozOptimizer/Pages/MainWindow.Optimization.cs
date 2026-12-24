@@ -70,7 +70,7 @@ public partial class MainWindow
                 Tag = cat,
                 Padding = new Thickness(14, 6, 14, 6),
                 Margin = new Thickness(0, 0, 8, 8),
-                FontSize = 12.5,
+                FontSize = 13,
             };
             if (isSelected) Primary(pill);
             else

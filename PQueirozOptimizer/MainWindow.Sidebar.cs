@@ -2,20 +2,17 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Media.Animation;
 using PQueirozOptimizer.Services;
 
 namespace PQueirozOptimizer;
 
 /// <summary>
-/// Barra lateral: categorias recolhíveis (PRINCIPAL, OTIMIZAÇÃO, DESEMPENHO, FERRAMENTAS, SISTEMA) e modo compacto
-/// só com ícones (86 px, com a margem do painel flutuante) com o nome nas dicas, por preferência, Ctrl+B ou automaticamente em janelas estreitas.
-/// A navegação por teclado (Tab e setas) funciona nos dois modos. A barra superior também se adapta à largura.
+/// Modos do trilho de navegação: completo (232 px) ou só ícones (64 px), por preferência, por Ctrl+B ou sozinho em
+/// janelas estreitas. A barra superior também se adapta à largura.
 /// </summary>
 public partial class MainWindow
 {
-    private const double SidebarWidth = 250, SidebarCompactWidth = 86;
-    private bool _sidebarCompactApplied;
+    private const double SidebarWidth = 232, SidebarCompactWidth = 64, RailBreakpoint = 1040;
     private bool? _sidebarForcedByWidth;
 
     private bool SidebarShouldBeCompact => AppearanceService.Current.CompactSidebar || (_sidebarForcedByWidth ?? false);
@@ -47,25 +44,17 @@ public partial class MainWindow
     {
         if (!_sidebarHooked) HookSidebarEvents();
         _sidebarHooked = true;
-        // Categorias recolhidas na última vez
-        var collapsed = AppearanceService.Current.CollapsedNavGroups ?? new List<string>();
-        foreach (var (header, group) in NavCategories())
-        {
-            var isCollapsed = collapsed.Contains(header.Tag as string ?? "");
-            header.IsChecked = !isCollapsed;
-            group.Visibility = isCollapsed ? Visibility.Collapsed : Visibility.Visible;
-        }
         ApplySidebarMode();
         ApplyTopBarMode(ActualWidth > 0 ? ActualWidth : Width);
     }
 
     private void HookSidebarEvents()
     {
-        SizeChanged += (_, e) =>
+        RootGrid.SizeChanged += (_, e) =>
         {
             ApplyTopBarMode(e.NewSize.Width);
-            // Abaixo de 1000 px a barra completa toma espaço demais do conteúdo
-            var narrow = e.NewSize.Width < 1000;
+            // Medido com a grade e não com a janela: vale também para as telas desenhadas sem exibir
+            var narrow = e.NewSize.Width < RailBreakpoint;
             if (_sidebarForcedByWidth == narrow) return;
             _sidebarForcedByWidth = narrow;
             ApplySidebarMode();
@@ -80,79 +69,25 @@ public partial class MainWindow
         };
     }
 
-    private void NavCategory_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not ToggleButton header) return;
-        var group = NavCategories().FirstOrDefault(c => c.Header == header).Group;
-        if (group is null) return;
-        var expanded = header.IsChecked == true;
-        group.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
-        if (expanded && AppearanceService.AnimationsEnabled)
-        {
-            // Os itens aparecem descendo um pouco (160 ms); recolher é imediato
-            var slide = new System.Windows.Media.TranslateTransform(0, -6);
-            group.RenderTransform = slide;
-            group.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
-            slide.BeginAnimation(System.Windows.Media.TranslateTransform.YProperty, new DoubleAnimation(-6, 0, TimeSpan.FromMilliseconds(160)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-        }
-        var next = AppearanceService.Current.Clone();
-        var collapsed = NavCategories().Where(c => c.Header.IsChecked != true).Select(c => c.Header.Tag as string ?? "").ToList();
-        next.CollapsedNavGroups = collapsed.Count == 0 ? null : collapsed;
-        // Só guarda a preferência: não precisa redesenhar a página por isso
-        AppearanceService.SetQuietly(next);
-        try { _configService.SaveAppearance(next); }
-        catch (System.IO.IOException ex) { _log.Write("WARN", "Preferências não foram salvas: " + (ex.InnerException?.Message ?? ex.Message)); }
-    }
-
-    /// <summary>Ao abrir uma página por busca ou atalho, a categoria dela abre se estiver recolhida.</summary>
-    private void RevealNavItem(string page)
-    {
-        foreach (var (header, group) in NavCategories())
-        {
-            if (!group.Children.OfType<RadioButton>().Any(n => n.Tag as string == page) || header.IsChecked == true) continue;
-            header.IsChecked = true;
-            group.Visibility = Visibility.Visible;
-        }
-    }
+    // As categorias do NavStack ficam sempre abertas: o trilho mostra só a da página atual
+    private void NavCategory_Click(object sender, RoutedEventArgs e) { }
+    private void RevealNavItem(string page) { }
 
     private void ApplySidebarMode()
     {
-        // Visual Aurora: a navegação fica na barra superior; a coluna da barra lateral antiga não ocupa espaço
-        RootGrid.ColumnDefinitions[0].Width = new GridLength(0);
-        RefreshNavTooltips(false);
-        return;
-#pragma warning disable CS0162 // código mantido para quem quiser voltar a barra lateral
         var compact = SidebarShouldBeCompact;
-        if (compact == _sidebarCompactApplied && RootGrid.ColumnDefinitions[0].Width.Value is SidebarCompactWidth or SidebarWidth) { RefreshNavTooltips(compact); return; }
-        _sidebarCompactApplied = compact;
         RootGrid.ColumnDefinitions[0].Width = new GridLength(compact ? SidebarCompactWidth : SidebarWidth);
-        SidebarLogoText.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        SidebarLogo.Margin = compact ? new Thickness(20, 16, 0, 10) : new Thickness(20, 16, 14, 10);
-        HudPanel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        // Rodapé compacto: só o ícone (o resto vai para a dica)
-        AccountInfo.Visibility = ThemeButton.Visibility = SidebarSettingsButton.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        AccountCard.Padding = compact ? new Thickness(7) : new Thickness(10, 9, 10, 9);
-        AccountCard.ToolTip = compact ? AccountLabel.Text + (string.IsNullOrEmpty(AccountBadgeText.Text) ? "" : " · " + AccountBadgeText.Text) : null;
-        SidebarScroll.Padding = compact ? new Thickness(8, 0, 8, 0) : new Thickness(12, 0, 12, 0);
-        foreach (var (header, group) in NavCategories())
-        {
-            // No modo compacto não há nomes de categoria: todos os ícones ficam visíveis, separados por um respiro
-            header.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-            group.Visibility = compact || header.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-            group.Margin = compact ? new Thickness(0, 8, 0, 0) : new Thickness(0);
-        }
-        foreach (var nav in NavItems())
-        {
-            nav.HorizontalContentAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Stretch;
-            foreach (var text in NavTexts(nav)) text.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        }
         RefreshNavTooltips(compact);
-#pragma warning restore CS0162
+        SidebarLogoText.Visibility = HudPanel.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        SidebarFooter.Margin = compact ? new Thickness(15, 8, 15, 8) : new Thickness(12, 8, 12, 8);
+        if (compact == _railCompact && RailNav.Children.Count > 0) return;
+        _railCompact = compact;
+        RailFlyout.IsOpen = false;
+        RefreshTopNav(_topNavPage);
     }
 
     private bool _showOperationChip, _showAdminWarning;
     private double _topBarWidth;
-    private bool _topTabsIconOnly;
 
     /// <summary>
     /// Barra superior limpa: o estado da operação e o aviso de administrador só aparecem quando informam algo
@@ -162,13 +97,9 @@ public partial class MainWindow
     {
         if (windowWidth > 0 && !double.IsNaN(windowWidth)) _topBarWidth = windowWidth;
         var width = _topBarWidth;
-        // As abas de categoria dividem a barra com a busca: os extras somem antes de as abas perderem o nome
-        TitleOptChipHost.Visibility = _showOperationChip && width >= 1600 ? Visibility.Visible : Visibility.Collapsed;
-        TitleAdminChipHost.Visibility = _showAdminWarning && width >= 1500 ? Visibility.Visible : Visibility.Collapsed;
-        SearchHost.Width = width is > 0 and < 1200 ? 150 : width is > 0 and < 1440 ? 190 : 250;
-        TopLogoText.Visibility = width is > 0 and < 1360 ? Visibility.Collapsed : Visibility.Visible;
-        var iconOnly = width is > 0 and < 1240;
-        if (iconOnly != _topTabsIconOnly) { _topTabsIconOnly = iconOnly; RefreshTopNav(_topNavPage); }
+        TitleOptChipHost.Visibility = _showOperationChip && width >= 1200 ? Visibility.Visible : Visibility.Collapsed;
+        TitleAdminChipHost.Visibility = _showAdminWarning && width >= 1000 ? Visibility.Visible : Visibility.Collapsed;
+        SearchHost.Width = width is > 0 and < 900 ? 260 : width is > 0 and < 1200 ? 320 : 360;
     }
 
     private void ShowOperationChip(string text)

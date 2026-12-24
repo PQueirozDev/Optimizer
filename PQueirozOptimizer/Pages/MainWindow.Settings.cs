@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -30,7 +30,7 @@ public partial class MainWindow
         var secTitle = new TextBlock
         {
             Text = "Modos e perfis de visualização",
-            FontSize = 18,
+            FontSize = 16,
             FontWeight = FontWeights.SemiBold
         };
         secTitle.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
@@ -39,7 +39,7 @@ public partial class MainWindow
         var secDesc = new TextBlock
         {
             Text = "Personalize quais otimizações deseja visualizar no aplicativo. Você pode alternar entre os perfis prontos ou salvar seus próprios modos personalizados.",
-            FontSize = 12.5,
+            FontSize = 13,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 4, 0, 18)
         };
@@ -53,7 +53,7 @@ public partial class MainWindow
         var selectLabel = new TextBlock
         {
             Text = "Perfil Selecionado:",
-            FontSize = 12.5,
+            FontSize = 13,
             FontWeight = FontWeights.Medium,
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 10, 8)
@@ -113,8 +113,8 @@ public partial class MainWindow
         checkHeaderDock.Children.Add(checkListTitle);
 
         var quickBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        var selectAllBtn = new Button { Content = "Marcar Todas", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0), FontSize = 11 };
-        var deselectAllBtn = new Button { Content = "Desmarcar Todas", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0), FontSize = 11 };
+        var selectAllBtn = new Button { Content = "Marcar Todas", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0, 0, 6, 0), FontSize = 12 };
+        var deselectAllBtn = new Button { Content = "Desmarcar Todas", Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(0), FontSize = 12 };
         quickBtns.Children.Add(selectAllBtn);
         quickBtns.Children.Add(deselectAllBtn);
         DockPanel.SetDock(quickBtns, Dock.Right);
@@ -138,9 +138,9 @@ public partial class MainWindow
             };
 
             var cbContent = new StackPanel();
-            var cbTitle = new TextBlock { Text = opt.Name, FontSize = 12.5, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center };
+            var cbTitle = new TextBlock { Text = opt.Name, FontSize = 13, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center };
             cbTitle.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-            var cbDesc = new TextBlock { Text = opt.Description, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+            var cbDesc = new TextBlock { Text = opt.Description, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
             cbDesc.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
 
             var cbHead = new StackPanel { Orientation = Orientation.Horizontal };
@@ -170,7 +170,7 @@ public partial class MainWindow
             ToolTip = "Digite o nome do novo perfil"
         };
         // Texto de exemplo enquanto a caixa está vazia
-        var placeholder = new TextBlock { Text = "Nome do novo modo…", IsHitTestVisible = false, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5 };
+        var placeholder = new TextBlock { Text = "Nome do novo modo…", IsHitTestVisible = false, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 13 };
         placeholder.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         newProfileBox.TextChanged += (_, _) => placeholder.Visibility = string.IsNullOrEmpty(newProfileBox.Text) ? Visibility.Visible : Visibility.Collapsed;
         var newProfileField = new Grid { Margin = new Thickness(0, 0, 8, 8), VerticalAlignment = VerticalAlignment.Center };
@@ -298,7 +298,7 @@ public partial class MainWindow
         var langTitle = new TextBlock
         {
             Text = "Language / Idioma",
-            FontSize = 18,
+            FontSize = 16,
             FontWeight = FontWeights.SemiBold,
             Tag = Translator.SystemDataTag
         };
@@ -310,7 +310,7 @@ public partial class MainWindow
             Text = _loc.T(
                 "Traduz todo o aplicativo (menus, páginas, drivers e mensagens) para o idioma selecionado.",
                 "Translates the entire app (menus, pages, drivers and messages) to the selected language."),
-            FontSize = 12.5,
+            FontSize = 13,
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 4, 0, 16)
         };

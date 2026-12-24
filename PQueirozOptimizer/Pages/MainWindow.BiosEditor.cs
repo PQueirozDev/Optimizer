@@ -28,9 +28,9 @@ public partial class MainWindow
         foreach (var (label, value) in new[] { ("PLACA-MÃE", $"{board.Manufacturer} {board.Model}".Trim()), ("PROCESSADOR", board.Cpu), ("VERSÃO DA BIOS", board.BiosVersion) })
         {
             var cell = new StackPanel();
-            var l = new TextBlock { Text = label, FontSize = 11, FontWeight = FontWeights.SemiBold };
+            var l = new TextBlock { Text = label, FontSize = 12, FontWeight = FontWeights.SemiBold };
             l.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-            var v = new TextBlock { Text = string.IsNullOrWhiteSpace(value) ? "Não identificado" : value, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 3, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, Tag = string.IsNullOrWhiteSpace(value) ? null : Translator.SystemDataTag };
+            var v = new TextBlock { Text = string.IsNullOrWhiteSpace(value) ? "Não identificado" : value, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 3, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, Tag = string.IsNullOrWhiteSpace(value) ? null : Translator.SystemDataTag };
             v.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
             cell.Children.Add(l); cell.Children.Add(v);
             var box = ListRow(cell); box.Margin = new Thickness(0, 0, 10, 0);
@@ -111,7 +111,7 @@ public partial class MainWindow
         var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
         var searchField = new Grid { Width = 280, Margin = new Thickness(12, 0, 0, 0) };
         var search = new TextBox { Text = _biosSearch, Height = 38 };
-        var placeholder = new TextBlock { Text = "Buscar configuração…", IsHitTestVisible = false, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5, Visibility = _biosSearch.Length == 0 ? Visibility.Visible : Visibility.Collapsed };
+        var placeholder = new TextBlock { Text = "Buscar configuração…", IsHitTestVisible = false, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 13, Visibility = _biosSearch.Length == 0 ? Visibility.Visible : Visibility.Collapsed };
         placeholder.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         searchField.Children.Add(search); searchField.Children.Add(placeholder);
         DockPanel.SetDock(searchField, Dock.Right); bar.Children.Add(searchField);
@@ -119,7 +119,7 @@ public partial class MainWindow
         foreach (var (id, title) in new[] { ("recomendados", "Recomendados"), ("alterados", "Alterados"), ("todos", "Todas") })
         {
             var count = id switch { "recomendados" => settings.Count(s => BiosService.RecommendationFor(s) != null), "alterados" => settings.Count(s => s.Changed), _ => settings.Count };
-            var pill = new Button { Content = $"{title}  {count}", Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 0), FontSize = 12.5 };
+            var pill = new Button { Content = $"{title}  {count}", Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 0), FontSize = 13 };
             if (_biosFilter == id) Primary(pill);
             pill.Click += (_, _) => { _biosFilter = id; ShowBios(); };
             filters.Children.Add(pill);
@@ -211,7 +211,7 @@ public partial class MainWindow
             text.Children.Add(h);
         }
         row.Children.Add(text);
-        var border = new Border { Child = row, Padding = new Thickness(16, 12, 16, 12), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 8) };
+        var border = new Border { Child = row, Padding = new Thickness(16, 12, 16, 12), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 8) };
         border.SetResourceReference(Border.BackgroundProperty, "PanelBrush");
         border.SetResourceReference(Border.BorderBrushProperty, s.Changed ? "AccentBrush" : "BorderSubtleBrush");
         return border;

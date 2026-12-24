@@ -65,7 +65,7 @@ public partial class MainWindow
             var slide = new TranslateTransform(0, 4);
             part.RenderTransform = slide;
             part.BeginAnimation(OpacityProperty, new DoubleAnimation(0.35, 1, TimeSpan.FromMilliseconds(160)));
-            slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(4, 0, TimeSpan.FromMilliseconds(160)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+            slide.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(4, 0, TimeSpan.FromMilliseconds(160)) { EasingFunction = Motion.Ease });
         }
     }
 
@@ -82,9 +82,9 @@ public partial class MainWindow
         close.SetResourceReference(StyleProperty, "GhostButton");
         DockPanel.SetDock(close, Dock.Right); dock.Children.Add(close);
         var text = new StackPanel { Margin = new Thickness(12, 0, 0, 0) };
-        var t = new TextBlock { Text = Translator.Tr(title), FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+        var t = new TextBlock { Text = Translator.Tr(title), FontSize = 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
         t.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-        var m = new TextBlock { Text = Translator.Tr(message), FontSize = 12.5, Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap };
+        var m = new TextBlock { Text = Translator.Tr(message), FontSize = 13, Margin = new Thickness(0, 2, 0, 0), TextWrapping = TextWrapping.Wrap };
         m.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         text.Children.Add(t); if (!string.IsNullOrWhiteSpace(message)) text.Children.Add(m);
         dock.Children.Add(text);
@@ -98,7 +98,7 @@ public partial class MainWindow
         ToastHost.Children.Add(toast);
         while (ToastHost.Children.Count > 4) ToastHost.Children.RemoveAt(0);
 
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var ease = Motion.Ease;
         if (!AppearanceService.AnimationsEnabled) { toast.Opacity = 1; slide.X = 0; }
         else toast.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(220)));
         if (AppearanceService.AnimationsEnabled) slide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(40, 0, TimeSpan.FromMilliseconds(320)) { EasingFunction = ease });
@@ -117,28 +117,29 @@ public partial class MainWindow
     }
 
     // ================= Abas =================
-    /// <summary>Controle segmentado (abas em forma de pílula) com a aba ativa em gradiente.</summary>
+    /// <summary>Abas da página: controle segmentado; a ativa fica um degrau acima, com o ícone preenchido no destaque.</summary>
     private Border Tabs(IReadOnlyList<(string Glyph, string Title)> tabs, int selected, Action<int> onSelect)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        var row = new WrapPanel();
         for (var i = 0; i < tabs.Count; i++)
         {
-            var index = i;
+            var index = i; var active = i == selected;
             var content = new StackPanel { Orientation = Orientation.Horizontal };
-            var icon = GlyphIcon(tabs[i].Glyph, 13, i == selected ? "OnPrimaryBrush" : "MutedBrush"); icon.Margin = new Thickness(0, 0, 8, 0);
+            var icon = GlyphIcon(tabs[i].Glyph, 16, active ? "AccentBrush" : "MutedBrush"); icon.Margin = new Thickness(0, 0, 8, 0);
+            if (active) icon.SetResourceReference(TextBlock.FontFamilyProperty, "IconFillFont");
             content.Children.Add(icon);
-            var label = new TextBlock { Text = tabs[i].Title, FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-            label.SetResourceReference(TextBlock.ForegroundProperty, i == selected ? "OnPrimaryBrush" : "MutedBrush");
+            var label = new TextBlock { Text = tabs[i].Title, FontSize = 13, FontWeight = active ? FontWeights.SemiBold : FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center };
+            label.SetResourceReference(TextBlock.ForegroundProperty, active ? "TextBrush" : "TextSecondaryBrush");
             content.Children.Add(label);
-            var button = new Button { Content = content, Padding = new Thickness(16, 8, 16, 8), Margin = new Thickness(0, 0, 4, 0), BorderThickness = new Thickness(0) };
-            if (i == selected) button.SetResourceReference(StyleProperty, "PrimaryButton");
-            else { button.Background = Brushes.Transparent; button.BorderBrush = Brushes.Transparent; }
+            var button = new Button { Content = content, Height = 32, Padding = new Thickness(12, 0, 14, 0), Margin = new Thickness(0, 0, 2, 0) };
+            button.SetResourceReference(StyleProperty, "GhostButton");
+            QrzUi.SetCornerRadius(button, new CornerRadius(6));
+            if (active) { button.SetResourceReference(BackgroundProperty, "SecondaryFillBrush"); System.Windows.Automation.AutomationProperties.SetItemStatus(button, Translator.Tr("Página atual")); }
             button.Click += (_, _) => onSelect(index);
             row.Children.Add(button);
         }
-        var bar = new Border { Child = row, Padding = new Thickness(5), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 18) };
+        var bar = new Border { Child = row, Padding = new Thickness(4, 4, 2, 4), CornerRadius = new CornerRadius(8), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 16) };
         bar.SetResourceReference(Border.BackgroundProperty, "CardBgBrush");
-        bar.SetResourceReference(Border.BorderBrushProperty, "BorderSubtleBrush");
         return bar;
     }
 
@@ -290,7 +291,7 @@ public partial class MainWindow
         SearchResults.Children.Clear();
         if (_paletteResults.Count == 0)
         {
-            var none = new TextBlock { Text = "Nada encontrado.", FontSize = 12.5, Margin = new Thickness(12, 10, 12, 10) };
+            var none = new TextBlock { Text = "Nada encontrado.", FontSize = 13, Margin = new Thickness(12, 10, 12, 10) };
             none.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
             SearchResults.Children.Add(none);
         }
@@ -298,20 +299,20 @@ public partial class MainWindow
         {
             var entry = _paletteResults[i];
             var row = new DockPanel();
-            var section = new TextBlock { Text = entry.Section, FontSize = 11, VerticalAlignment = VerticalAlignment.Center };
+            var section = new TextBlock { Text = entry.Section, FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
             section.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
             DockPanel.SetDock(section, Dock.Right); row.Children.Add(section);
             var favorite = _configService.IsFavorite(entry.Title);
-            var star = new TextBlock { Text = favorite ? "\u2605" : "\u2606", FontSize = 15, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand,
+            var star = new TextBlock { Text = favorite ? "\u2605" : "\u2606", FontSize = 16, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand,
                 ToolTip = Translator.Tr(favorite ? "Tirar dos favoritos (Ctrl+D)" : "Adicionar aos favoritos (Ctrl+D)") };
             star.SetResourceReference(TextBlock.ForegroundProperty, favorite ? "WarningBrush" : "MutedBrush");
             star.MouseLeftButtonDown += (_, e) => { e.Handled = true; ToggleFavorite(entry); };
             DockPanel.SetDock(star, Dock.Right); row.Children.Add(star);
             var chip = IconChip(entry.Glyph, i == _paletteIndex ? "Accent" : "Info", 30); DockPanel.SetDock(chip, Dock.Left); row.Children.Add(chip);
-            var title = new TextBlock { Text = entry.Title, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(12, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+            var title = new TextBlock { Text = entry.Title, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(12, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
             title.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
             row.Children.Add(title);
-            var item = new Border { Child = row, Padding = new Thickness(10, 8, 12, 8), CornerRadius = new CornerRadius(10), Cursor = Cursors.Hand };
+            var item = new Border { Child = row, Padding = new Thickness(10, 8, 12, 8), CornerRadius = new CornerRadius(8), Cursor = Cursors.Hand };
             if (i == _paletteIndex) item.SetResourceReference(Border.BackgroundProperty, "NavSelectedBrush");
             else item.Background = Brushes.Transparent;
             var index = i;

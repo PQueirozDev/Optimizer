@@ -96,7 +96,7 @@ public partial class MainWindow
         var welcome = new TextBlock { Text = Tr("Seu computador"), FontSize = 13 };
         welcome.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         stack.Children.Add(welcome);
-        var name = new TextBlock { Text = Environment.MachineName, FontSize = 28 * AppearanceService.CardScale, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, Tag = Translator.SystemDataTag };
+        var name = new TextBlock { Text = Environment.MachineName, FontSize = 30 * AppearanceService.CardScale, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis, Tag = Translator.SystemDataTag };
         name.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
         name.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         stack.Children.Add(name);
@@ -134,10 +134,10 @@ public partial class MainWindow
                 row.Children.Add(dot);
                 var texts = new StackPanel();
                 var head = new DockPanel();
-                var status = new TextBlock { Text = Tr(indicator.Status), FontSize = 12.5, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
+                var status = new TextBlock { Text = Tr(indicator.Status), FontSize = 13, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
                 status.SetResourceReference(TextBlock.ForegroundProperty, indicator.Tone is "Muted" ? "MutedBrush" : indicator.Tone + "Brush");
                 DockPanel.SetDock(status, Dock.Right); head.Children.Add(status);
-                var title = new TextBlock { Text = Tr(indicator.Title), FontSize = 13.5, FontWeight = FontWeights.SemiBold };
+                var title = new TextBlock { Text = Tr(indicator.Title), FontSize = 14, FontWeight = FontWeights.SemiBold };
                 title.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
                 head.Children.Add(title);
                 texts.Children.Add(head);

@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -38,14 +38,14 @@ public partial class MainWindow
             var (glyph, title, detail, run) = steps[i];
             var stack = new StackPanel();
             var top = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
-            var number = new TextBlock { Text = (i + 1).ToString("00"), FontSize = 11, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center, Tag = Translator.SystemDataTag };
+            var number = new TextBlock { Text = (i + 1).ToString("00"), FontSize = 12, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Center, Tag = Translator.SystemDataTag };
             number.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
             DockPanel.SetDock(number, Dock.Right); top.Children.Add(number);
             top.Children.Add(IconChip(glyph, "Accent", 30));
             stack.Children.Add(top);
-            var st = new TextBlock { Text = title, FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+            var st = new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
             st.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
-            var sd = new TextBlock { Text = detail, FontSize = 11, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+            var sd = new TextBlock { Text = detail, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
             sd.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
             stack.Children.Add(st); stack.Children.Add(sd);
             var tile = new Button { Content = stack, HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Top, Padding = new Thickness(12, 12, 12, 12), Margin = new Thickness(0, 0, 10, 0), ToolTip = title };

@@ -121,9 +121,9 @@ public partial class MainWindow
     private (Border Card, TextBlock Value) StatTile(string label)
     {
         var stack = new StackPanel();
-        var l = new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
+        var l = new TextBlock { Text = label, FontSize = 12, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
         l.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-        var v = new TextBlock { Text = "—", FontSize = 22, Margin = new Thickness(0, 6, 0, 0), Tag = Translator.SystemDataTag, TextTrimming = TextTrimming.CharacterEllipsis };
+        var v = new TextBlock { Text = "—", FontSize = 20, Margin = new Thickness(0, 6, 0, 0), Tag = Translator.SystemDataTag, TextTrimming = TextTrimming.CharacterEllipsis };
         v.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
         v.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         stack.Children.Add(l); stack.Children.Add(v);

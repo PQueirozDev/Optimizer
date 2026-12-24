@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -103,14 +103,14 @@ public partial class MainWindow
         var bar = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
         var searchField = new Grid { Width = 280, Margin = new Thickness(12, 0, 0, 0) };
         var search = new TextBox { Text = _appsSearch, Height = 38 };
-        var hint = new TextBlock { Text = "Buscar programa…", IsHitTestVisible = false, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5, Visibility = _appsSearch.Length == 0 ? Visibility.Visible : Visibility.Collapsed };
+        var hint = new TextBlock { Text = "Buscar programa…", IsHitTestVisible = false, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 13, Visibility = _appsSearch.Length == 0 ? Visibility.Visible : Visibility.Collapsed };
         hint.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         searchField.Children.Add(search); searchField.Children.Add(hint);
         DockPanel.SetDock(searchField, Dock.Right); bar.Children.Add(searchField);
         var types = new StackPanel { Orientation = Orientation.Horizontal };
         foreach (var (store, title) in new[] { (false, "Área de trabalho"), (true, "Microsoft Store") })
         {
-            var b = new Button { Content = title, Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 0), FontSize = 12.5 };
+            var b = new Button { Content = title, Padding = new Thickness(14, 6, 14, 6), Margin = new Thickness(0, 0, 8, 0), FontSize = 13 };
             if (_appsStore == store) Primary(b);
             b.Click += (_, _) => { _appsStore = store; ShowApps(); };
             types.Children.Add(b);

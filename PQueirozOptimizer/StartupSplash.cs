@@ -158,7 +158,7 @@ public static class StartupSplash
     }
 
     private static DoubleAnimation Ease(double? from, double to, double ms, double beginMs = 0, IEasingFunction? easing = null) =>
-        new(to, TimeSpan.FromMilliseconds(ms)) { From = from, BeginTime = TimeSpan.FromMilliseconds(beginMs), EasingFunction = easing ?? new CubicEase { EasingMode = EasingMode.EaseOut } };
+        new(to, TimeSpan.FromMilliseconds(ms)) { From = from, BeginTime = TimeSpan.FromMilliseconds(beginMs), EasingFunction = easing ?? Motion.Ease };
 
     private static Window Build(Palette p, string version, string firstStatus)
     {
@@ -173,7 +173,7 @@ public static class StartupSplash
 
         var card = new Border
         {
-            Width = width, Height = height, CornerRadius = new CornerRadius(16), Background = Frozen(p.Card), BorderBrush = Frozen(p.Border), BorderThickness = new Thickness(1),
+            Width = width, Height = height, CornerRadius = new CornerRadius(12), Background = Frozen(p.Card), BorderBrush = Frozen(p.Border), BorderThickness = new Thickness(1),
             Effect = new DropShadowEffect { BlurRadius = 40, ShadowDepth = 10, Opacity = 0.4, Color = Colors.Black },
         };
         var layers = new Grid { ClipToBounds = true };
@@ -206,16 +206,16 @@ public static class StartupSplash
         var word = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 20, 0, 0) };
         var display = new FontFamily("Segoe UI Variable Display, Segoe UI");
         foreach (var letter in "Qrztweaks")
-            word.Children.Add(new TextBlock { Text = letter.ToString(), FontSize = 26, FontWeight = FontWeights.Bold, Foreground = Frozen(p.Text), FontFamily = display, RenderTransform = new TranslateTransform() });
+            word.Children.Add(new TextBlock { Text = letter.ToString(), FontSize = 24, FontWeight = FontWeights.Bold, Foreground = Frozen(p.Text), FontFamily = display, RenderTransform = new TranslateTransform() });
         content.Children.Add(word);
-        var subtitle = new TextBlock { Text = "P C   O P T I M I Z E R", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = accent, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 22), RenderTransform = new TranslateTransform() };
+        var subtitle = new TextBlock { Text = "P C   O P T I M I Z E R", FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = accent, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 22), RenderTransform = new TranslateTransform() };
         content.Children.Add(subtitle);
 
-        _status = new TextBlock { Text = firstStatus, FontSize = 12.5, Foreground = Frozen(p.Muted), HorizontalAlignment = HorizontalAlignment.Center };
+        _status = new TextBlock { Text = firstStatus, FontSize = 13, Foreground = Frozen(p.Muted), HorizontalAlignment = HorizontalAlignment.Center };
         content.Children.Add(_status);
         layers.Children.Add(content);
 
-        layers.Children.Add(new TextBlock { Text = "v" + version, FontSize = 11, Foreground = Frozen(p.Muted, 0.8), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 16, 12) });
+        layers.Children.Add(new TextBlock { Text = "v" + version, FontSize = 12, Foreground = Frozen(p.Muted, 0.8), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 16, 12) });
         card.Child = layers;
         window.Content = card;
 
@@ -291,7 +291,7 @@ public static class StartupSplash
         if (_logo?.RenderTransform is TransformGroup { Children: [ScaleTransform logoScale, ..] })
         {
             var pulse = new DoubleAnimationUsingKeyFrames { BeginTime = TimeSpan.FromMilliseconds(260) };
-            pulse.KeyFrames.Add(new EasingDoubleKeyFrame(1.08, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(160)), new CubicEase { EasingMode = EasingMode.EaseOut }));
+            pulse.KeyFrames.Add(new EasingDoubleKeyFrame(1.08, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(160)), Motion.Ease));
             pulse.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(340)), new CubicEase { EasingMode = EasingMode.EaseInOut }));
             logoScale.BeginAnimation(ScaleTransform.ScaleXProperty, pulse);
             logoScale.BeginAnimation(ScaleTransform.ScaleYProperty, pulse);

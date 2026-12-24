@@ -56,11 +56,11 @@ public partial class MainWindow
             var free = new TextBlock { Text = Tr($"{FormatGb(drive.Free)} livres de {FormatGb(drive.Total)}"), FontSize = 12, Tag = Translator.SystemDataTag };
             free.SetResourceReference(TextBlock.ForegroundProperty, used >= 90 ? "WarningBrush" : "MutedBrush");
             DockPanel.SetDock(free, Dock.Right); line.Children.Add(free);
-            var name = new TextBlock { Text = drive.Name, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
+            var name = new TextBlock { Text = drive.Name, FontSize = 13, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
             name.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
             line.Children.Add(name);
             disks.Children.Add(line);
-            var bar = new ProgressBar { Value = used, Maximum = 100, Height = 4, Margin = new Thickness(0, 4, 0, 0) };
+            var bar = new ProgressBar { Value = used, Maximum = 100, Height = 8, Margin = new Thickness(0, 4, 0, 0) };
             bar.SetResourceReference(ForegroundProperty, used >= 90 ? "WarningBrush" : "AccentBrush");
             disks.Children.Add(bar);
         }
@@ -135,10 +135,10 @@ public partial class MainWindow
     private DockPanel StatusLine(string label, string value, bool data = false)
     {
         var line = new DockPanel { Margin = new Thickness(0, 7, 0, 0) };
-        var name = new TextBlock { Text = Tr(label), FontSize = 12.5, Margin = new Thickness(0, 0, 12, 0) };
+        var name = new TextBlock { Text = Tr(label), FontSize = 13, Margin = new Thickness(0, 0, 12, 0) };
         name.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         DockPanel.SetDock(name, Dock.Left); line.Children.Add(name);
-        var text = new TextBlock { Text = value, FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Right, TextTrimming = TextTrimming.CharacterEllipsis };
+        var text = new TextBlock { Text = value, FontSize = 13, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Right, TextTrimming = TextTrimming.CharacterEllipsis };
         if (data) text.Tag = Translator.SystemDataTag;
         text.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         line.Children.Add(text);

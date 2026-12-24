@@ -4,7 +4,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using PQueirozOptimizer.Controls;
 using PQueirozOptimizer.Engine;
 using PQueirozOptimizer.Models;
@@ -36,7 +35,7 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Card clicável: a borda acende no destaque e o card sobe 2 px ao passar o mouse (160 ms). Também é alcançável
+    /// Card clicável: a borda ganha um degrau ao passar o mouse, sem mexer o conteúdo. Também é alcançável
     /// pelo Tab e abre com Enter ou Espaço, com o mesmo realce de borda como indicação de foco.
     /// </summary>
     private static void MakeClickable(Border card, Action click, string? tooltip = null)
@@ -46,14 +45,10 @@ public partial class MainWindow
         card.FocusVisualStyle = null;
         System.Windows.Automation.AutomationProperties.SetName(card, tooltip ?? "");
         if (tooltip != null) card.ToolTip = tooltip;
-        var lift = new TranslateTransform();
-        card.RenderTransform = lift;
         void Hover(bool on)
         {
             // Foco pelo teclado com o destaque sólido (3:1 em todos os temas); o hover do mouse fica mais suave
             card.SetResourceReference(Border.BorderBrushProperty, !on ? "CardBorderBrush" : card.IsKeyboardFocused ? "AccentBrush" : "BorderHoverBrush");
-            if (AppearanceService.AnimationsEnabled)
-                lift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(on ? -2 : 0, TimeSpan.FromMilliseconds(160)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
         }
         card.MouseEnter += (_, _) => Hover(true);
         card.MouseLeave += (_, _) => { if (!card.IsKeyboardFocused) Hover(false); };
@@ -65,7 +60,7 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Título discreto de uma faixa do Início (legenda em maiúsculas, como nos apps de hardware), com um ponto verde
+    /// Título de uma faixa (14, forte, sem maiúsculas), com um ponto verde
     /// opcional de "ao vivo" e uma ação à direita.
     /// </summary>
     private FrameworkElement HomeBandTitle(string title, bool live = false, FrameworkElement? right = null)
@@ -73,14 +68,14 @@ public partial class MainWindow
         var dock = new DockPanel { Margin = new Thickness(2, AppearanceService.Space(6), 2, AppearanceService.Space(10)) };
         if (right != null) { DockPanel.SetDock(right, Dock.Right); dock.Children.Add(right); }
         var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        var t = new TextBlock { Text = Tr(title).ToUpper(CultureInfo.CurrentCulture), FontSize = 11, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
-        t.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        var t = new TextBlock { Text = Tr(title), FontSize = 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        t.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         row.Children.Add(t);
         if (live)
         {
             var dot = StatusDot("Success", 6); dot.Margin = new Thickness(8, 0, 0, 0);
             row.Children.Add(dot);
-            var l = new TextBlock { Text = Tr("ao vivo"), FontSize = 11, Margin = new Thickness(5, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            var l = new TextBlock { Text = Tr("ao vivo"), FontSize = 12, Margin = new Thickness(5, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
             l.SetResourceReference(TextBlock.ForegroundProperty, "SuccessBrush");
             row.Children.Add(l);
         }
@@ -113,7 +108,7 @@ public partial class MainWindow
         var texts = new StackPanel { Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         var l = new TextBlock { Text = label, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
         l.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-        var t = new TextBlock { Text = title, FontSize = 15, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = title, Margin = new Thickness(0, 2, 0, 0) };
+        var t = new TextBlock { Text = title, FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = title, Margin = new Thickness(0, 2, 0, 0) };
         if (titleIsData) t.Tag = Translator.SystemDataTag;
         t.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         texts.Children.Add(l); texts.Children.Add(t);
@@ -167,7 +162,7 @@ public partial class MainWindow
         var greeting = new TextBlock { Text = Tr(Greeting()), FontSize = 14 };
         greeting.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         left.Children.Add(greeting);
-        var title = new TextBlock { Text = Tr(headline), FontSize = 28, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 6) };
+        var title = new TextBlock { Text = Tr(headline), FontSize = 30, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 6) };
         title.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
         title.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         left.Children.Add(title);
@@ -181,7 +176,7 @@ public partial class MainWindow
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
             row.Children.Add(StatusDot(alert.Tone));
-            var t = new TextBlock { Text = Tr(alertText), FontSize = 12.5, FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 0, 0, 0), Tag = Translator.SystemDataTag };
+            var t = new TextBlock { Text = Tr(alertText), FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 0, 0, 0), Tag = Translator.SystemDataTag };
             t.SetResourceReference(TextBlock.ForegroundProperty, alert.Tone + "Brush");
             row.Children.Add(t);
             if (alert.Page is { } page && page != "dashboard") { row.Cursor = Cursors.Hand; row.MouseLeftButtonUp += (_, _) => NavigateTo(page); }
@@ -258,7 +253,7 @@ public partial class MainWindow
         l.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
         head.Children.Add(l);
         stack.Children.Add(head);
-        var value = new TextBlock { Text = "—", FontSize = 28 * AppearanceService.CardScale, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 0), Tag = Translator.SystemDataTag };
+        var value = new TextBlock { Text = "—", FontSize = 30 * AppearanceService.CardScale, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 0), Tag = Translator.SystemDataTag };
         value.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
         value.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         stack.Children.Add(value);
@@ -297,7 +292,7 @@ public partial class MainWindow
         DockPanel.SetDock(chip, Dock.Left); dock.Children.Add(chip);
         var stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         // Até duas linhas: "Laboratório de desempenho" não cabe numa coluna de 1/4 da tela
-        var t = new TextBlock { Text = Tr(title), FontSize = 13.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 13.5 * 2.8, ToolTip = Tr(title) };
+        var t = new TextBlock { Text = Tr(title), FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 13.5 * 2.8, ToolTip = Tr(title) };
         t.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         var s = new TextBlock { Text = status, FontSize = 12, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, Tag = Translator.SystemDataTag };
         s.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
@@ -318,7 +313,7 @@ public partial class MainWindow
         all.SetResourceReference(StyleProperty, "GhostButton");
         all.Click += (_, _) => NavigateTo("history");
         DockPanel.SetDock(all, Dock.Right); head.Children.Add(all);
-        var title = new TextBlock { Text = Tr("Atividade recente"), FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+        var title = new TextBlock { Text = Tr("Atividade recente"), FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
         title.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         head.Children.Add(title);
         stack.Children.Add(head);
@@ -361,11 +356,11 @@ public partial class MainWindow
             var label = new TextBlock { Text = d.Name + (string.IsNullOrWhiteSpace(d.Label) ? "" : $" {d.Label}"), FontSize = 13, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Tag = Translator.SystemDataTag, VerticalAlignment = VerticalAlignment.Center };
             label.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
             name.Children.Add(label);
-            if (d.MediaType is { Length: > 0 } media) { var m = Pill(media, "Info"); m.Padding = new Thickness(6, 0, 6, 0); m.Margin = new Thickness(8, 0, 0, 0); ((TextBlock)m.Child).FontSize = 10; ((TextBlock)m.Child).Tag = Translator.SystemDataTag; name.Children.Add(m); }
+            if (d.MediaType is { Length: > 0 } media) { var m = Pill(media, "Info"); m.Padding = new Thickness(6, 0, 6, 0); m.Margin = new Thickness(8, 0, 0, 0); ((TextBlock)m.Child).FontSize = 12; ((TextBlock)m.Child).Tag = Translator.SystemDataTag; name.Children.Add(m); }
             head.Children.Add(name);
             block.Children.Add(head);
             var tone = d.FreePercent >= 20 ? "AccentGradientBrush" : d.FreePercent >= 10 ? "WarningBrush" : "DangerBrush";
-            var bar = new ProgressBar { Height = 6, Maximum = 100, Value = d.UsedPercent, Margin = new Thickness(0, 8, 0, 0) };
+            var bar = new ProgressBar { Height = 8, Maximum = 100, Value = d.UsedPercent, Margin = new Thickness(0, 8, 0, 0) };
             bar.SetResourceReference(ProgressBar.ForegroundProperty, tone);
             block.Children.Add(bar);
             list.Children.Add(block);
@@ -378,7 +373,7 @@ public partial class MainWindow
             : ("Success", Tr("Espaço suficiente em todas as unidades"));
         var status = new StackPanel { Orientation = Orientation.Horizontal };
         status.Children.Add(StatusDot(statusTone));
-        var s = new TextBlock { Text = statusText, FontSize = 12.5, Margin = new Thickness(9, 0, 0, 0), Tag = Translator.SystemDataTag, TextWrapping = TextWrapping.Wrap };
+        var s = new TextBlock { Text = statusText, FontSize = 13, Margin = new Thickness(9, 0, 0, 0), Tag = Translator.SystemDataTag, TextWrapping = TextWrapping.Wrap };
         s.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
         status.Children.Add(s);
         stack.Children.Add(status);

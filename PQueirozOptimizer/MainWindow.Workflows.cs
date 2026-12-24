@@ -172,7 +172,7 @@ public partial class MainWindow
         text.Children.Add(t);
         if (!string.IsNullOrWhiteSpace(detail))
         {
-            var d = new TextBlock { Text = detail, FontSize = 12.5, Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap };
+            var d = new TextBlock { Text = detail, FontSize = 13, Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap };
             d.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
             text.Children.Add(d);
         }
@@ -186,14 +186,13 @@ public partial class MainWindow
         check.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         check.Margin = new Thickness(0);
 
-        var row = new Border { Child = check, Padding = new Thickness(18, 14, 18, 14), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 8) };
+        var row = new Border { Child = check, Padding = new Thickness(20, 12, 20, 12), Margin = new Thickness(0, 0, 0, 2) };
         row.SetResourceReference(Border.CornerRadiusProperty, "InsetRadius");
-        // Marcada: o mesmo véu do item ativo da navegação (a borda ciano sólida em toda linha marcada pesava na lista)
+        // Linhas coladas (2 px entre elas) leem como uma lista só; a marcada fica um degrau acima
         void Highlight()
         {
             var on = check.IsChecked == true;
-            row.SetResourceReference(Border.BackgroundProperty, on ? "NavSelectedBrush" : "CardInsetBrush");
-            row.SetResourceReference(Border.BorderBrushProperty, on ? "NavSelectedBorderBrush" : "BorderSubtleBrush");
+            row.SetResourceReference(Border.BackgroundProperty, on ? "PanelHoverBrush" : "CardBgBrush");
         }
         check.Checked += (_, _) => Highlight();
         check.Unchecked += (_, _) => Highlight();
@@ -212,7 +211,7 @@ public partial class MainWindow
         DockPanel.SetDock(actions, Dock.Right);
         dock.Children.Add(actions);
         dock.Children.Add(summary);
-        var bar = new Border { Child = dock, Padding = new Thickness(18, 14, 18, 14), Margin = new Thickness(0, 8, 0, 8) };
+        var bar = new Border { Child = dock, Padding = new Thickness(20, 12, 12, 12), Margin = new Thickness(0, 8, 0, 8) };
         bar.SetResourceReference(Border.CornerRadiusProperty, "InsetRadius");
         bar.SetResourceReference(Border.BackgroundProperty, "HeroBrush");
         return bar;
@@ -314,7 +313,7 @@ public partial class MainWindow
         var root = new StackPanel();
         var loading = new StackPanel();
         loading.Children.Add(SectionHeader("Analisando arquivos temporários...", "Isso leva poucos segundos. Nada é apagado nesta etapa."));
-        loading.Children.Add(new ProgressBar { IsIndeterminate = true, Height = 5 });
+        loading.Children.Add(new ProgressBar { IsIndeterminate = true, Height = 8 });
         root.Children.Add(Surface(loading));
         ContentHost.Children.Clear(); ContentHost.Children.Add(root);
         await ExecuteTrackedAsync("Analisar temporários", async token =>

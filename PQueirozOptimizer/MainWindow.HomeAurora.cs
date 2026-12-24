@@ -48,7 +48,7 @@ public partial class MainWindow
         var greeting = new TextBlock { Text = Tr(Greeting()), FontSize = 13, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
         greeting.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
         body.Children.Add(greeting);
-        var title = new TextBlock { Text = Tr(headline), FontSize = 22, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 18), Tag = Translator.SystemDataTag };
+        var title = new TextBlock { Text = Tr(headline), FontSize = 20, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 18), Tag = Translator.SystemDataTag };
         title.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
         title.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         body.Children.Add(title);
@@ -57,10 +57,10 @@ public partial class MainWindow
         var healthValue = new TextBlock { Text = $"{score} / 100", FontSize = 12, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
         healthValue.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         DockPanel.SetDock(healthValue, Dock.Right); healthLabel.Children.Add(healthValue);
-        var healthName = new TextBlock { Text = Tr("SAÚDE"), FontSize = 10.5, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
+        var healthName = new TextBlock { Text = Tr("SAÚDE"), FontSize = 12, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
         healthName.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         healthLabel.Children.Add(healthName); body.Children.Add(healthLabel);
-        var healthBar = new ProgressBar { Value = score, Maximum = 100, Height = 5, Margin = new Thickness(0, 8, 0, 16) };
+        var healthBar = new ProgressBar { Value = score, Maximum = 100, Height = 8, Margin = new Thickness(0, 8, 0, 16) };
         healthBar.SetResourceReference(Control.ForegroundProperty, tone + "Brush");
         body.Children.Add(healthBar);
         var checks = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
@@ -115,7 +115,7 @@ public partial class MainWindow
         var status = new TextBlock { Text = Tr(check.Status), FontSize = 12, Margin = new Thickness(10, 0, 0, 0), Tag = Translator.SystemDataTag, VerticalAlignment = VerticalAlignment.Center };
         status.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         DockPanel.SetDock(status, Dock.Right); dock.Children.Add(status);
-        var name = new TextBlock { Text = Tr(check.Name), FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center, Tag = Translator.SystemDataTag };
+        var name = new TextBlock { Text = Tr(check.Name), FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Tag = Translator.SystemDataTag };
         name.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         dock.Children.Add(name);
         var row = new Border { Child = dock, Background = Brushes.Transparent, Cursor = System.Windows.Input.Cursors.Hand, ToolTip = Tr("Ver detalhes") };
@@ -177,18 +177,18 @@ public partial class MainWindow
             var caption = new StackPanel { Orientation = Orientation.Horizontal };
             var icon = GlyphIcon(glyph, 13, "AccentTextBrush"); icon.Margin = new Thickness(0, 0, 8, 0);
             caption.Children.Add(icon);
-            var l = new TextBlock { Text = label, FontSize = 11.5, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
+            var l = new TextBlock { Text = label, FontSize = 12, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
             l.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
             caption.Children.Add(l); stack.Children.Add(caption);
-            var value = new TextBlock { Text = "—", FontSize = 42, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 6), Tag = Translator.SystemDataTag };
+            var value = new TextBlock { Text = "—", FontSize = 48, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 6), Tag = Translator.SystemDataTag };
             value.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
             value.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
             stack.Children.Add(value);
-            var sub = new TextBlock { Text = "—", FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 16), Tag = Translator.SystemDataTag };
+            var sub = new TextBlock { Text = "—", FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 16), Tag = Translator.SystemDataTag };
             sub.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
             sub.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
             stack.Children.Add(sub);
-            var bar = new ProgressBar { Maximum = 100, Height = 4 };
+            var bar = new ProgressBar { Maximum = 100, Height = 8 };
             bar.SetResourceReference(Control.ForegroundProperty, index == 1 ? "ChartSecondaryBrush" : "AccentBrush");
             stack.Children.Add(bar);
             var cell = new Border { Child = stack, Padding = new Thickness(index == 0 ? 0 : 24, 0, index == 2 ? 0 : 24, 0), BorderThickness = new Thickness(index == 0 ? 0 : 1, 0, 0, 0) };
@@ -203,11 +203,11 @@ public partial class MainWindow
         var stats = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3, Margin = new Thickness(0, 16, 0, 0) };
         TextBlock Stat(string label, string unit)
         {
-            var l = new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeights.Bold, Tag = Translator.SystemDataTag };
+            var l = new TextBlock { Text = label, FontSize = 12, FontWeight = FontWeights.Bold, Tag = Translator.SystemDataTag };
             l.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
             var cell = new StackPanel();
             var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 0) };
-            var v = new TextBlock { Text = "—", FontSize = 21, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
+            var v = new TextBlock { Text = "—", FontSize = 20, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
             v.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
             v.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
             var u = new TextBlock { Text = unit, FontSize = 13, Margin = new Thickness(4, 0, 0, 4), VerticalAlignment = VerticalAlignment.Bottom, Tag = Translator.SystemDataTag };
@@ -294,7 +294,7 @@ public partial class MainWindow
             {
                 var selected = minutes == _homeRangeMinutes;
                 var chip = new Button { Content = $"{minutes} min", Height = 28, Padding = new Thickness(12, 0, 12, 0), Margin = new Thickness(6, 0, 0, 0), FontSize = 12, BorderThickness = new Thickness(1), Tag = Translator.SystemDataTag };
-                QrzUi.SetCornerRadius(chip, new CornerRadius(9));
+                QrzUi.SetCornerRadius(chip, new CornerRadius(8));
                 chip.SetResourceReference(StyleProperty, "GhostButton");
                 chip.SetResourceReference(BackgroundProperty, selected ? "AccentSoftBrush" : "PanelBrush");
                 chip.SetResourceReference(BorderBrushProperty, selected ? "SecondaryBorderBrush" : "BorderSubtleBrush");
@@ -332,13 +332,13 @@ public partial class MainWindow
         {
             var (glyph, title, detail, page) = entries[i];
             var dock = new DockPanel();
-            var chip = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(11), Child = GlyphIcon(glyph, 16, "AccentTextBrush") };
+            var chip = new Border { Width = 36, Height = 36, CornerRadius = new CornerRadius(8), Child = GlyphIcon(glyph, 16, "AccentTextBrush") };
             chip.SetResourceReference(Border.BackgroundProperty, "AccentSoftBrush");
             DockPanel.SetDock(chip, Dock.Left); dock.Children.Add(chip);
             var arrow = GlyphIcon(Glyphs.ChevronRight, 13, "MutedBrush");
             DockPanel.SetDock(arrow, Dock.Right); dock.Children.Add(arrow);
             var texts = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-            var t = new TextBlock { Text = Tr(title), FontSize = 13.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
+            var t = new TextBlock { Text = Tr(title), FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
             t.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
             var d = new TextBlock { Text = detail, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Tag = Translator.SystemDataTag };
             d.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");

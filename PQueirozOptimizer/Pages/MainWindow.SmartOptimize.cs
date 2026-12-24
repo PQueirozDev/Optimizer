@@ -87,7 +87,7 @@ public partial class MainWindow
         var t = new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
         t.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         stack.Children.Add(t);
-        var d = new TextBlock { Text = detail, FontSize = 11, Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap };
+        var d = new TextBlock { Text = detail, FontSize = 12, Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap };
         d.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         stack.Children.Add(d);
         var button = new Button { Content = stack, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(14), Margin = new Thickness(0, 0, 10, 0), ToolTip = detail };
@@ -99,7 +99,7 @@ public partial class MainWindow
             if (_smartAnalysis is null) { ShowSmartOptimize(); return; }
             await RunSmartAnalysisAsync(rereadSystem: false);
         };
-        var border = new Border { Child = button, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(selected ? 2 : 1), Margin = new Thickness(0, 0, 10, 0) };
+        var border = new Border { Child = button, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(selected ? 2 : 1), Margin = new Thickness(0, 0, 10, 0) };
         border.SetResourceReference(Border.BorderBrushProperty, selected ? "AccentBrush" : "BorderSubtleBrush");
         border.SetResourceReference(Border.BackgroundProperty, selected ? "AccentSoftBrush" : "CardBgBrush");
         button.Margin = new Thickness(0);
@@ -119,7 +119,7 @@ public partial class MainWindow
         var loading = new StackPanel();
         var status = Label(rereadSystem || _smartReading is null ? "Detectando hardware e lendo o estado dos ajustes..." : "Recalculando para o novo objetivo...", 14);
         loading.Children.Add(status);
-        loading.Children.Add(new ProgressBar { IsIndeterminate = true, Height = 5 });
+        loading.Children.Add(new ProgressBar { IsIndeterminate = true, Height = 8 });
         foreach (var _ in Enumerable.Range(0, 3)) loading.Children.Add(SkeletonLine());
         results.Children.Add(Surface(loading));
         try
@@ -308,7 +308,7 @@ public partial class MainWindow
         // Texto simples "Rótulo: valor" (o tradutor traduz as duas partes; Runs não seriam traduzidos)
         void Detail(string label, string value)
         {
-            var line = new TextBlock { Text = label + ": " + value, TextWrapping = TextWrapping.Wrap, FontSize = 12.5, Margin = new Thickness(0, 0, 0, 6) };
+            var line = new TextBlock { Text = label + ": " + value, TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(0, 0, 0, 6) };
             line.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
             details.Children.Add(line);
         }

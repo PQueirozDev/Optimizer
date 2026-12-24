@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -34,7 +34,7 @@ public partial class MainWindow
         var swatches = new List<Border>();
         foreach (var tone in new[] { "Accent", "Info", "Success", "Warning", "Danger" })
         {
-            var swatch = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), Margin = new Thickness(0, 0, 8, 0), BorderThickness = new Thickness(2), Cursor = System.Windows.Input.Cursors.Hand, Tag = tone, ToolTip = tone };
+            var swatch = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 8, 0), BorderThickness = new Thickness(2), Cursor = System.Windows.Input.Cursors.Hand, Tag = tone, ToolTip = tone };
             swatch.SetResourceReference(Border.BackgroundProperty, tone + "Brush");
             swatch.BorderBrush = System.Windows.Media.Brushes.Transparent;
             var selected = new TextBlock { Text = "✓", FontSize = 12, FontWeight = FontWeights.Bold,
@@ -103,7 +103,7 @@ public partial class MainWindow
         var l = Label(label, 11.5, true); l.Margin = new Thickness(0, 0, 0, 5);
         host.Children.Add(l);
         var box = new TextBox { Height = 38 };
-        var hint = new TextBlock { Text = placeholder, IsHitTestVisible = false, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5 };
+        var hint = new TextBlock { Text = placeholder, IsHitTestVisible = false, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 13 };
         hint.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         box.TextChanged += (_, _) => hint.Visibility = box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         var field = new Grid(); field.Children.Add(box); field.Children.Add(hint);
@@ -151,7 +151,7 @@ public partial class MainWindow
 
     private Border ListRow(UIElement content)
     {
-        var border = new Border { Child = content, Padding = new Thickness(16, 12, 16, 12), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 8) };
+        var border = new Border { Child = content, Padding = new Thickness(16, 12, 16, 12), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, 8) };
         border.SetResourceReference(Border.BackgroundProperty, "CardInsetBrush");
         border.SetResourceReference(Border.BorderBrushProperty, "BorderSubtleBrush");
         return border;

@@ -95,7 +95,7 @@ public partial class MainWindow
         DockPanel.SetDock(actions, Dock.Right); hero.Children.Add(actions);
         var chip = IconChip(Glyphs.Chip, "Accent", 52); DockPanel.SetDock(chip, Dock.Left); hero.Children.Add(chip);
         var text = new StackPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        var eyebrow = new TextBlock { Text = "ASSISTENTE DE BIOS", FontSize = 11, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 2) };
+        var eyebrow = new TextBlock { Text = "ASSISTENTE DE BIOS", FontSize = 12, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 2) };
         eyebrow.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
         text.Children.Add(eyebrow);
         var title = Label(T("Onde ainda existe margem de desempenho na sua BIOS", "Where your BIOS still has performance headroom"), 20); title.Margin = new Thickness(0, 0, 0, 4);
@@ -158,17 +158,17 @@ public partial class MainWindow
             var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
             var icon = GlyphIcon(glyph, 12, "AccentBrush"); icon.Margin = new Thickness(0, 0, 7, 0);
             top.Children.Add(icon);
-            var l = new TextBlock { Text = label, FontSize = 11, FontWeight = FontWeights.SemiBold };
+            var l = new TextBlock { Text = label, FontSize = 12, FontWeight = FontWeights.SemiBold };
             l.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
             top.Children.Add(l);
             cell.Children.Add(top);
             var known = !string.IsNullOrWhiteSpace(value);
-            var valueText = new TextBlock { Text = known ? value : T("Não identificado", "Not identified"), FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Tag = known ? Translator.SystemDataTag : null };
+            var valueText = new TextBlock { Text = known ? value : T("Não identificado", "Not identified"), FontSize = 13, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Tag = known ? Translator.SystemDataTag : null };
             valueText.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
             cell.Children.Add(valueText);
             if (!string.IsNullOrWhiteSpace(detail))
             {
-                var d = new TextBlock { Text = detail, FontSize = 11, Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap, Tag = Translator.SystemDataTag };
+                var d = new TextBlock { Text = detail, FontSize = 12, Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap, Tag = Translator.SystemDataTag };
                 d.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
                 cell.Children.Add(d);
             }
@@ -254,13 +254,13 @@ public partial class MainWindow
             var value = new TextBlock { Text = cat.Score is { } v ? $"{v}" : T("verificar na BIOS", "check in BIOS"), FontSize = cat.Score is null ? 11 : 14, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
             value.SetResourceReference(TextBlock.ForegroundProperty, cat.Score is null ? "WarningBrush" : cat.Score >= 80 ? "SuccessBrush" : cat.Score >= 50 ? "WarningBrush" : "DangerBrush");
             DockPanel.SetDock(value, Dock.Right); row.Children.Add(value);
-            var name = new TextBlock { Text = CategoryName(cat.Category, scoreLabel: true), FontSize = 12.5, FontWeight = FontWeights.SemiBold };
+            var name = new TextBlock { Text = CategoryName(cat.Category, scoreLabel: true), FontSize = 13, FontWeight = FontWeights.SemiBold };
             name.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
             row.Children.Add(name);
             cell.Children.Add(row);
-            var bar = new ProgressBar { Height = 4, Maximum = 100, Value = cat.Score ?? 0, Margin = new Thickness(0, 8, 0, 6) };
+            var bar = new ProgressBar { Height = 8, Maximum = 100, Value = cat.Score ?? 0, Margin = new Thickness(0, 8, 0, 6) };
             cell.Children.Add(bar);
-            var detail = new TextBlock { Text = T($"{cat.Verifiable} de {cat.Total} com evidência", $"{cat.Verifiable} of {cat.Total} with evidence"), FontSize = 11 };
+            var detail = new TextBlock { Text = T($"{cat.Verifiable} de {cat.Total} com evidência", $"{cat.Verifiable} of {cat.Total} with evidence"), FontSize = 12 };
             detail.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
             cell.Children.Add(detail);
             var box = ListRow(cell); box.Margin = new Thickness(0, 0, 10, 10);
@@ -373,10 +373,10 @@ public partial class MainWindow
         void Field(string label, string value, bool systemData = false)
         {
             var row = new DockPanel { Margin = new Thickness(0, 0, 0, 5) };
-            var l = new TextBlock { Text = label, Width = 120, FontSize = 11, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 0, 0) };
+            var l = new TextBlock { Text = label, Width = 120, FontSize = 12, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 0, 0) };
             l.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
             DockPanel.SetDock(l, Dock.Left); row.Children.Add(l);
-            var v = new TextBlock { Text = value, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Tag = systemData ? Translator.SystemDataTag : null };
+            var v = new TextBlock { Text = value, FontSize = 13, TextWrapping = TextWrapping.Wrap, Tag = systemData ? Translator.SystemDataTag : null };
             v.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
             row.Children.Add(v);
             panel.Children.Add(row);

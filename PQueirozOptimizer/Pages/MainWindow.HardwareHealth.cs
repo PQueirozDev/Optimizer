@@ -61,7 +61,7 @@ public partial class MainWindow
     private Border LoadingCard(string text)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(new ProgressBar { IsIndeterminate = true, Width = 80, Height = 3, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) });
+        row.Children.Add(new ProgressBar { IsIndeterminate = true, Width = 80, Height = 8, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) });
         var label = Label(text, 12.5, true); label.Margin = new Thickness(0); row.Children.Add(label);
         return Surface(row);
     }
@@ -105,7 +105,7 @@ public partial class MainWindow
     private static StackPanel BigStat(string value, string caption)
     {
         var panel = new StackPanel();
-        var v = new TextBlock { Text = value, FontSize = 28, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
+        var v = new TextBlock { Text = value, FontSize = 30, FontWeight = FontWeights.SemiBold, Tag = Translator.SystemDataTag };
         v.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
         v.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         var c = new TextBlock { Text = caption, FontSize = 12, TextWrapping = TextWrapping.Wrap, Tag = Translator.SystemDataTag };
@@ -143,9 +143,9 @@ public partial class MainWindow
             var cell = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 8, 14, 8) };
             cell.SetResourceReference(Border.BorderBrushProperty, "BorderSubtleBrush");
             var stack = new StackPanel();
-            var k = new TextBlock { Text = key, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis, Tag = Translator.SystemDataTag };
+            var k = new TextBlock { Text = key, FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Tag = Translator.SystemDataTag };
             k.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-            var v = new TextBlock { Text = value, FontSize = 12.5, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = value, Tag = Translator.SystemDataTag };
+            var v = new TextBlock { Text = value, FontSize = 13, Margin = new Thickness(0, 2, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = value, Tag = Translator.SystemDataTag };
             v.SetResourceReference(TextBlock.FontFamilyProperty, "MonoFont");
             v.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
             stack.Children.Add(k); stack.Children.Add(v);
