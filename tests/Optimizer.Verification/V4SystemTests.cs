@@ -5,7 +5,7 @@ using PQueirozOptimizer.Engine;
 using PQueirozOptimizer.Services;
 
 /// <summary>Overlay (migração, limites, posição, métricas), Modo Turbo (proteção, diário, queda) e Raio-X. O Windows é sempre falso.</summary>
-internal static class V4SystemTests
+internal static partial class V4SystemTests
 {
     private static int _count;
     private static void Check(bool ok, string what) { if (!ok) throw new InvalidOperationException("FALHOU: " + what); _count++; }
@@ -186,14 +186,16 @@ internal static class V4SystemTests
         public bool RequestClose(int pid, long start) { if (!Windows.Contains(pid)) return false; Change("pedir:" + pid); if (!Stubborn.Contains(pid)) { Dead.Add(pid); Windows.Remove(pid); } return true; }
         public bool WaitExit(int pid, long start, int ms) => Dead.Contains(pid);
         public bool HasVisibleWindow(int pid) => Windows.Contains(pid);
-        public bool Terminate(int pid, long start) { Change("matar:" + pid); Dead.Add(pid); return true; }
+        public bool Terminate(int pid, long start) { if (!TermOk) return false; Change("matar:" + pid); Dead.Add(pid); return true; }
         public bool Relaunch(string path) { Log.Add("abrir:" + path); return true; }
         public bool IsPathRunning(string path) => Processes().Any(p => p.Path == path);
         public TurboServiceState Service(string name) => new(Running.ContainsKey(name), Running.GetValueOrDefault(name), Dependents.Contains(name));
         public void StopService(string name) { Change("parar:" + name); Running[name] = false; }
         public void StartService(string name) { if (FailStart == name) throw new InvalidOperationException("ocupado"); Log.Add("ligar:" + name); Running[name] = true; }
         public Guid? ActivePlan => Plan;
-        public void SetPlan(Guid plan) { Change("plano"); Plan = plan; }
+        public HashSet<Guid> Removed = new(); public bool TermOk = true;
+        public bool PlanExists(Guid plan) => !Removed.Contains(plan);
+        public void SetPlan(Guid plan) { if (Removed.Contains(plan)) throw new InvalidOperationException("plano inexistente"); Change("plano"); Plan = plan; }
         public (Guid? Target, string? Note) PlanTarget() => (High, null);
     }
 

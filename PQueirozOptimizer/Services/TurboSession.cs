@@ -19,7 +19,7 @@ public static class TurboSession
         StopWatching();
         LastNotice = null;
         var watch = new TurboGameWatch();
-        var attempts = 0;
+        var attempts = 0; var stopping = false;
         System.Threading.Timer? own = null;
         own = new System.Threading.Timer(_ =>
         {
@@ -27,7 +27,12 @@ public static class TurboSession
             try
             {
                 // Um disparo atrasado de uma sessão anterior não pode encerrar a nova
-                if (!ReferenceEquals(_timer, own) || !watch.Poll(gameRunning()) || !ReferenceEquals(_timer, own)) return;
+                if (!ReferenceEquals(_timer, own)) return;
+                service.ReleaseChildren();
+                var ended = watch.Poll(gameRunning());
+                if (!ended) attempts = 0; // leitura boa: um erro passageiro antigo não conta mais
+                if (!ended || !ReferenceEquals(_timer, own)) return;
+                stopping = true;
                 var done = service.Stop().Count == 0;
                 // Falhou: tenta de novo nas próximas verificações antes de desistir
                 if (!done && ++attempts < 3) return;
@@ -37,7 +42,8 @@ public static class TurboSession
             }
             catch (Exception ex) when (TurboService.Expected(ex))
             {
-                if (++attempts < 3) return;
+                // Sem conseguir ler os processos, continua observando: só desiste se a falha for ao devolver
+                if (!stopping || ++attempts < 3) return;
                 StopWatching();
                 LastNotice = "O jogo fechou, mas parte da restauração ficou pendente.";
                 Changed?.Invoke();

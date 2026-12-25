@@ -255,6 +255,10 @@ public sealed class LiveTurboSystem : ITurboSystem
     }
 
     public Guid? ActivePlan => PowerModeService.GetActivePlan();
+    public bool PlanExists(Guid plan) => PowerModeService.GetPlans().Any(p => p.Id == plan);
+    public IReadOnlyList<(int Pid, int ParentPid, long StartTicks)> Tree() =>
+        Parents().Select(p => (Pid: p.Key, ParentPid: p.Value, StartTicks: Times(p.Key)?.Start ?? 0)).Where(p => p.StartTicks != 0).ToList();
+    public string? ProgramOf(int pid) => PathOf(pid);
     public void SetPlan(Guid plan) => PowerModeService.SetActivePlan(plan);
 
     public (Guid? Target, string? Note) PlanTarget()

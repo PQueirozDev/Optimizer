@@ -43,6 +43,19 @@ public sealed class OverlayView : Border
         Child = body;
     }
 
+    private double _fit = 1;
+    /// <summary>Encolhe só se não couber na largura (todas as métricas em linha, no tamanho máximo). True se mudou.</summary>
+    public bool Fit(double maxWidth)
+    {
+        if (maxWidth <= 0 || DesiredSize.Width <= 0 || LayoutTransform is not ScaleTransform scale) return false;
+        var fit = Math.Min(1, maxWidth / (DesiredSize.Width / _fit));
+        if (Math.Abs(fit - _fit) < 0.01) return false;
+        var baseScale = scale.ScaleX / _fit;
+        _fit = fit;
+        LayoutTransform = new ScaleTransform(baseScale * fit, baseScale * fit);
+        return true;
+    }
+
     private static Brush Paint(string hex, double opacity = 1)
     {
         var color = (Color)ColorConverter.ConvertFromString(hex);

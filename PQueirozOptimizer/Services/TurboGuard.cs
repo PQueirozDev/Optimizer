@@ -30,7 +30,7 @@ public static class TurboGuard
     public static readonly IReadOnlySet<string> Windows = Names(
         "System", "Idle", "Registry", "Memory Compression", "Secure System", "smss", "csrss", "wininit", "winlogon", "services", "lsass", "LsaIso", "svchost", "dwm", "explorer",
         "fontdrvhost", "audiodg", "ctfmon", "sihost", "taskhostw", "RuntimeBroker", "conhost", "dllhost", "spoolsv", "Taskmgr", "TrustedInstaller", "TiWorker", "msiexec", "ShellExperienceHost",
-        "StartMenuExperienceHost", "SearchHost", "TextInputHost", "ApplicationFrameHost", "LockApp", "LogonUI", "consent", "WUDFHost", "vmmem", "vmmemWSL", "vmwp", "vmcompute", "wslservice", "wslhost");
+        "StartMenuExperienceHost", "SearchHost", "TextInputHost", "ApplicationFrameHost", "LockApp", "LogonUI", "consent", "SystemSettings", "WUDFHost", "vmmem", "vmmemWSL", "vmwp", "vmcompute", "wslservice", "wslhost");
 
     public static readonly IReadOnlySet<string> Security = Names(
         "MsMpEng", "NisSrv", "MpDefenderCoreService", "SecurityHealthService", "SecurityHealthSystray", "SgrmBroker", "smartscreen", "avp", "avpui", "ekrn", "egui", "avastui", "avastsvc", "avgui", "avgsvc",
@@ -39,20 +39,20 @@ public static class TurboGuard
     /// <summary>Anti-cheats: mexer neles pode expulsar o jogador da partida ou parecer trapaça.</summary>
     public static readonly IReadOnlySet<string> AntiCheat = Names(
         "vgc", "vgtray", "vgk", "BEService", "BEService_x64", "EasyAntiCheat", "EasyAntiCheat_EOS", "EasyAntiCheat_Setup", "start_protected_game", "faceit", "faceitclient", "FACEITService",
-        "GameMon", "GameMon64", "GameMon.des", "GameMon64.des", "npggsvc", "xhunter1", "PnkBstrA", "PnkBstrB", "ESEADriver2", "ESEAClient", "EAAntiCheat.GameService", "EAAntiCheat.GameServiceLauncher", "randgrid", "ACE-Base", "SGuard64", "SGuardSvc64", "mhyprot", "HoYoKProtect", "nProtect");
+        "GameMon", "GameMon64", "GameMon.des", "GameMon64.des", "npggsvc", "xhunter1", "PnkBstrA", "PnkBstrB", "ESEADriver2", "ESEAClient", "EAAntiCheat.GameService", "EAAntiCheat.GameServiceLauncher", "randgrid", "GamersClubAC", "gcac", "GamersClub", "equ8", "mhyprot2", "wardenclient", "ACE-Tray", "ACE-Base", "SGuard64", "SGuardSvc64", "mhyprot", "HoYoKProtect", "nProtect");
 
     /// <summary>Áudio, vídeo, periféricos, rede e acessibilidade: parar tira som, DPI do mouse, macros, VPN ou leitura de tela.</summary>
     public static readonly IReadOnlySet<string> Devices = Names(
         "nvcontainer", "NVDisplay.Container", "NVIDIA App", "NVIDIA Overlay", "NVIDIA Share", "nvsphelper64", "RadeonSoftware", "AMDRSServ", "atieclxx", "atiesrxx", "igfxEM", "igfxCUIService", "IntelGraphicsSoftware",
-        "RtkAudUService64", "RtkNGUI64", "RAVBg64", "NahimicService", "Nahimic3", "voicemeeter", "voicemeeterpro", "voicemeeter8", "voicemeeter8x64", "SteelSeriesGG", "SteelSeriesEngine", "SteelSeriesSonar",
+        "RtkAudUService64", "RtkNGUI64", "RAVBg64", "NahimicService", "Nahimic3", "NahimicSvc64", "WavesSvc64", "Dolby", "Voicemod", "VoicemodV3", "Krisp", "FxSound", "Peace", "JoyToKey", "LosslessScaling", "ArmouryCrate", "voicemeeter", "voicemeeterpro", "voicemeeter8", "voicemeeter8x64", "SteelSeriesGG", "SteelSeriesEngine", "SteelSeriesSonar",
         "lghub", "lghub_agent", "lghub_updater", "LCore", "Razer Synapse 3", "RazerCentralService", "Razer Central", "RazerAppEngine", "iCUE", "Corsair.Service", "HyperXNGENUITY", "wootility", "Wooting", "SignalRgb", "OpenRGB",
         "MSIAfterburner", "RTSS", "RTSSHooksLoader64", "FanControl", "HWiNFO64", "ThrottleStop", "EqualizerAPO", "PeaceEqualizer", "rewasd", "DS4Windows", "ViGEmBus", "AutoHotkey64", "AutoHotkeyU64",
-        "Narrator", "Magnify", "osk", "nvda", "jfw", "openvpn", "openvpn-gui", "wireguard", "NordVPN", "ProtonVPN", "ExpressVPN", "tailscaled", "tailscale-ipn", "warp-svc", "Cloudflare WARP", "ExitLag", "ExitLagPmService", "NoPing");
+        "Narrator", "Magnify", "osk", "nvda", "jfw", "openvpn", "openvpn-gui", "wireguard", "NordVPN", "ProtonVPN", "ExpressVPN", "tailscaled", "tailscale-ipn", "warp-svc", "Cloudflare WARP", "ExitLag", "ExitLagPmService", "NoPing", "WTFast", "GearUPBooster", "LagoFast", "Hamachi", "hamachi-2-ui", "RvRvpnGui", "zerotier-one_x64", "zerotier_desktop_ui", "tailscale", "Mullvad VPN", "Surfshark");
 
     /// <summary>Voz, transmissão, lojas e acesso remoto: fazem parte da partida.</summary>
     public static readonly IReadOnlySet<string> GameSession = Names(
-        "Discord", "DiscordPTB", "DiscordCanary", "ts3client_win64", "TeamSpeak", "mumble", "GuildedApp", "obs64", "obs32", "Streamlabs OBS", "Streamlabs Desktop", "XSplit.Core", "Medal", "MedalEncoder", "Outplayed", "parsecd", "sunshine",
-        "steam", "steamwebhelper", "steamservice", "gameoverlayui64", "EpicGamesLauncher", "EpicWebHelper", "RiotClientServices", "RiotClientUx", "RiotClientUxRender", "Riot Client", "Battle.net", "Agent", "EADesktop", "EABackgroundService", "GalaxyClient", "upc", "UbisoftConnect", "UplayWebCore",
+        "Discord", "DiscordPTB", "DiscordCanary", "ts3client_win64", "TeamSpeak", "TeamSpeak3", "Vesktop", "Legcord", "Equibop", "mumble", "GuildedApp", "obs64", "obs32", "Streamlabs OBS", "Streamlabs Desktop", "XSplit.Core", "Medal", "MedalEncoder", "Outplayed", "parsecd", "sunshine",
+        "RockstarService", "SocialClubHelper", "RockstarErrorHandler", "Playnite.DesktopApp", "Playnite.FullscreenApp", "Heroic", "Overwolf", "OverwolfBrowser", "CurseForge", "PrismLauncher", "steam", "steamwebhelper", "steamservice", "gameoverlayui64", "EpicGamesLauncher", "EpicWebHelper", "RiotClientServices", "RiotClientUx", "RiotClientUxRender", "Riot Client", "Battle.net", "Agent", "EADesktop", "EABackgroundService", "GalaxyClient", "upc", "UbisoftConnect", "UplayWebCore",
         "XboxPcApp", "XboxGameBarWidgets", "GameBar", "GameBarFTServer", "GamingServices", "GamingServicesNet", "AnyDesk", "TeamViewer", "rustdesk", "mstsc", "RemoteDesktop");
 
     /// <summary>Jogos e emuladores que não aparecem nas lojas e costumam rodar em janela.</summary>
@@ -74,9 +74,12 @@ public static class TurboGuard
     public static readonly IReadOnlySet<string> Shared = Names("msedgewebview2", "CefSharp.BrowserSubprocess", "QtWebEngineProcess");
 
     private static readonly Regex UnsavedTitle = new(@"^\s*[\*●•]|[\*●]\s*(-|–|—|$)|\((não salvo|unsaved|modificado|modified)\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
-    private static readonly Regex SecurityVendor = new(@"\b(kaspersky|eset|avast|avg technologies|gen digital|norton|mcafee|bitdefender|malwarebytes|sophos|crowdstrike|sentinelone|trend micro|f-secure|webroot|gas tecnologia|topaz|diebold|warsaw|easyanticheat|battleye|epic games.*anti|faceit|wellbia|inca internet|riot vanguard)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+    private static readonly Regex SecurityVendor = new(@"\b(kaspersky|eset|avast|avg technologies|gen digital|norton|mcafee|bitdefender|malwarebytes|sophos|crowdstrike|sentinelone|trend micro|gamers ?club|f-secure|webroot|gas tecnologia|topaz|diebold|warsaw|easyanticheat|battleye|epic games.*anti|faceit|wellbia|inca internet|riot vanguard)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
     private static readonly Regex DeviceVendor = new(@"\b(nvidia|advanced micro devices|intel|realtek|logitech|razer|corsair|steelseries|asustek|micro-star|gigabyte|hyperx|kingston|wooting|elgato|focusrite|nahimic|a-volute|synaptics|elan micro)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
     private static readonly Regex AntiCheatPath = new(@"\\(easyanticheat(_eos)?|battleye|riot vanguard|faceit ac|gameguard|anticheatexpert)\\", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    // "Launcher.exe" é um nome comum demais para proteger sozinho: aqui vale a pasta do fabricante
+    private static readonly Regex GameLauncherPath = new(@"\\(rockstar games|playnite|heroic|curseforge|overwolf|prismlauncher)\\", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
 
     public static (TurboVerdict Verdict, string Reason) Check(TurboProcess p, TurboScene scene, IReadOnlyDictionary<int, TurboProcess> all)
     {
@@ -90,7 +93,7 @@ public static class TurboGuard
         if (p.Path is null) return No("Processo protegido pelo Windows");
         if (InDirectory(p.Path, scene.WindowsDirectory)) return No("Parte do Windows");
         if (Devices.Contains(p.Name) || p.Company is { } vendor && DeviceVendor.IsMatch(vendor)) return No("Áudio, vídeo ou periférico");
-        if (GameSession.Contains(p.Name)) return No("Voz, transmissão ou loja de jogos");
+        if (GameSession.Contains(p.Name) || GameLauncherPath.IsMatch(p.Path)) return No("Voz, transmissão ou loja de jogos");
         if (KnownGames.Contains(p.Name) || scene.Fullscreen is { } full && full.Any(f => p.Pid == f || SameProgram(p, f, all) || IsAncestor(p.Pid, f, all) || IsAncestor(f, p.Pid, all)) || scene.GameProcesses.Contains(p.Name, StringComparer.OrdinalIgnoreCase) || scene.GameDirectories.Any(d => InDirectory(p.Path, d))) return No("Jogo");
         if (scene.ForegroundPid is { } front && (p.Pid == front || IsAncestor(p.Pid, front, all) || IsAncestor(front, p.Pid, all) || SameProgram(p, front, all))) return No("Em uso na tela");
         if (HasProtectedAncestor(p.Pid, all)) return No("Parte de um programa protegido");

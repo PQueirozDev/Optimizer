@@ -12,7 +12,7 @@ public partial class MainWindow
 {
     private TurboAnalysis? _turboAnalysis;
     private IReadOnlyList<XrayFinding>? _turboXray;
-    private bool _turboLoading, _turboShowAll, _turboShowProtected;
+    private bool _turboServicesReady, _turboLoading, _turboShowAll, _turboShowProtected;
     private string? _turboError;
     private readonly Dictionary<string, TurboAction> _turboPrograms = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _turboServices = new(StringComparer.OrdinalIgnoreCase);
@@ -52,10 +52,11 @@ public partial class MainWindow
             var (analysis, xray) = await Task.Run(() => { var a = service.Analyze(); return (a, GameXray.Evaluate(GameXray.Read(a.Measure, a.EcoDisabledBySystem))); });
             // Quem o usuário já tinha escolhido continua como ele deixou; só os novos recebem a sugestão
             foreach (var item in analysis.Items) _turboPrograms.TryAdd(item.Key, item.Suggested ? TurboAction.Eco : TurboAction.None);
-            if (_turboAnalysis is null && _turboServices.Count == 0) foreach (var s in analysis.Services.Where(s => s.Service.Default && !s.HasRunningDependents)) _turboServices.Add(s.Service.Name);
+            if (!_turboServicesReady) foreach (var s in analysis.Services.Where(s => s.Service.Default && !s.HasRunningDependents)) _turboServices.Add(s.Service.Name);
+            _turboServicesReady = true;
             _turboAnalysis = analysis; _turboXray = xray;
         }
-        catch (Exception ex) when (TurboService.Expected(ex)) { _turboError = ex.Message; }
+        catch (Exception ex) { _log.Write("ERROR", "Modo Turbo: a análise falhou: " + ex); _turboError = ex.Message; }
         finally { _turboLoading = false; }
         if (_currentPage == "turbo") KeepScroll(ShowTurbo);
     }
@@ -135,11 +136,17 @@ public partial class MainWindow
         var closing = _turboAnalysis!.Items.Where(i => i.Verdict == TurboVerdict.Allowed && _turboPrograms.GetValueOrDefault(i.Key) == TurboAction.Close).ToList();
         if (closing.Count > 0 && MessageBox.Show(L("Estes programas serão fechados:", "These programs will be closed:") + "\n\n" + string.Join("\n", closing.Select(c => "• " + c.Name)) + "\n\n" + L("Salve o que precisar antes. Continuar?", "Save what you need first. Continue?"),
                 "Turbo", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-        var choice = new TurboChoice(new Dictionary<string, TurboAction>(_turboPrograms, StringComparer.OrdinalIgnoreCase), _turboServices.ToList(), _turboPlan, _turboForce, _turboReopen, _turboEndWithGame);
+        // Só o que está na tela agora: uma escolha antiga de um programa que saiu da lista não vale
+        var shown = _turboAnalysis;
+        var programs = shown.Items.Where(i => _turboPrograms.GetValueOrDefault(i.Key) != TurboAction.None).ToDictionary(i => i.Key, i => _turboPrograms[i.Key], StringComparer.OrdinalIgnoreCase);
+        var services = shown.Services.Select(s => s.Service.Name).Where(_turboServices.Contains).ToList();
+        var choice = new TurboChoice(programs, services, _turboPlan, _turboForce, _turboReopen, _turboEndWithGame);
         var progress = new Progress<string>(line => { OperationStatus.Text = Tr(line); _log.Write("INFO", line); });
         var service = Turbo;
         var ok = await ExecuteTrackedAsync("Ligando o Modo Turbo", async token => await Task.Run(() => service.Start(choice, progress, token), token));
-        if (ok && _turboEndWithGame && service.Native is LiveTurboSystem live) TurboSession.Watch(service, live.AnyGameRunning);
+        // Observa mesmo sem desligar sozinho: um jogo aberto por um programa em economia precisa sair da prioridade baixa
+        var endWithGame = _turboEndWithGame;
+        if (ok && service.Native is LiveTurboSystem live) TurboSession.Watch(service, () => endWithGame && live.AnyGameRunning());
         if (_currentPage == "turbo") ShowTurbo();
     }
 

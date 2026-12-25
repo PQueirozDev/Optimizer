@@ -16,7 +16,7 @@ internal static class Program
     // App com recursos e estilos, mas sem a inicialização real (idioma salvo, janela principal)
     internal static App CreateTestApp()
     {
-        var app = new App(); app.InitializeComponent();
+        var app = (System.Windows.Application.Current as App) ?? new App(); app.InitializeComponent();
         var key = typeof(Application).GetField("EVENT_STARTUP", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
         var events = (System.ComponentModel.EventHandlerList)typeof(Application).GetProperty("Events", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(app)!;
         events[key] = null;
@@ -223,7 +223,7 @@ internal static class Program
 
         const string runKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
         const string approvedKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-        const string testName = "PQO-Verificacao";
+        var testName = "PQO-Verificacao-" + Environment.ProcessId; // exclusivo: várias execuções podem rodar juntas
         var service = new AutorunsService(log);
         // cmd.exe existe em qualquer Windows (inclusive no servidor do CI) e, se o teste fosse interrompido, não abriria nada no logon
         using (var run = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(runKey)) run.SetValue(testName, "\"" + Path.Combine(Environment.SystemDirectory, "cmd.exe") + "\" /c exit");
@@ -276,7 +276,7 @@ internal static class Program
         }
 
         // Ajuste reversível: grava, guarda o original e a reversão só restaura o que o ajuste declarou
-        const string key = @"Software\PQueirozOptimizer-Verificacao";
+        var key = @"Software\PQueirozOptimizer-Verificacao-" + Environment.ProcessId;
         var store = new RegistryTweakStore(Path.Combine(root, "tweaks"));
         // Backup gravado por versões anteriores (sem "Status") continua valendo como aplicado após atualizar o app
         Directory.CreateDirectory(Path.Combine(root, "tweaks"));
@@ -414,7 +414,7 @@ internal static class Program
         Console.WriteLine($"  Bibliotecas da Steam: {string.Join(" | ", GameConfigService.SteamLibraries())}");
 
         // Valores das otimizações do script: só o que tem valor aplicado e foi trocado depois conta como desfeito
-        const string driftKey = @"Software\PQueirozOptimizer-Deriva";
+        var driftKey = @"Software\PQueirozOptimizer-Deriva-" + Environment.ProcessId;
         using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(driftKey)) { k.SetValue("Igual", 5, Microsoft.Win32.RegistryValueKind.DWord); k.SetValue("Trocado", 1, Microsoft.Win32.RegistryValueKind.DWord); k.SetValue("Texto", "a"); k.SetValue("Grande", -1, Microsoft.Win32.RegistryValueKind.DWord); }
         try
         {
@@ -594,6 +594,8 @@ internal static class Program
         {
             var root = Path.GetFullPath(args.FirstOrDefault() ?? "artifacts/verification");
             Directory.CreateDirectory(root);
+            // Os testes nunca escrevem no registro de atividade real do usuário
+            PQueirozOptimizer.Services.ActivityLog.DefaultPath = Path.Combine(root, "teste.log");
             if (args.Contains("--branding")) { BrandingTests.Run(); return 0; }
             if (args.Contains("--recovery")) { RecoveryTests.Run(); return 0; }
             if (args.Contains("--safety")) { SafetyTests.Run(Path.Combine(root, "safety")); return 0; }
@@ -609,9 +611,10 @@ internal static class Program
             if (args.Contains("--switches")) return Switches();
             if (args.Contains("--videoshots")) return Media.VideoShots(root);
             if (args.Contains("--ui")) return UiShots.Run(root, args);
-            if (args.Contains("--v4-system")) { V4SystemTests.Run(Path.Combine(root, "v4-system")); return 0; }
+            if (args.Contains("--v4-system")) { V4SystemTests.Run(Path.Combine(root, "v4-system")); V4SystemTests.Regressions(Path.Combine(root, "v4-regressoes")); return 0; }
             RecoveryTests.Run();
             V4SystemTests.Run(Path.Combine(root, "v4-system"));
+            V4SystemTests.Regressions(Path.Combine(root, "v4-regressoes"));
             SafetyTests.Run(Path.Combine(root, "safety"));
             V2Tests.Run(Path.Combine(root, "v2"));
             HardeningTests.Run(Path.Combine(root, "hardening"));

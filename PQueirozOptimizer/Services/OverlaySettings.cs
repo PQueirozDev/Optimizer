@@ -85,7 +85,7 @@ public sealed class OverlaySettings
         Anchor = OneOf(Anchor, Anchors, "TopLeft");
         OffsetX = Range(OffsetX, 0, 1, 0); OffsetY = Range(OffsetY, 0, 1, 0);
         MarginX = Math.Clamp(MarginX, 0, 400); MarginY = Math.Clamp(MarginY, 0, 400);
-        Monitor = Monitor is "game" or "primary" || Regex.IsMatch(Monitor ?? "", @"^\\\\\.\\DISPLAY\d{1,3}$") ? Monitor! : "game";
+        Monitor = Monitor is "game" or "primary" || Regex.IsMatch(Monitor ?? "", @"^\\\\\.\\DISPLAY\d{1,3}\z") ? Monitor! : "game";
         Layout = OneOf(Layout, Layouts, "Compact");
         Scale = Range(Scale, 0.6, 3, 1);
         Font = OneOf(Font, Fonts, Fonts[0]);
@@ -113,7 +113,7 @@ public sealed class OverlaySettings
     }
 
     private static string Hex(string? value, string fallback) =>
-        value is not null && Regex.IsMatch(value, "^#[0-9A-Fa-f]{6}$") ? value.ToUpperInvariant() : fallback;
+        value is not null && Regex.IsMatch(value, @"^#[0-9A-Fa-f]{6}\z") ? value.ToUpperInvariant() : fallback;
 
     public void SetVisible(params string[] ids)
     {

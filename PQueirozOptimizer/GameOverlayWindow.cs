@@ -179,6 +179,7 @@ public sealed class GameOverlayWindow : Window
         if (_monitor == IntPtr.Zero) { _monitor = FindMonitor("primary"); _usingFallback = true; }
         // Tela cheia sem bordas cobre a barra de tarefas: usa o monitor inteiro. Lido na hora, em pixels
         if (MonitorArea(_monitor) is not { } area) { _monitor = IntPtr.Zero; return; }
+        if (_view.Fit(area.Width / VisualTreeHelper.GetDpi(this).DpiScaleX)) { UpdateLayout(); if (!GetWindowRect(hwnd, out own)) return; }
         var (x, y) = OverlayPlacement.Compute(_settings, area, ViewSize(own).Width, ViewSize(own).Height, VisualTreeHelper.GetDpi(this).DpiScaleX, _oledShift);
         var flags = SwpNoSize | SwpNoActivate | SwpShowWindow;
         if (_placed == (x, y) && own.Left == x && own.Top == y) flags |= SwpNoMove;

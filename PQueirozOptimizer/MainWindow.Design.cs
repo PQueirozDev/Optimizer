@@ -223,7 +223,7 @@ public partial class MainWindow
         new("Perfil NVIDIA", "Modo Jogo", Glyphs.Monitor, "nvidia painel de controle baixa latencia vsync shader cache inspector", () => OpenGamingTab(2), PaletteKind.Feature),
         new("Windows Defender", "Modo Jogo", Glyphs.Shield, "antivirus defender exclusao protecao tempo real", () => OpenGamingTab(3), PaletteKind.Feature),
         new("Biblioteca", "Jogos", Glyphs.Library, "jogos instalados steam epic gog ubisoft jogar launcher library", () => NavigateTo("library")),
-        new("Modo Turbo", "Jogos", Glyphs.Speed, "turbo parar segundo plano processos economia ram cpu liberar serviços raio-x boost", () => NavigateTo("turbo")),
+        new("Modo Turbo", "Jogos", Glyphs.Speed, "turbo jogo jogos parar segundo plano processos economia ram cpu liberar serviços raio-x boost", () => NavigateTo("turbo")),
         new("Overlay", "Desempenho", Glyphs.Monitor, "fps contador overlay na tela tempo de quadro 1% low hud jogo", () => NavigateTo("overlay")),
         new("Stress test", "Desempenho", Glyphs.Fire, "estresse estabilidade cpu memoria ram overclock undervolt xmp expo whea teste", () => NavigateTo("stress")),
         new("Saúde do hardware", "Ferramentas", Glyphs.Health, "smart disco ssd hd desgaste temperatura bateria whea erros relatorio hardware health", () => NavigateTo("health")),

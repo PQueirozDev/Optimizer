@@ -95,6 +95,10 @@ public interface ITurboSystem
     void StartService(string name);
     Guid? ActivePlan { get; }
     void SetPlan(Guid plan);
+    bool PlanExists(Guid plan) => true;
+    /// <summary>Árvore de processos (número, pai e hora de criação), sem medir uso.</summary>
+    IReadOnlyList<(int Pid, int ParentPid, long StartTicks)> Tree() => Processes().Select(p => (p.Pid, p.ParentPid, p.StartTicks)).ToList();
+    string? ProgramOf(int pid) => Processes().FirstOrDefault(p => p.Pid == pid)?.Path;
     (Guid? Target, string? Note) PlanTarget();
 }
 
@@ -175,7 +179,7 @@ public sealed class TurboService
         {
             foreach (var file in new[] { _path, _path + ".bak" })
             {
-                try { if (File.Exists(file) && JsonSerializer.Deserialize<TurboJournal>(File.ReadAllText(file)) is { Changes: not null } journal) return journal; }
+                try { if (File.Exists(file) && JsonSerializer.Deserialize<TurboJournal>(File.ReadAllText(file)) is { Changes: not null } journal && journal.StartedAtUtc != default && !journal.Changes.Contains(null!)) return journal; }
                 catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
             }
             return null;
@@ -213,6 +217,7 @@ public sealed class TurboService
 
     private TurboJournal StartCore(TurboChoice choice, IProgress<string>? progress, CancellationToken token)
     {
+        if (File.Exists(_path) && Load() is null) SetAside();
         if (File.Exists(_path)) throw new InvalidOperationException("O Modo Turbo já está ligado. Desligue antes de ligar de novo.");
         if (_blocked() is { } reason) throw new InvalidOperationException(reason);
         var journal = new TurboJournal { StartedAtUtc = DateTime.UtcNow, OwnerPid = _system.OwnPid, OwnerStartTicks = _system.OwnStartTicks, ReopenClosed = choice.ReopenClosed, EndWithGame = choice.EndWithGame, Before = _system.Measure() };
@@ -338,9 +343,12 @@ public sealed class TurboService
         }
         else
         {
-            foreach (var p in left) _system.Terminate(p.Pid, p.StartTicks);
-            change.State = TurboChange.Applied;
-            progress?.Report($"Fechado: {first.Name}");
+            foreach (var p in left) if (_system.Terminate(p.Pid, p.StartTicks)) _system.WaitExit(p.Pid, p.StartTicks, 2000);
+            // O Windows pode recusar: só diz "fechado" o que de fato fechou
+            var refused = left.Count(p => _system.IsAlive(p.Pid, p.StartTicks));
+            change.State = refused < processes.Count ? TurboChange.Applied : TurboChange.Skipped;
+            if (refused > 0) change.Note = "O Windows não deixou encerrar este programa.";
+            progress?.Report(refused == 0 ? $"Fechado: {first.Name}" : $"{first.Name} continua em segundo plano");
         }
         Save(journal);
     }
@@ -349,7 +357,41 @@ public sealed class TurboService
     /// <summary>Devolve tudo. O que falhar continua no diário para uma nova tentativa. Devolve as pendências.</summary>
     public IReadOnlyList<TurboChange> Stop(IProgress<string>? progress = null)
     {
-        lock (_operation) return Load() is { } journal ? Restore(journal, progress) : Array.Empty<TurboChange>();
+        lock (_operation)
+        {
+            if (Load() is { } journal) return Restore(journal, progress);
+            if (File.Exists(_path)) SetAside();
+            return Array.Empty<TurboChange>();
+        }
+    }
+
+    /// <summary>
+    /// Um programa aberto por outro em economia nasce com a prioridade baixa dele. Durante o jogo, só solta programas
+    /// diferentes do que o abriu (um jogo aberto por um inicializador desconhecido); ao devolver, solta todos.
+    /// </summary>
+    public int ReleaseChildren()
+    {
+        lock (_operation) return Load() is { } journal && OwnedByThisProcess(journal) ? ReleaseChildren(journal, onlyOtherPrograms: true) : 0;
+    }
+
+    private int ReleaseChildren(TurboJournal journal, bool onlyOtherPrograms)
+    {
+        var origins = new Dictionary<int, (long Start, uint Class, string? Path)>();
+        foreach (var c in journal.Changes.Where(c => c is { Kind: TurboChange.Eco, Before: not null } && c.State is not (TurboChange.Failed or TurboChange.Skipped)))
+            if (c.Before!.PriorityClass is not (Idle or BelowNormal)) origins[c.Pid] = (c.StartTicks, c.Before.PriorityClass, c.Path);
+        if (origins.Count == 0) return 0;
+        var known = journal.Changes.Where(c => c.Kind == TurboChange.Eco).Select(c => (c.Pid, c.StartTicks)).ToHashSet();
+        var released = 0;
+        foreach (var (pid, parent, start) in _system.Tree().OrderBy(p => p.StartTicks))
+        {
+            if (start <= journal.StartedAtUtc.Ticks || known.Contains((pid, start)) || !origins.TryGetValue(parent, out var origin) || start < origin.Start) continue;
+            var path = _system.ProgramOf(pid);
+            // Os filhos dele também herdaram: o alcance segue pela árvore
+            origins[pid] = (start, origin.Class, path);
+            if (onlyOtherPrograms && string.Equals(path, origin.Path, StringComparison.OrdinalIgnoreCase)) continue;
+            if (_system.ReadPriority(pid, start) is { PriorityClass: BelowNormal } now && _system.SetPriority(pid, start, now with { PriorityClass = origin.Class })) released++;
+        }
+        return released;
     }
 
     private IReadOnlyList<TurboChange> Restore(TurboJournal journal, IProgress<string>? progress)
@@ -361,6 +403,11 @@ public sealed class TurboService
             try { change.State = RestoreOne(change, rebooted, journal.ReopenClosed, progress) ? TurboChange.Restored : change.State; }
             catch (Exception ex) when (Expected(ex)) { change.Note = ex.Message; progress?.Report($"Pendente: {change.Name}: {ex.Message}"); }
             if (change.Kind != TurboChange.Eco) TrySave(journal);
+        }
+        if (!rebooted)
+        {
+            try { ReleaseChildren(journal, onlyOtherPrograms: false); }
+            catch (Exception ex) when (Expected(ex)) { _log("WARN", "Modo Turbo: não foi possível conferir os programas abertos durante a sessão: " + ex.Message); }
         }
         var pending = journal.ToRestore.ToList();
         if (pending.Count == 0)
@@ -400,7 +447,11 @@ public sealed class TurboService
                 if (state.Exists && !state.Running) { _system.StartService(change.Name); progress?.Report("Religado: " + change.Name); }
                 return true;
             case TurboChange.Plan:
-                if (change.PlanBefore != Guid.Empty && _system.ActivePlan == change.PlanAfter) { _system.SetPlan(change.PlanBefore); progress?.Report("Plano de energia anterior restaurado"); }
+                if (change.PlanBefore == Guid.Empty || _system.ActivePlan != change.PlanAfter) return true;
+                if (_system.PlanExists(change.PlanBefore)) { _system.SetPlan(change.PlanBefore); progress?.Report("Plano de energia anterior restaurado"); return true; }
+                // O plano de antes foi apagado no meio da sessão: insistir nele prenderia o Turbo ligado
+                if (_system.PlanExists(PowerModeService.BalancedPlan)) { _system.SetPlan(PowerModeService.BalancedPlan); progress?.Report("O plano de energia de antes não existe mais: o Equilibrado foi ativado"); }
+                else _log("WARN", "Modo Turbo: o plano de energia de antes não existe mais e o Equilibrado também não. Escolha um plano no Windows.");
                 return true;
             case TurboChange.Close:
                 if (reopen && !rebooted && change.Path is { } path && CanReopen(path) && !_system.IsPathRunning(path) && _system.Relaunch(path)) progress?.Report("Reaberto: " + change.Name);
@@ -427,14 +478,20 @@ public sealed class TurboService
         if (Load() is not { } journal)
         {
             // Os dois arquivos ilegíveis: não há como saber o que devolver; guarda para diagnóstico e libera o Turbo
-            try { File.Move(_path, _path + ".danificado", true); File.Delete(_path + ".bak"); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
-            _log("ERROR", "O registro do Modo Turbo estava danificado. Confira o plano de energia; os serviços voltam ao reiniciar o Windows.");
+            SetAside();
             return Array.Empty<TurboChange>();
         }
         if (OwnedByThisProcess(journal)) return null;
         if (_system.IsAlive(journal.OwnerPid, journal.OwnerStartTicks)) return null; // outra janela do app ainda cuida dela
         _log("WARN", "O app fechou com o Modo Turbo ligado. Devolvendo o que ficou pendente.");
         return Restore(journal, null);
+    }
+
+    private void SetAside()
+    {
+        try { if (File.Exists(_path)) File.Move(_path, _path + ".danificado", true); File.Delete(_path + ".bak"); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        _log("ERROR", "O registro do Modo Turbo estava danificado. Confira o plano de energia; os serviços voltam ao reiniciar o Windows.");
     }
 
     private static int Count(TurboJournal journal, string kind) => journal.Changes.Count(c => c.Kind == kind && c.State == TurboChange.Applied);

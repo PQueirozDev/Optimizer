@@ -2,6 +2,17 @@
 
 As notas completas de cada versão aparecem no app (Novidades) e nas releases do GitHub.
 
+## 4.0.0 (24/12/2026): interface nova, overlay e Modo Turbo
+
+- Interface refeita do zero: navegação lateral, fundo preto, medidores em traços, fonte nova e uma só ação principal por página.
+- Overlay de FPS personalizável: modelos prontos, métricas e ordem, cores por limite, fonte, tamanho, fundo e posição por arrasto, com prévia na página.
+- Overlay com atalhos globais, uma configuração para cada jogo, importar e exportar, e resumo das partidas para comparar. Continua sem injetar nada no jogo.
+- Modo Turbo: mostra o que pesa em segundo plano, põe em economia ou fecha o que você escolher, pausa serviços e devolve tudo como estava, até depois de uma queda.
+- Raio-X do jogo: aponta o que pode segurar o desempenho neste PC, como a taxa do monitor e a memória livre.
+- Otimização mais honesta: dois ajustes de rede e multimídia sem ganho comprovado deixaram de ser recomendados. Continuam disponíveis.
+- Modo Jogo não encerra mais à força um programa que ainda tem janela aberta.
+- Convite do Discord atualizado: o link antigo tinha parado de funcionar.
+
 ## 3.0.0 (23/12/2026): código aberto
 
 - O Qrztweaks agora é gratuito e de código aberto (licença MIT): todos os recursos liberados, sem chave, conta ou plano.

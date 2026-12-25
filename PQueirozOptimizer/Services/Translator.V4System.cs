@@ -7,6 +7,15 @@ public static partial class Translator
 {
     private static readonly Dictionary<string, string> V4SystemExact = new(StringComparer.Ordinal)
     {
+        // Notas da 4.0.0
+        ["Interface refeita do zero: navegação lateral, fundo preto, medidores em traços, fonte nova e uma só ação principal por página."] = "Interface rebuilt from scratch: side navigation, black background, ruler style meters, a new font and a single main action per page.",
+        ["Overlay de FPS personalizável: modelos prontos, métricas e ordem, cores por limite, fonte, tamanho, fundo e posição por arrasto, com prévia na página."] = "Customizable FPS overlay: ready presets, metrics and their order, colors by limit, font, size, background and drag to position, with a preview on the page.",
+        ["Overlay com atalhos globais, uma configuração para cada jogo, importar e exportar, e resumo das partidas para comparar. Continua sem injetar nada no jogo."] = "Overlay with global shortcuts, one setup per game, import and export, and match summaries to compare. It still injects nothing into the game.",
+        ["Modo Turbo: mostra o que pesa em segundo plano, põe em economia ou fecha o que você escolher, pausa serviços e devolve tudo como estava, até depois de uma queda."] = "Turbo Mode: shows what weighs in the background, saves power on or closes what you choose, pauses services and puts everything back, even after a crash.",
+        ["Raio-X do jogo: aponta o que pode segurar o desempenho neste PC, como a taxa do monitor e a memória livre."] = "Game X-ray: points out what may hold performance back on this PC, such as the monitor refresh rate and free memory.",
+        ["Otimização mais honesta: dois ajustes de rede e multimídia sem ganho comprovado deixaram de ser recomendados. Continuam disponíveis."] = "More honest optimization: two network and multimedia tweaks without proven gains are no longer recommended. They are still available.",
+        ["Modo Jogo não encerra mais à força um programa que ainda tem janela aberta."] = "Game Mode no longer force closes a program that still has an open window.",
+        ["Convite do Discord atualizado: o link antigo tinha parado de funcionar."] = "Discord invite updated: the old link had stopped working.",
         // Navegação
         ["Modo Turbo"] = "Turbo Mode", ["Alivie o segundo plano para jogar e devolva tudo como estava."] = "Lighten the background to play and put everything back as it was.",
         ["Turbo ligado"] = "Turbo on",
@@ -34,6 +43,8 @@ public static partial class Translator
         ["O arquivo do overlay estava danificado e foi substituído pela configuração padrão."] = "The overlay file was damaged and was replaced by the default setup.",
         ["O arquivo do overlay está em uso por outro programa. As mudanças desta vez não serão gravadas."] = "The overlay file is in use by another program. This time's changes won't be saved.",
         // Turbo
+        ["O Windows não deixou encerrar este programa."] = "Windows did not allow this program to be ended.",
+        ["O plano de energia de antes não existe mais: o Equilibrado foi ativado"] = "The previous power plan no longer exists: Balanced was activated",
         ["Analisar de novo"] = "Analyze again", ["Ligando o Modo Turbo"] = "Turning Turbo on", ["Devolvendo tudo como estava"] = "Putting everything back",
         ["O jogo fechou e o Turbo devolveu tudo."] = "The game closed and Turbo put everything back.", ["O jogo fechou, mas parte da restauração ficou pendente."] = "The game closed, but part of the restore is pending.",
         ["O app foi fechado com o Turbo ligado. Tudo já foi devolvido."] = "The app closed with Turbo on. Everything has been put back.", ["Parte do que o Turbo mudou ainda não voltou. Tente devolver de novo."] = "Some of what Turbo changed isn't back yet. Try restoring again.",

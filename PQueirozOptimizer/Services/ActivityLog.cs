@@ -3,7 +3,9 @@ namespace PQueirozOptimizer.Services;
 public sealed class ActivityLog
 {
     private readonly object _gate = new();
-    private readonly string _path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PQueirozOptimizer", "optimizer.log");
+    /// <summary>Onde o registro fica. Só os testes trocam, antes de criar o primeiro registro.</summary>
+    public static string DefaultPath { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PQueirozOptimizer", "optimizer.log");
+    private readonly string _path = DefaultPath;
     public ActivityLog(string? path = null) { if (path != null) _path = path; }
     public event Action<string>? EntryAdded;
     public void Write(string level, string message)
