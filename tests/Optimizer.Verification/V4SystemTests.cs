@@ -195,7 +195,8 @@ internal static partial class V4SystemTests
         public Guid? ActivePlan => Plan;
         public HashSet<Guid> Removed = new(); public bool TermOk = true;
         public bool PlanExists(Guid plan) => !Removed.Contains(plan);
-        public void SetPlan(Guid plan) { if (Removed.Contains(plan)) throw new InvalidOperationException("plano inexistente"); Change("plano"); Plan = plan; }
+        public void SetPlan(Guid plan) { if (Removed.Contains(plan)) throw new InvalidOperationException("plano inexistente"); Change("plano"); Plan = plan; if (PlanThrowsAfter) { PlanThrowsAfter = false; throw new InvalidOperationException("erro depois de ativar"); } }
+        public bool PlanThrowsAfter;
         public (Guid? Target, string? Note) PlanTarget() => (High, null);
     }
 
@@ -334,6 +335,18 @@ internal static partial class V4SystemTests
         Changes = { new() { Kind = TurboChange.Eco, Name = "chrome", State = TurboChange.Applied }, new() { Kind = TurboChange.Eco, Name = "OneDrive", State = TurboChange.Applied }, new() { Kind = TurboChange.Close, Name = "Teams", State = TurboChange.Applied },
             new() { Kind = TurboChange.Service, Name = "WSearch", State = TurboChange.Applied }, new() { Kind = TurboChange.Plan, Name = "Plano de energia", State = TurboChange.Applied } },
     };
+
+    /// <summary>Análise de exemplo na página do Turbo, sem ler os programas deste PC.</summary>
+    public static void FillSampleTurbo(MainWindow window)
+    {
+        var fake = new FakeSystem { List = { P(1000, "chrome", mb: 1840, cpu: 3.4), P(1001, "OneDrive", mb: 212, cpu: 0.6), P(1002, "Teams", mb: 640, cpu: 1.1), P(1003, "Spotify", mb: 318, cpu: 0.9), P(1004, "WINWORD", mb: 276, cpu: 0.4), P(1005, "Discord", mb: 402, cpu: 0.8) } };
+        var analysis = Service(fake, Path.Combine(Path.GetTempPath(), "qrz-foto-" + Environment.ProcessId)).Analyze();
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        var choices = (Dictionary<string, TurboAction>)typeof(MainWindow).GetField("_turboPrograms", flags)!.GetValue(window)!;
+        foreach (var item in analysis.Items) choices[item.Key] = item.Suggested ? TurboAction.Eco : TurboAction.None;
+        ((HashSet<string>)typeof(MainWindow).GetField("_turboServices", flags)!.GetValue(window)!).Add("WSearch");
+        typeof(MainWindow).GetField("_turboAnalysis", flags)!.SetValue(window, analysis with { Measure = new(10.1, 16, 231, 14) });
+    }
 
     private static bool Throws<T>(Action action) where T : Exception { try { action(); return false; } catch (T) { return true; } }
 }

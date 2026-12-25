@@ -101,6 +101,7 @@ internal static partial class V4SystemTests
             var stuck = File.Exists(F("plano")); if (stuck) Console.WriteLine("       depois de 5 devoluções: plano ativo ainda é o de desempenho=" + (f.Plan == FakeSystem.High) + "; ligar de novo recusado=" + Throws<InvalidOperationException>(() => t.Start(Mixed(f))));
             return !stuck;
         });
+        T("plano ativado mas com erro no fim: volta ao anterior", () => { var f = New(); f.PlanThrowsAfter = true; var t = Service(f, D("meio")); t.Start(Mixed(f)); return f.Plan == FakeSystem.High && t.Stop().Count == 0 && Normal(f); });
         T("plano de destino recusado: resto segue e volta", () => { var f = New(); f.Removed.Add(FakeSystem.High); var t = Service(f, D("dest")); t.Start(Mixed(f)); return t.Stop().Count == 0 && Normal(f); });
         T("encerrar recusado pelo Windows não é relatado como fechado", () =>
         {

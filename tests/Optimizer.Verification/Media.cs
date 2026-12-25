@@ -79,16 +79,19 @@ internal static class Media
         Wait(6000); // painel lido e monitor com algumas leituras
         var pages = new (string Name, string Page, int? Tab, bool Dark)[]
         {
-            ("visao-geral", "dashboard", null, true), ("modo-jogo", "gaming", 0, true), ("jogos", "gaming", 1, true),
+            ("modo-jogo", "gaming", 0, true), ("jogos", "gaming", 1, true),
             ("nvidia", "gaming", 2, true), ("sistema", "gaming", 3, true), ("rede", "network", null, true),
             ("drivers", "drivers", null, true), ("bios", "bios", null, true), ("otimizacoes", "optimization", null, true), ("personalizar", "customize", null, true),
-            ("inteligente", "smart", null, true), ("laboratorio", "perflab", null, true), ("saude", "health", null, true),
-            ("visao-geral-claro", "dashboard", null, false),
+            ("inteligente", "smart", null, true), ("laboratorio", "perflab", null, true), ("turbo", "turbo", null, true), ("overlay", "overlay", null, true), ("saude", "health", null, true),
+            // Por último: o gráfico já tem mais de um minuto de leituras
+            ("visao-geral", "dashboard", null, true), ("visao-geral-claro", "dashboard", null, false),
         };
         foreach (var (name, page, tab, dark) in pages)
         {
             Theme(w, dark);
             PQueirozOptimizer.Services.ClockCheck.Clear(); // aviso do relógio deste PC fica fora das fotos
+            // Programas de exemplo: os que estão abertos neste PC não aparecem na foto
+            if (page == "turbo") V4SystemTests.FillSampleTurbo(w);
             Navigate(w, page, tab);
             Wait(page is "smart" or "health" || page == "gaming" && tab == 3 ? 6000 : 1600); // a cascata termina; o Defender é lido em segundo plano
             SaveJpeg(Capture(w, 2160, 1350), Path.Combine(root, name + ".jpg"), 90);

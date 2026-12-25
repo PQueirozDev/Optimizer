@@ -248,6 +248,8 @@ public sealed class TurboService
                 token.ThrowIfCancellationRequested();
                 change.State = _system.SetPriority(change.Pid, change.StartTicks, EcoOf(change.Before!)) ? TurboChange.Applied : TurboChange.Failed;
                 change.After = _system.ReadPriority(change.Pid, change.StartTicks);
+                // Recusado pela metade: o que mudou também precisa voltar
+                if (change.State == TurboChange.Failed && change.After is not null && change.After != change.Before) change.State = TurboChange.Applied;
             }
             Save(journal);
             if (eco.Count > 0) progress?.Report($"Em economia: {eco.Select(e => e.Name).Distinct().Count()} programa(s)");
@@ -287,7 +289,7 @@ public sealed class TurboService
                 journal.Changes.Add(change);
                 Save(journal);
                 try { _system.SetPlan(target); change.State = TurboChange.Applied; progress?.Report("Plano de energia de desempenho ativado"); }
-                catch (Exception ex) when (Expected(ex)) { change.State = TurboChange.Failed; change.Note = ex.Message; progress?.Report("Plano de energia mantido: " + ex.Message); }
+                catch (Exception ex) when (Expected(ex)) { change.State = _system.ActivePlan == target ? TurboChange.Applied : TurboChange.Failed; change.Note = ex.Message; progress?.Report("Plano de energia mantido: " + ex.Message); }
                 Save(journal);
             }
         }
