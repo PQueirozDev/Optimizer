@@ -25,7 +25,6 @@ public partial class MainWindow : Window
 
     private SystemSnapshot? _snapshot;
     private bool _operationRunning;
-    private bool _darkTheme = true;
     private string _currentPage = "dashboard";
     private string _currentOptCategory = "todas";
     private string _driverCategory = "Todos";
@@ -79,8 +78,6 @@ public partial class MainWindow : Window
 
         // Aparência salva (já aplicada pelo App antes da janela abrir; reaplicada aqui para janelas recriadas)
         AppearanceService.Apply(ConfigService.EffectiveAppearance(_configService.Config));
-        _darkTheme = ThemeService.IsDark;
-        UpdateThemeButton();
         Action onAppearance = () => Dispatcher.BeginInvoke(OnAppearanceChanged);
         AppearanceService.Changed += onAppearance;
         Closed += (_, _) => AppearanceService.Changed -= onAppearance;
@@ -325,6 +322,8 @@ public partial class MainWindow : Window
             case "mypc": ShowMyPc(); break;
             case "optimization": ShowOptimization(); break;
             case "smart": ShowSmartOptimize(); break;
+            case "auto": ShowAuto(); break;
+            case "undo": ShowUndoAll(); break;
             case "perflab": ShowPerformanceLab(); break;
             case "profiles": ShowProfiles(); break;
             case "drivers": ShowDrivers(); break;
@@ -392,42 +391,6 @@ public partial class MainWindow : Window
     private void OptimizeButton_Click(object sender, RoutedEventArgs e) => NavigateTo("smart");
 
     #region Theming
-    /// <summary>Botão de tema do rodapé da barra lateral: menu com os temas da galeria (o atual marcado).</summary>
-    private void ThemeButton_Click(object sender, RoutedEventArgs e) => ShowThemeMenu(ThemeButton, PlacementMode.Top);
-
-    /// <summary>Menu com os temas da galeria (o atual marcado), aberto junto do botão que o chamou.</summary>
-    private void ShowThemeMenu(UIElement target, PlacementMode placement)
-    {
-        var menu = new ContextMenu { PlacementTarget = target, Placement = placement, VerticalOffset = placement == PlacementMode.Top ? -6 : 6 };
-        menu.Items.Add(new MenuItem { Header = Translator.Tr("Tema"), IsEnabled = false, FontWeight = FontWeights.SemiBold });
-        foreach (var (mode, name) in Themes)
-        {
-            var item = new MenuItem { Header = Translator.Tr(name), IsCheckable = true, IsChecked = AppearanceService.Current.Theme == mode };
-            var (bg, surface, _) = ThemeService.Swatch(mode == Models.ThemeMode.Auto ? Models.ThemeMode.Light : mode);
-            item.Icon = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(4), BorderThickness = new Thickness(1), Background = new SolidColorBrush(bg), BorderBrush = new SolidColorBrush(surface) };
-            var chosen = mode;
-            item.Click += (_, _) =>
-            {
-                if (AppearanceService.Current.Theme == chosen) return;
-                var next = AppearanceService.Current.Clone();
-                next.Theme = chosen;
-                SaveAppearance(next);
-            };
-            menu.Items.Add(item);
-        }
-        menu.Items.Add(new Separator { Style = (Style)FindResource("MenuSeparator") });
-        var all = new MenuItem { Header = Translator.Tr("Mais opções de aparência") };
-        all.Click += (_, _) => NavigateTo("settings");
-        menu.Items.Add(all);
-        menu.IsOpen = true;
-    }
-
-    private static (Models.ThemeMode Mode, string Name) NextTheme(Models.ThemeMode mode)
-    {
-        var index = Array.FindIndex(Themes, t => t.Mode == mode);
-        return Themes[(index + 1) % Themes.Length];
-    }
-
     /// <summary>Aplica e salva novas preferências de aparência.</summary>
     private void SaveAppearance(Models.AppearanceSettings settings)
     {
@@ -437,14 +400,10 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Depois de mudar a aparência: atualiza o que não acompanha os recursos dinâmicos (sombras, fundo translúcido,
-    /// ícone do tema) e redesenha a página — exceto durante uma operação, para não apagar a saída na tela.
+    /// Depois de mudar a aparência: atualiza o que não acompanha os recursos dinâmicos (sombras) e redesenha a página — exceto durante uma operação, para não apagar a saída na tela.
     /// </summary>
     private void OnAppearanceChanged()
     {
-        _darkTheme = ThemeService.IsDark;
-        ApplyBackdrop(); // liga ou desliga o fundo translúcido
-        UpdateThemeButton();
         ApplySidebarMode();
         if (Application.Current.TryFindResource("ShadowColor") is Color shadow) RefreshThemedVisuals(this, shadow);
         if (_operationRunning || !IsLoaded) return;
@@ -455,16 +414,9 @@ public partial class MainWindow : Window
         AfterToggleAnimation(() => { if (_currentPage == page && !_operationRunning) KeepScroll(() => RenderPage(page)); });
     }
 
-    private void UpdateThemeButton()
-    {
-        var mode = AppearanceService.Current.Theme;
-        ThemeButton.Content = GlyphIcon(mode switch { Models.ThemeMode.Light or Models.ThemeMode.Sand => Glyphs.Sun, Models.ThemeMode.Auto => Glyphs.Refresh, _ => Glyphs.Moon }, 13);
-        ThemeButton.ToolTip = string.Format(Translator.Tr("Tema: {0}"), Translator.Tr(Themes.First(t => t.Mode == mode).Name));
-    }
-
     /// <summary>
     /// Sombras e as cores das linhas da saída (calculadas por conversor) não acompanham os recursos
-    /// dinâmicos; são as únicas partes da tela que precisam ser atualizadas à mão na troca de tema.
+    /// dinâmicos; são as únicas partes da tela que precisam ser atualizadas à mão.
     /// </summary>
     private static void RefreshThemedVisuals(DependencyObject node, Color shadow)
     {
@@ -473,14 +425,6 @@ public partial class MainWindow : Window
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++) RefreshThemedVisuals(VisualTreeHelper.GetChild(node, i), shadow);
     }
 
-    /// <summary>Usado pela renderização de teste: claro força a paleta clara; escuro volta às preferências salvas.</summary>
-    private void ApplyTheme(bool isDark, bool saveConfig)
-    {
-        ThemeService.Apply(Application.Current.Resources, AppearanceService.Current, forceLight: !isDark);
-        _darkTheme = ThemeService.IsDark;
-        ApplyBackdrop();
-        UpdateThemeButton();
-    }
     #endregion
 
     #region Dashboard

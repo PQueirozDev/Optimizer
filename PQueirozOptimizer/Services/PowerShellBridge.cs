@@ -136,18 +136,19 @@ public sealed class PowerShellBridge
         : Regex.IsMatch(code, @"Capturar-|Set-PoliticaDword|Desativar-Servico|Reparar-MMCSS|Aplicar-EfeitosVisuais|Aplicar-Politicas", RegexOptions.IgnoreCase) ? StepEffect.Backup
         : StepEffect.OneOff;
 
-    public async Task RunAsync(string operation, IReadOnlyList<string>? selectedSteps = null, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+    /// <param name="restorePointVerified">Só o "Otimizar agora" passa true, depois de criar e conferir um ponto: o script não cria outro.</param>
+    public async Task RunAsync(string operation, IReadOnlyList<string>? selectedSteps = null, IProgress<string>? progress = null, CancellationToken cancellationToken = default, bool restorePointVerified = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!File.Exists(_scriptPath)) throw new FileNotFoundException("Script de operações não encontrado.", _scriptPath);
         // O registro só some quando o script termina: se o app cair no meio, a próxima abertura avisa
         var journaled = OperationJournal.Tracked.Contains(operation);
         if (journaled) _journal.Begin(operation, selectedSteps);
-        try { await RunScriptFileAsync(operation, selectedSteps, progress, cancellationToken); }
+        try { await RunScriptFileAsync(operation, selectedSteps, progress, cancellationToken, restorePointVerified); }
         finally { if (journaled) _journal.End(); }
     }
 
-    private async Task RunScriptFileAsync(string operation, IReadOnlyList<string>? selectedSteps, IProgress<string>? progress, CancellationToken cancellationToken)
+    private async Task RunScriptFileAsync(string operation, IReadOnlyList<string>? selectedSteps, IProgress<string>? progress, CancellationToken cancellationToken, bool restorePointVerified)
     {
         _log.Write("INFO", $"Iniciando: {operation}");
         var psi = new ProcessStartInfo(SystemTools.PowerShell)
@@ -163,6 +164,7 @@ public sealed class PowerShellBridge
             psi.ArgumentList.Add("-SelectedStepsBase64");
             psi.ArgumentList.Add(Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(selectedSteps))));
         }
+        if (restorePointVerified) psi.ArgumentList.Add("-SemPontoRestauracao");
         using var process = Process.Start(psi) ?? throw new InvalidOperationException("Não foi possível iniciar o PowerShell.");
         // Cancelar encerra o PowerShell e o que ele abriu (sfc, dism, chkdsk...). O backup é gravado
         // a cada item capturado, então o que já foi aplicado continua podendo ser revertido.

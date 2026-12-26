@@ -7,6 +7,8 @@ public sealed record DisplayRefresh(string Device, int Width, int Height, int Cu
 {
     /// <summary>Monitor de alta frequência rodando abaixo do máximo (ex.: 144 Hz ligado em 60 Hz).</summary>
     public bool BelowMax => MaxHz > CurrentHz && CurrentHz > 1;
+    /// <summary>Identificação do monitor ligado à saída (o nome \\.\DISPLAY1 é da saída, não do monitor).</summary>
+    public string Monitor { get; init; } = "";
 }
 
 /// <summary>
@@ -70,18 +72,34 @@ public static class DisplayService
             if (mode.PelsWidth == current.PelsWidth && mode.PelsHeight == current.PelsHeight && mode.BitsPerPel == current.BitsPerPel
                 && (mode.DisplayFlags & 0x2) == 0 && mode.DisplayFrequency > max)
                 max = mode.DisplayFrequency;
-        return new DisplayRefresh(device, current.PelsWidth, current.PelsHeight, current.DisplayFrequency, max);
+        return new DisplayRefresh(device, current.PelsWidth, current.PelsHeight, current.DisplayFrequency, max) { Monitor = MonitorId(device) };
     }
 
-    /// <summary>Liga a maior taxa da resolução atual e grava como padrão do monitor.</summary>
-    public static void ApplyMax(DisplayRefresh display)
+    private static string MonitorId(string device)
+    {
+        var info = new DisplayDevice { Size = Marshal.SizeOf<DisplayDevice>() };
+        return EnumDisplayDevices(device, 0, ref info, 0) ? info.DeviceID ?? "" : "";
+    }
+
+    /// <summary>CDS_TEST: só pergunta ao driver se o modo é aceito, sem trocar nada.</summary>
+    public static void Test(DisplayRefresh display, int hz) => Change(display, hz, 0x2);
+
+    /// <summary>Troca sem gravar: ao reiniciar o Windows, volta a taxa que estava gravada.</summary>
+    public static void ApplyTemporarily(DisplayRefresh display, int hz) => Change(display, hz, 0);
+
+    /// <summary>Troca e grava como padrão do monitor.</summary>
+    public static void ApplyAndSave(DisplayRefresh display, int hz) => Change(display, hz, 0x1);
+
+    private static void Change(DisplayRefresh display, int hz, uint flags)
     {
         var mode = NewMode();
         if (!EnumDisplaySettings(display.Device, CurrentSettings, ref mode)) throw new InvalidOperationException("O Windows não informou o modo atual do monitor.");
-        mode.DisplayFrequency = display.MaxHz;
+        // A resolução pode ter mudado desde a leitura: a taxa só vale para a que foi lida
+        if (mode.PelsWidth != display.Width || mode.PelsHeight != display.Height) throw new InvalidOperationException("A resolução do monitor mudou depois da leitura.");
+        mode.DisplayFrequency = hz;
         mode.Fields = FieldsFrequency | FieldsWidth | FieldsHeight;
-        // CDS_UPDATEREGISTRY: vale agora e nas próximas vezes; 0 = DISP_CHANGE_SUCCESSFUL
-        var result = ChangeDisplaySettingsEx(display.Device, ref mode, IntPtr.Zero, 0x1, IntPtr.Zero);
-        if (result != 0) throw new InvalidOperationException($"O Windows recusou a troca para {display.MaxHz} Hz (código {result}).");
+        // CDS_UPDATEREGISTRY (0x1): vale agora e nas próximas vezes; 0 = DISP_CHANGE_SUCCESSFUL
+        var result = ChangeDisplaySettingsEx(display.Device, ref mode, IntPtr.Zero, flags, IntPtr.Zero);
+        if (result != 0) throw new InvalidOperationException($"O Windows recusou a troca para {hz} Hz (código {result}).");
     }
 }

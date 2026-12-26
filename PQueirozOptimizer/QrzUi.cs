@@ -27,7 +27,7 @@ public static class QrzUi
     public static void SetCornerRadius(DependencyObject d, CornerRadius value) => d.SetValue(CornerRadiusProperty, value);
 }
 
-/// <summary>Barra de título das janelas avulsas no mesmo modo (claro ou escuro) do tema do app.</summary>
+/// <summary>Barra de título escura nas janelas avulsas, como o app.</summary>
 internal static class CtlTitleBar
 {
     private const int DwmUseImmersiveDarkMode = 20;
@@ -36,13 +36,10 @@ internal static class CtlTitleBar
 
     public static void Follow(Window window)
     {
-        void Update()
+        window.SourceInitialized += (_, _) =>
         {
-            var dark = Services.ThemeService.IsDark ? 1 : 0;
+            var dark = 1;
             DwmSetWindowAttribute(new System.Windows.Interop.WindowInteropHelper(window).Handle, DwmUseImmersiveDarkMode, ref dark, sizeof(int));
-        }
-        window.SourceInitialized += (_, _) => Update();
-        // O tema pode ter mudado enquanto a janela estava aberta
-        window.Activated += (_, _) => Update();
+        };
     }
 }

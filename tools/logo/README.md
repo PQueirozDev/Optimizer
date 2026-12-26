@@ -1,14 +1,18 @@
 # Ícone Qrztweaks
 
-Um "Q" geométrico cuja perna é um raio (desempenho), violeta sobre um bloco grafite, nas cores do app
-(#7C3AED, #A78BFA, #F5F3FF sobre #1C1A25 → #101016).
+Um "Q" geométrico claro cuja perna é um corte diagonal na cor de destaque, sobre um bloco quase preto. Só cores
+chapadas: sem brilho nem degradê.
 
-A fonte é o desenho em vetor dentro de `tools/Create-AppIcon.ps1`. O script desenha cada tamanho direto na
-resolução final, em vez de reduzir uma imagem grande:
+**Para trocar a cor, mude só `$accent`** no começo de `tools/Create-AppIcon.ps1` (deve ser a mesma cor de destaque do
+app) e rode os dois scripts abaixo. O SVG é gerado: não edite a cor nele.
 
-- **16 a 32 px**: anel mais grosso, raio maior, sem borda nem brilho, para continuar nítido na barra de tarefas.
-- **48 px ou mais**: brilho violeta e fio de borda, sempre por dentro do bloco (fora dele o fundo é transparente).
-- O vão entre o anel e o raio é recortado do anel, então só aparece onde os dois se cruzam.
+A fonte é o desenho em vetor dentro do script, que desenha cada tamanho direto na resolução final:
+
+- **16 a 48 px**: medidas arredondadas para pixels inteiros e bloco no quadro todo, para continuar nítido na barra de
+  tarefas.
+- **64 px ou mais**: proporções completas, com uma margem transparente em volta do bloco.
+- O fio de borda cinza separa o bloco preto de uma barra de tarefas escura.
+- O vão entre o anel e a perna é recortado do anel.
 
 ```powershell
 powershell -File .\tools\Create-AppIcon.ps1      # app.png, app.ico, ícones do site e qrztweaks-icon.svg

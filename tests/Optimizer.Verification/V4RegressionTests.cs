@@ -7,6 +7,12 @@ using PQueirozOptimizer.Services;
 internal static partial class V4SystemTests
 {
     private static int _ok, _bad;
+    /// <summary>Espera a condição, com prazo folgado para PC ocupado. Quem chama confere o resultado depois.</summary>
+    private static void Until(Func<bool> done, int seconds = 30)
+    {
+        for (var clock = Stopwatch.StartNew(); clock.Elapsed < TimeSpan.FromSeconds(seconds) && !done();) Thread.Sleep(20);
+    }
+
     private static void T(string what, Func<bool> test)
     {
         try { if (test()) { _ok++; } else { _bad++; Console.WriteLine("FALHOU " + what); } }
@@ -127,11 +133,11 @@ internal static partial class V4SystemTests
         {
             var f = New(); var t = Service(f, D("obs")); t.Start(Mixed(f)); var n = 0;
             TurboSession.Watch(t, () => { n++; if (n is 2 or 5 or 8) throw new InvalidOperationException("Process has exited"); return true; }, 30);
-            Thread.Sleep(900); var polls = n; var notice = TurboSession.LastNotice; TurboSession.StopWatching();
+            Until(() => Volatile.Read(ref n) > 12); var polls = n; var notice = TurboSession.LastNotice; TurboSession.StopWatching();
             Console.WriteLine($"       leituras={polls} aviso={notice ?? "(nenhum)"} turbo ainda ligado={File.Exists(F("obs"))}");
             t.Stop(); return notice is null && polls > 12;
         });
-        T("jogo fechou: devolve sozinho", () => { var f = New(); var t = Service(f, D("obs2")); t.Start(Mixed(f)); var n = 0; TurboSession.Watch(t, () => ++n < 4, 30); Thread.Sleep(700); TurboSession.StopWatching(); return Normal(f) && !File.Exists(F("obs2")); });
+        T("jogo fechou: devolve sozinho", () => { var f = New(); var t = Service(f, D("obs2")); t.Start(Mixed(f)); var n = 0; TurboSession.Watch(t, () => ++n < 4, 30); Until(() => !File.Exists(F("obs2")) && Normal(f)); TurboSession.StopWatching(); return Normal(f) && !File.Exists(F("obs2")); });
         T("SessionId/ProcessName de processo que terminou após GetProcesses não lança", () =>
         {
             using var mine = Process.Start(new ProcessStartInfo("cmd.exe", "/c ping -n 3 127.0.0.1") { CreateNoWindow = true, UseShellExecute = false })!;
@@ -149,8 +155,9 @@ internal static partial class V4SystemTests
             {
                 var start = parent.StartTime.ToUniversalTime().Ticks; var before = live.ReadPriority(parent.Id, start)!;
                 live.SetPriority(parent.Id, start, TurboService.EcoOf(before));
-                parent.StandardInput.WriteLine("ping -n 8 127.0.0.1"); parent.StandardInput.Flush(); Thread.Sleep(700);
-                child = Process.GetProcessesByName("PING").First(p => live.Tree().Any(n => n.Pid == p.Id && n.ParentPid == parent.Id));
+                parent.StandardInput.WriteLine("ping -n 8 127.0.0.1"); parent.StandardInput.Flush();
+                Until(() => (child = Process.GetProcessesByName("PING").FirstOrDefault(p => live.Tree().Any(n => n.Pid == p.Id && n.ParentPid == parent.Id))) is not null);
+                if (child is null) return false;
                 live.SetPriority(parent.Id, start, before);
                 // A árvore real do Windows liga o filho ao pai e o programa a cada processo
                 if (!live.Tree().Any(p => p.Pid == child.Id && p.ParentPid == parent.Id) || live.ProgramOf(child.Id) is null) return false;

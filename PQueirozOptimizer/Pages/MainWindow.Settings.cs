@@ -17,7 +17,7 @@ public partial class MainWindow
     private int _settingsTab;
     private static readonly (string Glyph, string Title)[] SettingsTabs =
     {
-        (Glyphs.Settings, "Geral"), (Glyphs.Palette, "Aparência"), (Glyphs.Home, "Tela inicial"), (Glyphs.Sliders, "Modos"), (Glyphs.CloudDownload, "Atualizações"),
+        (Glyphs.Settings, "Geral"), (Glyphs.Rows, "Aparência"), (Glyphs.Home, "Tela inicial"), (Glyphs.Sliders, "Modos"), (Glyphs.CloudDownload, "Atualizações"),
     };
 
     /// <summary>
@@ -81,7 +81,7 @@ public partial class MainWindow
     private static StackPanel SettingsGroup(string title, string? note, params FrameworkElement[] rows)
     {
         var group = new StackPanel { Margin = new Thickness(0, AppearanceService.Space(8), 0, AppearanceService.Space(16)) };
-        group.Children.Add(Text(title, 14, "TextBrush", FontWeights.SemiBold, wrap: true));
+        group.Children.Add(Text(title, 16, "TextBrush", FontWeights.SemiBold, wrap: true));
         if (note != null) { var n = Text(note, 13, "MutedBrush", wrap: true); n.Margin = new Thickness(0, 2, 0, 0); n.MaxWidth = 620; n.HorizontalAlignment = HorizontalAlignment.Left; group.Children.Add(n); }
         foreach (var row in rows) row.Margin = new Thickness(0, AppearanceService.Space(12), 0, AppearanceService.Space(12));
         var card = RowList(rows); card.Margin = new Thickness(0, AppearanceService.Space(12), 0, 0);

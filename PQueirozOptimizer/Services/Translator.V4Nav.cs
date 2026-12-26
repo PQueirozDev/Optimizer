@@ -32,6 +32,6 @@ public static partial class Translator
         ["Pressione Ctrl+K e digite o que procura para abrir qualquer página ou ação. Ctrl+D marca a função como favorita."] = "Press Ctrl+K and type what you're looking for to open any page or action. Ctrl+D marks it as a favorite.",
         ["Baixe a versão pela página oficial do GitHub."] = "Download the version from the official GitHub page.",
         ["Menu do app"] = "App menu",
-        ["Configurações, atualizações, novidades e código-fonte ficam neste menu; tema e idioma, nos botões ao lado. O tutorial pode ser refeito em Configurações → Tutoriais."] = "Settings, updates, what's new and source code are in this menu; theme and language are the buttons next to it. You can take the tutorial again in Settings → Tutorials.",
+        ["Configurações, atualizações, novidades e código-fonte ficam neste menu; o idioma, no botão ao lado. O tutorial pode ser refeito em Configurações → Tutoriais."] = "Settings, updates, what's new and source code are in this menu; language is on the button next to it. You can retake the tutorial in Settings → Tutorials.",
     };
 }

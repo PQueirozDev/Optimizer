@@ -104,7 +104,8 @@ public sealed class QuickCleanService
         return false;
     }
 
-    public Task<QuickCleanResult> CleanAsync(IEnumerable<CleanCategory> categories, IProgress<string>? progress = null, CancellationToken token = default) => Task.Run(() =>
+    /// <param name="partialOnCancel">Ao cancelar, para no próximo arquivo e devolve o que já foi apagado, em vez de lançar.</param>
+    public Task<QuickCleanResult> CleanAsync(IEnumerable<CleanCategory> categories, IProgress<string>? progress = null, CancellationToken token = default, bool partialOnCancel = false) => Task.Run(() =>
     {
         int found = 0, removed = 0, ignored = 0; long bytes = 0;
         foreach (var category in categories)
@@ -122,6 +123,7 @@ public sealed class QuickCleanService
             var root = Path.GetFullPath(category.Root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
             foreach (var file in category.Files)
             {
+                if (partialOnCancel && token.IsCancellationRequested) break;
                 token.ThrowIfCancellationRequested();
                 found++;
                 try
@@ -139,9 +141,10 @@ public sealed class QuickCleanService
                 catch (UnauthorizedAccessException) { ignored++; }
             }
         }
-        _log.Write("SUCCESS", $"Limpeza: {removed} removidos, {ignored} preservados/ignorados, {bytes / 1048576d:N1} MB liberados.");
+        var interrupted = partialOnCancel && token.IsCancellationRequested;
+        _log.Write(interrupted ? "WARN" : "SUCCESS", $"{(interrupted ? "Limpeza interrompida" : "Limpeza")}: {removed} removidos, {ignored} preservados/ignorados, {bytes / 1048576d:N1} MB liberados.");
         return new QuickCleanResult(found, removed, ignored, bytes);
-    }, token);
+    }, partialOnCancel ? CancellationToken.None : token);
 
     /// <summary>Atalho de Limpeza Rápida: só os temporários, sem as categorias extras da tela de análise.</summary>
     public async Task<QuickCleanResult> RunAsync(IProgress<string>? progress = null)

@@ -93,7 +93,7 @@ public sealed class GamingService
         new("wuauserv", "Windows Update", "Evita downloads e instalações de atualizações no meio da partida.", true),
         new("BITS", "Transferência inteligente em segundo plano", "Usado pelo Windows Update e por outros downloads automáticos.", true),
         new("DoSvc", "Otimização de Entrega", "Compartilha atualizações com outros PCs pela internet.", true),
-        new("SysMain", "SysMain (Superfetch)", "Pré-carrega programas na memória e usa o disco em segundo plano.", true),
+        new("SysMain", "SysMain (Superfetch)", "Em SSD muda pouco; em HD pode piorar. Alguns servidores verificam se ele está ligado.", false),
         new("WSearch", "Windows Search", "Indexação de arquivos para a pesquisa.", true),
         new("DiagTrack", "Telemetria (DiagTrack)", "Envio de dados de diagnóstico para a Microsoft.", true),
         new("Spooler", "Spooler de impressão", "Só pause se não for imprimir durante a sessão.", false),
@@ -359,12 +359,13 @@ public sealed class GamingService
 
     public void RevertGameProfile(string exePath)
     {
-        var exeName = Path.GetFileName(exePath);
-        _tweaks.Revert(GameProfileId(exePath), (hive, key, name) =>
-            (hive == RegistryHive.CurrentUser && (key.Equals(GpuPrefsKey, StringComparison.OrdinalIgnoreCase) || key.Equals(LayersKey, StringComparison.OrdinalIgnoreCase)) && name.Equals(exePath, StringComparison.OrdinalIgnoreCase))
-            || (hive == RegistryHive.LocalMachine && key.Equals($@"{IfeoKey}\{exeName}\PerfOptions", StringComparison.OrdinalIgnoreCase) && name == "CpuPriorityClass"));
-        _log.Write("SUCCESS", $"Perfil de jogo removido: {exeName}");
+        _tweaks.Revert(GameProfileId(exePath), (hive, key, name) => OwnsGameProfile(exePath, hive, key, name));
+        _log.Write("SUCCESS", $"Perfil de jogo removido: {Path.GetFileName(exePath)}");
     }
+
+    internal static bool OwnsGameProfile(string exePath, RegistryHive hive, string key, string name) =>
+        (hive == RegistryHive.CurrentUser && (key.Equals(GpuPrefsKey, StringComparison.OrdinalIgnoreCase) || key.Equals(LayersKey, StringComparison.OrdinalIgnoreCase)) && name.Equals(exePath, StringComparison.OrdinalIgnoreCase))
+        || (hive == RegistryHive.LocalMachine && key.Equals($@"{IfeoKey}\{Path.GetFileName(exePath)}\PerfOptions", StringComparison.OrdinalIgnoreCase) && name == "CpuPriorityClass");
 
     // ================= Menos processos svchost =================
     private const string ControlKey = @"SYSTEM\CurrentControlSet\Control";
@@ -383,9 +384,11 @@ public sealed class GamingService
         _log.Write("SUCCESS", "Agrupamento de serviços svchost aplicado (vale após reiniciar)");
     }
 
+    internal static bool OwnsSvchost(RegistryHive hive, string key, string name) => hive == RegistryHive.LocalMachine && key.Equals(ControlKey, StringComparison.OrdinalIgnoreCase) && name == "SvcHostSplitThresholdInKB";
+
     public void RevertSvchostReduction()
     {
-        _tweaks.Revert(SvchostTweakId, (hive, key, name) => hive == RegistryHive.LocalMachine && key.Equals(ControlKey, StringComparison.OrdinalIgnoreCase) && name == "SvcHostSplitThresholdInKB");
+        _tweaks.Revert(SvchostTweakId, OwnsSvchost);
         _log.Write("SUCCESS", "Agrupamento de serviços svchost revertido (vale após reiniciar)");
     }
 

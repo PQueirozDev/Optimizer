@@ -7,18 +7,13 @@ using PQueirozOptimizer.Services;
 
 namespace PQueirozOptimizer;
 
-/// <summary>Fundo translúcido: o Acrylic do Windows 11 aparece atrás das superfícies semitransparentes do tema.</summary>
+/// <summary>Moldura da janela no Windows: ocultação durante a abertura, área útil ao maximizar e barra escura.</summary>
 public partial class MainWindow
 {
     private const int DwmUseImmersiveDarkMode = 20;
-    private const int DwmSystemBackdropType = 38;
-    private const int BackdropNone = 1, BackdropAcrylic = 3;
-    private const int WmSettingChange = 0x001A;
     private const int WmGetMinMaxInfo = 0x0024;
     private const int MonitorDefaultToNearest = 2;
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Margins { public int Left, Right, Top, Bottom; }
     [StructLayout(LayoutKind.Sequential)]
     private struct PointStruct { public int X, Y; }
     [StructLayout(LayoutKind.Sequential)]
@@ -32,7 +27,6 @@ public partial class MainWindow
     private struct MonitorInfo { public int Size; public NativeRect Monitor, Work; public int Flags; }
 
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
-    [DllImport("dwmapi.dll")] private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, int flags);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
 
@@ -44,13 +38,13 @@ public partial class MainWindow
 
     /// <summary>
     /// Enquanto a tela de abertura toca, a janela principal fica oculta pelo DWM (cloak): ela continua
-    /// desenhando normalmente por trás, mas só aparece quando a abertura termina. Também aplica o fundo translúcido.
+    /// desenhando normalmente por trás, mas só aparece quando a abertura termina. Também escurece a moldura.
     /// </summary>
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
         if (StartupSplash.Active) SetCloaked(true);
-        // Primeiro momento em que a janela tem handle: no construtor o fundo translúcido ainda não pode ser aplicado
+        // Primeiro momento em que a janela tem handle: no construtor a moldura ainda não pode ser alterada
         ApplyBackdrop();
     }
 
@@ -81,34 +75,18 @@ public partial class MainWindow
         MainRootBorder.Padding = Inset(info.Work.Left - window.Left, info.Work.Top - window.Top, window.Right - info.Work.Right, window.Bottom - info.Work.Bottom);
     }
 
-    /// <summary>Aplica (ou remove) o fundo translúcido conforme o tema atual; chamado ao abrir e a cada troca de aparência.</summary>
+    /// <summary>Moldura do Windows escura e fundo opaco; chamado quando a janela ganha handle.</summary>
     private void ApplyBackdrop()
     {
         var hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero) return;
         HookSystemSettings(hwnd);
-        if (!ThemeService.TranslucencySupported) return;
-        var translucent = ThemeService.IsTranslucent;
-
-        // A janela e o vidro do DWM precisam ficar transparentes para o Acrylic aparecer
-        if (WindowChrome.GetWindowChrome(this) is { } chrome) chrome.GlassFrameThickness = translucent ? new Thickness(-1) : new Thickness(0);
-        var margins = translucent ? new Margins { Left = -1, Right = -1, Top = -1, Bottom = -1 } : new Margins();
-        DwmExtendFrameIntoClientArea(hwnd, ref margins);
-        if (HwndSource.FromHwnd(hwnd)?.CompositionTarget is { } target) target.BackgroundColor = translucent ? Colors.Transparent : Colors.Black;
-        if (translucent) Background = Brushes.Transparent;
-        else SetResourceReference(BackgroundProperty, "BackgroundBrush");
-
-        // O Acrylic segue o modo claro/escuro da janela, não o do app: alinha os dois
-        var dark = ThemeService.IsDark ? 1 : 0;
+        if (HwndSource.FromHwnd(hwnd)?.CompositionTarget is { } target) target.BackgroundColor = Colors.Black;
+        var dark = 1;
         DwmSetWindowAttribute(hwnd, DwmUseImmersiveDarkMode, ref dark, sizeof(int));
-        var backdrop = translucent ? BackdropAcrylic : BackdropNone;
-        DwmSetWindowAttribute(hwnd, DwmSystemBackdropType, ref backdrop, sizeof(int));
     }
 
-    /// <summary>
-    /// Ao mudar as cores do Windows (efeitos de transparência, modo claro/escuro) reaplica a aparência:
-    /// o translúcido liga ou desliga na hora e o tema Automático acompanha o sistema.
-    /// </summary>
+    /// <summary>Mantém a janela maximizada dentro da área útil do monitor em que ela está.</summary>
     private void HookSystemSettings(IntPtr hwnd)
     {
         if (_settingsHooked || HwndSource.FromHwnd(hwnd) is not { } source) return;
@@ -138,8 +116,6 @@ public partial class MainWindow
                     }
                 }
             }
-            if (msg == WmSettingChange && lParam != IntPtr.Zero && Marshal.PtrToStringUni(lParam) == "ImmersiveColorSet")
-                Dispatcher.BeginInvoke(() => AppearanceService.Apply(AppearanceService.Current));
             return IntPtr.Zero;
         });
     }

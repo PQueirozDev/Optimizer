@@ -144,6 +144,8 @@ Set-PoliticaDword $chaveTeste 'Ajuste' 5
 Finalizar-Snapshot
 $salvo = (Get-Content -LiteralPath $script:SnapshotPath -Raw | ConvertFrom-Json).Itens | Where-Object Nome -eq 'Ajuste'
 Assert ($salvo.AplicadoExiste -and $salvo.ValorAplicado -eq 5 -and $salvo.TipoAplicado -eq 'DWord' -and -not $salvo.Existia) 'Finishing an optimization records the applied value next to the original'
+$capturado = $salvo.CapturadoEm
+Assert ($capturado -is [long] -and $capturado -gt 0) 'Each registry backup records when the original was read'
 Set-ItemProperty $chaveTeste -Name 'Ajuste' -Value 1 -Type DWord
 Reaplicar-AjustesDesfeitos
 Assert ((Get-ItemProperty $chaveTeste).Ajuste -eq 5 -and $script:ContAplicados -eq 1) 'Reapply writes back the value Windows changed'
@@ -153,9 +155,48 @@ Set-PoliticaDword $chaveTeste 'Ajuste' 7
 Salvar-Snapshot
 $salvo = (Get-Content -LiteralPath $script:SnapshotPath -Raw | ConvertFrom-Json).Itens | Where-Object Nome -eq 'Ajuste'
 Assert ($null -eq $salvo.AplicadoExiste -and -not $salvo.Existia) 'An unfinished session leaves no stale applied value (and keeps the original)'
+Assert ($salvo.CapturadoEm -eq $capturado) 'A later session never rewrites when the original was read'
 Reaplicar-AjustesDesfeitos
 Assert ((Get-ItemProperty $chaveTeste).Ajuste -eq 7) 'Reapply never writes a value from an unfinished session'
 Remove-Item -LiteralPath $script:SnapshotPath -Force -ErrorAction SilentlyContinue
+
+# Reverter com a chave inteira ausente: valor que não existia conta como revertido; valor que existia recria a chave
+Remove-Item $chaveTeste -Recurse -Force
+$script:SnapshotNome = 'Chave ausente'
+$script:SnapshotAtual = @([pscustomobject]@{ Tipo='Registro'; Etapa='A'; Caminho=$chaveTeste; Nome='Ajuste'; Existia=$false; ValorAnterior=$null; TipoAnterior=$null })
+Salvar-Snapshot
+$script:ContFalhas = 0
+Reverter-UltimaOtimizacao
+Assert ($script:ContFalhas -eq 0 -and -not (Test-Path -LiteralPath $script:SnapshotPath) -and -not (Test-Path $chaveTeste)) 'Missing key counts as already reverted and leaves nothing pending'
+$script:SnapshotAtual = @([pscustomobject]@{ Tipo='Registro'; Etapa='A'; Caminho=$chaveTeste; Nome='Ajuste'; Existia=$true; ValorAnterior=3; TipoAnterior='DWord' })
+Salvar-Snapshot
+Reverter-UltimaOtimizacao
+Assert ($script:ContFalhas -eq 0 -and (Get-ItemProperty $chaveTeste).Ajuste -eq 3 -and -not (Test-Path -LiteralPath $script:SnapshotPath)) 'A previous value is restored even when its key is gone'
+
+# Backup ilegível: é falha (código de saída 1) e o arquivo continua lá
+foreach ($ruim in '{ "Itens": [', '{ "Nome": "sem itens" }') {
+    $ruim | Out-File -LiteralPath $script:SnapshotPath -Encoding UTF8
+    $script:ContFalhas = 0
+    Reverter-UltimaOtimizacao
+    Assert ($script:ContFalhas -eq 1 -and (Test-Path -LiteralPath $script:SnapshotPath)) 'An unreadable backup is a failure and is kept'
+}
+Remove-Item -LiteralPath $script:SnapshotPath -Force
+
+# Ponto de restauração: criado por padrão; só o parâmetro explícito do app dispensa
+$etapasOriginal = ${function:Executar-Etapas}
+$script:pontos = 0
+function Executar-Etapas($atividade, $etapas) { if ($atividade -eq 'Ponto de restauracao') { $script:pontos++ } }
+$UiMode = $true; $SemPontoRestauracao = $false
+Criar-PontoDeRestauracao
+Assert ($script:pontos -eq 1) 'The script creates a restore point by default'
+$SemPontoRestauracao = $true
+Criar-PontoDeRestauracao
+Assert ($script:pontos -eq 1) 'The explicit switch skips a second restore point'
+$UiMode = $false
+Criar-PontoDeRestauracao
+Assert ($script:pontos -eq 2) 'The switch only works when the app runs the script'
+$SemPontoRestauracao = $false; $UiMode = $true
+Set-Item function:Executar-Etapas $etapasOriginal
 $script:RegistroPermitido = @($script:RegistroPermitido | Where-Object { $_ -ne $chaveTeste })
 Remove-Item $chaveTeste -Recurse -Force
 $ast2 = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $projectRoot 'Otimizador_de_PC.ps1'), [ref]$null, [ref]$null)

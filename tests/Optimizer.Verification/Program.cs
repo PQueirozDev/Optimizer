@@ -318,8 +318,8 @@ internal static class Program
         }
         finally { Microsoft.Win32.Registry.CurrentUser.DeleteSubKeyTree(key, false); }
 
-        // Contraste do design system em todos os temas e intensidades (WCAG AA): texto 4,5:1, texto apagado 4,5:1 sobre o
-        // card, texto do botão principal 4,5:1 e marcas sobre os tons de estado 3:1 (elemento gráfico)
+        // Contraste do visual único (WCAG AA): texto 4,5:1, texto apagado 4,5:1 sobre o card, texto do botão principal 4,5:1 e
+        // marcas sobre os tons de estado 3:1 (elemento gráfico)
         static double Lum(System.Windows.Media.Color c)
         {
             static double Ch(byte v) { var x = v / 255.0; return x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4); }
@@ -327,16 +327,14 @@ internal static class Program
         }
         static double Ratio(System.Windows.Media.Color a, System.Windows.Media.Color b) { var (x, y) = (Lum(a), Lum(b)); return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05); }
         var contrastFailures = new List<string>();
-        foreach (var theme in Enum.GetValues<PQueirozOptimizer.Models.ThemeMode>().Where(t => t != PQueirozOptimizer.Models.ThemeMode.Auto))
-            foreach (var intensity in Enum.GetValues<PQueirozOptimizer.Models.AccentIntensity>())
             {
                 var rd = new ResourceDictionary();
-                ThemeService.Apply(rd, new PQueirozOptimizer.Models.AppearanceSettings { Theme = theme, Accent = intensity }, forceLight: ThemeService.IsLightTheme(theme));
+                ThemeService.Apply(rd, new PQueirozOptimizer.Models.AppearanceSettings());
                 System.Windows.Media.Color Of(string key) => ((System.Windows.Media.SolidColorBrush)rd[key]).Color;
                 void Need(string what, System.Windows.Media.Color fg, System.Windows.Media.Color bg, double min)
                 {
                     var r = Ratio(fg, bg);
-                    if (r < min) contrastFailures.Add($"{theme}/{intensity} {what} {r:0.00}:1 (mín. {min})");
+                    if (r < min) contrastFailures.Add($"{what} {r:0.00}:1 (mín. {min})");
                 }
                 Need("texto/fundo", Of("TextBrush"), Of("BackgroundBrush"), 4.5);
                 // Cards e destaque reais são degradês: mede contra cada parada, não só a cor sólida
@@ -355,6 +353,9 @@ internal static class Program
                     var mixed = System.Windows.Media.Color.FromRgb((byte)(fill.R + (text.R - fill.R) * overlay), (byte)(fill.G + (text.G - fill.G) * overlay), (byte)(fill.B + (text.B - fill.B) * overlay));
                     Need($"botão principal ({overlay:P0})", text, mixed, 4.5);
                 }
+                foreach (var surface in new[] { "PanelBrush", "PanelHoverBrush", "CardElevatedBrush" })
+                    foreach (var ink in new[] { "TextBrush", "TextSecondaryBrush", "MutedBrush", "AccentTextBrush", "SuccessBrush", "WarningBrush", "DangerBrush" })
+                        Need($"{ink}/{surface}", Of(ink), Of(surface), 4.5);
                 foreach (var tone in new[] { "Success", "Warning", "Danger", "Info" })
                     Need($"marca sobre {tone}", Of("On" + tone + "Brush"), Of(tone + "Brush"), 3);
                 // Botões secundários, selos, perigo em contorno e texto de destaque
@@ -381,8 +382,13 @@ internal static class Program
                     Need($"texto de destaque/{aaName}", Of("AccentTextBrush"), aaBase, 4.5);
                     Need($"destaque gráfico/{aaName}", Of("AccentBrush"), aaBase, 3);
                 }
+                // Um visual só: superfícies e textos são cinza neutro, o fundo é preto e só aviso e perigo têm outra cor
+                var neutralKeys = new[] { "BackgroundBrush", "SidebarBrush", "SurfaceBrush", "PanelBrush", "PanelHoverBrush", "BorderBrush", "BorderSubtleBrush", "ButtonFillBrush", "SecondaryFillBrush", "TrackBrush", "TextBrush", "TextSecondaryBrush", "MutedBrush", "InfoBrush", "ChartSecondaryBrush" };
+                var accentKeys = new[] { "AccentBrush", "PrimaryFillBrush", "ChartLineBrush", "SuccessBrush" };
+                Assert(neutralKeys.All(k => Of(k) is var c && c.R == c.G && c.G == c.B) && Of("BackgroundBrush") == System.Windows.Media.Colors.Black
+                    && accentKeys.All(k => ThemeService.Hex(Of(k)) == ThemeService.AccentHex), "Uma cor de destaque só sobre preto e cinza neutro");
             }
-        Assert(contrastFailures.Count == 0, "Contraste AA em todos os temas e intensidades" + (contrastFailures.Count > 0 ? ": " + string.Join("; ", contrastFailures.Take(12)) : ""));
+        Assert(contrastFailures.Count == 0, "Contraste AA em todas as superfícies" + (contrastFailures.Count > 0 ? ": " + string.Join("; ", contrastFailures.Take(12)) : ""));
 
         var monitor = DisplayService.Primary();
         Assert(monitor is null || (monitor.MaxHz >= monitor.CurrentHz && monitor.Width > 0 && monitor.BelowMax == (monitor.MaxHz > monitor.CurrentHz)), "Taxa do monitor principal lida (atual nunca acima da máxima)");
@@ -599,6 +605,7 @@ internal static class Program
             if (args.Contains("--branding")) { BrandingTests.Run(); return 0; }
             if (args.Contains("--recovery")) { RecoveryTests.Run(); return 0; }
             if (args.Contains("--safety")) { SafetyTests.Run(Path.Combine(root, "safety")); return 0; }
+            if (args.Contains("--auto")) { AutoOptimizeTests.Run(Path.Combine(root, "auto")); return 0; }
             if (args.Contains("--v2")) { V2Tests.Run(Path.Combine(root, "v2")); return 0; }
             if (args.Contains("--hardening")) { HardeningTests.Run(Path.Combine(root, "hardening")); return 0; }
             if (args.Contains("--notebook-energy")) { NotebookEnergyTests.Run(Path.Combine(root, "notebook-energy")); return 0; }
@@ -617,6 +624,7 @@ internal static class Program
             V4SystemTests.Regressions(Path.Combine(root, "v4-regressoes"));
             SafetyTests.Run(Path.Combine(root, "safety"));
             V2Tests.Run(Path.Combine(root, "v2"));
+            AutoOptimizeTests.Run(Path.Combine(root, "auto"));
             HardeningTests.Run(Path.Combine(root, "hardening"));
             NotebookEnergyTests.Run(Path.Combine(root, "notebook-energy"));
             DiskLensTests.Run(Path.Combine(root, "disklens"));
@@ -897,6 +905,8 @@ internal static class Program
                     liveSource.SetValue(window, null);
                 }
                 else Console.WriteLine("SKIP en-live-analisar: falta o campo _liveSource em MainWindow.LiveRunView.cs");
+                foreach (var (name, show) in AutoScreens.All(window, Path.Combine(root, "auto"))) { show(); Wait(500); Collect(window); Snap("en-" + name); }
+                AutoScreens.Reset(window);
                 Console.WriteLine($"I18N {found.Count} textos possivelmente em português:");
                 foreach (var text in found) Console.WriteLine("  " + text);
                 window.Close();
@@ -967,11 +977,6 @@ internal static class Program
                 Nav("health"); Pump(Task.Delay(6000)); Shot("saude");
                 Nav("devices"); Pump(Task.Delay(6000)); Shot("dispositivos");
                 Nav("stress"); Pump(Task.Delay(400)); Shot("stress");
-                // Tema claro
-                PQueirozOptimizer.Services.AppearanceService.Apply(new PQueirozOptimizer.Models.AppearanceSettings { Theme = PQueirozOptimizer.Models.ThemeMode.Light });
-                typeof(MainWindow).GetMethod("ApplyTheme", flags)!.Invoke(window, new object[] { false, false });
-                Nav("dashboard"); Pump((Task)typeof(MainWindow).GetMethod("RenderDashboardAsync", flags)!.Invoke(window, null)!);
-                Shot("visao-geral-claro");
                 return 0;
             }
             if (args.Contains("--render"))
@@ -1042,6 +1047,8 @@ internal static class Program
                 Render("review-dark", 1060, 700);
                 typeof(MainWindow).GetMethod("NavigateTo", flags)!.Invoke(window, new object[] { "history" });
                 Render("history-dark", 1320, 860);
+                foreach (var (name, show) in AutoScreens.All(window, Path.Combine(root, "auto"))) { show(); Render(name, 1320, 860); }
+                AutoScreens.Reset(window);
                 foreach (var page in new[] { "mypc", "smart", "perflab", "profiles", "diagnostics", "drivers", "startup", "tools", "gaming", "network", "restore", "resources", "fixes", "services", "apps", "settings", "about", "patchnotes", "bios", "biosadvisor" })
                 {
                     typeof(MainWindow).GetMethod("NavigateTo", flags)!.Invoke(window, new object[] { page });
@@ -1307,23 +1314,11 @@ internal static class Program
                         Render($"{page}-{name}", width, height);
                     }
                 }
-                Variant("oled-1366", new() { Theme = PQueirozOptimizer.Models.ThemeMode.Oled, Accent = PQueirozOptimizer.Models.AccentIntensity.Vibrant, Density = PQueirozOptimizer.Models.Density.Compact, CardSize = PQueirozOptimizer.Models.CardSize.Compact }, 1366, 728, "dashboard", "settings", "resources", "services");
-                Variant("comfort-1600", new() { Accent = PQueirozOptimizer.Models.AccentIntensity.Soft, Density = PQueirozOptimizer.Models.Density.Comfortable, CardSize = PQueirozOptimizer.Models.CardSize.Large }, 1600, 860, "dashboard", "fixes");
-                Variant("ocean-orange", new() { Theme = PQueirozOptimizer.Models.ThemeMode.Ocean, AccentColor = "#F97316", SecondaryColor = "#FACC15" }, 1320, 860, "settings", "dashboard");
-                Variant("graphite-green", new() { Theme = PQueirozOptimizer.Models.ThemeMode.Graphite, AccentColor = "#10B981" }, 1320, 860, "dashboard");
-                Variant("light-blue", new() { Theme = PQueirozOptimizer.Models.ThemeMode.Light, AccentColor = "#3B82F6" }, 1320, 860, "dashboard");
-                // Trilho compacto nas larguras pequenas (a mínima da janela é 760) e as páginas densas no tema claro
+                Variant("compact-1366", new() { Density = PQueirozOptimizer.Models.Density.Compact, CardSize = PQueirozOptimizer.Models.CardSize.Compact }, 1366, 728, "dashboard", "settings", "resources", "services");
+                Variant("comfort-1600", new() { Density = PQueirozOptimizer.Models.Density.Comfortable, CardSize = PQueirozOptimizer.Models.CardSize.Large }, 1600, 860, "dashboard", "fixes");
+                // Trilho compacto nas larguras pequenas (a mínima da janela é 760)
                 Variant("760", new(), 760, 620, "dashboard", "gaming", "network", "settings");
-                Variant("claro", new() { Theme = PQueirozOptimizer.Models.ThemeMode.Light }, 1320, 860, "gaming", "services", "history", "network", "settings");
-                Variant("forest", new() { Theme = PQueirozOptimizer.Models.ThemeMode.Forest }, 1320, 860, "dashboard");
                 PQueirozOptimizer.Services.AppearanceService.Apply(PQueirozOptimizer.Services.AppearanceService.Defaults());
-                typeof(MainWindow).GetMethod("ApplyTheme", flags)!.Invoke(window, new object[] { false, false });
-                typeof(MainWindow).GetMethod("NavigateTo", flags)!.Invoke(window, new object[] { "dashboard" });
-                Pump((Task)typeof(MainWindow).GetMethod("RenderDashboardAsync", flags)!.Invoke(window, null)!);
-                Render("dashboard-light", 1320, 860);
-                RenderSplash("splash-light");
-                typeof(MainWindow).GetMethod("NavigateTo", flags)!.Invoke(window, new object[] { "optimization" });
-                Render("optimizations-light", 1320, 860);
             }
             return 0;
         }

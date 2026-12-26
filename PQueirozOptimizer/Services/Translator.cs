@@ -108,7 +108,7 @@ public static partial class Translator
 
         // Os padrões da 2.0 vêm primeiro: todos começam com texto fixo, então não engolem frases de outras telas,
         // e os padrões genéricos antigos (vírgulas, parênteses) não os interceptam
-        foreach (var (regex, build) in V4SystemPatterns.Concat(RedesignPatterns).Concat(ReformPatterns).Concat(V2Patterns).Concat(Patterns).Concat(GamingPatterns).Concat(ExtrasPatterns).Concat(ParagonPatterns).Concat(CustomizePatterns).Concat(ReferencesPatterns))
+        foreach (var (regex, build) in V5AutoPatterns.Concat(V4SystemPatterns).Concat(RedesignPatterns).Concat(ReformPatterns).Concat(V2Patterns).Concat(Patterns).Concat(GamingPatterns).Concat(ExtrasPatterns).Concat(ParagonPatterns).Concat(CustomizePatterns).Concat(ReferencesPatterns))
         {
             var m = regex.Match(core);
             if (m.Success) return build(m);

@@ -57,7 +57,7 @@ public partial class MainWindow
         var dock = new DockPanel { Margin = new Thickness(0, AppearanceService.Space(8), 0, AppearanceService.Space(12)) };
         if (right != null) { DockPanel.SetDock(right, Dock.Right); dock.Children.Add(right); }
         var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        row.Children.Add(Text(title, 14, "TextBrush", FontWeights.SemiBold));
+        row.Children.Add(Text(title, 16, "TextBrush", FontWeights.SemiBold));
         if (!string.IsNullOrWhiteSpace(note)) { var n = Text(note, 13, "MutedBrush"); n.Margin = new Thickness(10, 0, 0, 0); n.VerticalAlignment = VerticalAlignment.Center; row.Children.Add(n); }
         dock.Children.Add(row);
         return dock;

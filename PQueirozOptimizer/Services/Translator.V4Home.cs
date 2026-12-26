@@ -33,7 +33,6 @@ public static partial class Translator
         ["{0} alertas"] = "{0} alerts",
         ["Pouco espaço em {0}"] = "Low space on {0}",
         ["Espaço ficando curto em {0}"] = "Space running short on {0}",
-        ["O tema padrão ganhou outro desenho: fundo preto, painéis chapados e leituras em fonte mono. Seu tema atual continua disponível em Configurações → Aparência."] = "The default theme has a new design: black background, flat panels and readings in a mono font. Your current theme stays available in Settings → Appearance.",
         ["Verificar dispositivos e drivers"] = "Check devices and drivers",
         ["Abrir grupos de serviços"] = "Open service groups",
         ["Ficha técnica"] = "Specifications",

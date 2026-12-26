@@ -23,6 +23,8 @@ Documentação: [manual](docs/MANUAL.md) · [Otimização inteligente](docs/guia
 ## Principais funcionalidades
 
 - Visão geral com as informações do sistema e uma nota de saúde do PC.
+- **Otimizar agora**: um botão lê o PC, mostra uma lista curta de ajustes seguros e, depois da confirmação, cria e confere um ponto de restauração, aplica e lê o Windows de novo para mostrar o que foi confirmado.
+- **Desfazer tudo**: volta de uma vez os ajustes que têm backup e confere cada item. Arquivos apagados e aplicativos removidos não voltam, exceto o OneDrive, reinstalado quando está no backup; DNS, serviços e configurações de jogos são desfeitos na página de cada um.
 - Otimizações revisadas item por item antes de aplicar: Versão Padrão, Versão Avançada (jogos), Debloat & Privacidade e manutenção do Windows (SFC, DISM, CHKDSK).
 - Ponto de restauração e backup antes dos ajustes, com reversão em um clique; operações longas podem ser canceladas.
 - Limpeza de arquivos temporários, sobras do Windows Update, despejos de travamento e lixeira, com o tamanho de cada categoria antes de limpar.
@@ -43,7 +45,7 @@ Documentação: [manual](docs/MANUAL.md) · [Otimização inteligente](docs/guia
 - Assistente de BIOS: analisa o hardware e mostra o que conferir ou mudar na BIOS (caminho, risco, como desfazer), com nota baseada em evidência, verificação da versão da BIOS no site oficial, analisador de memória, monitor de sensores e benchmark antes/depois. Nunca altera a BIOS sozinho.
 - BIOS por grupos (XMP/EXPO, Resizable BAR, Spread Spectrum, PBO, C-States, virtualização), com instruções para ASUS e ASRock, e Win32 Priority no Modo Jogo.
 - Tutorial guiado na primeira abertura e tutoriais curtos por página, que podem ser revistos em Configurações.
-- Aparência personalizável: 9 temas (Escuro, OLED, Claro, Grafite, Oceano, Floresta, Ameixa, Areia e Automático, que segue o Windows), intensidade do roxo, densidade, tamanho dos cards, animações e janela translúcida (Windows 11), salvos em `%LocalAppData%\PQueirozOptimizer\config.json`.
+- Visual único, escuro: fundo preto e uma cor de destaque. Densidade, tamanho dos cards e animações são ajustáveis e ficam salvos em `%LocalAppData%\PQueirozOptimizer\config.json`.
 - Interface em português e inglês.
 
 ## Requisitos

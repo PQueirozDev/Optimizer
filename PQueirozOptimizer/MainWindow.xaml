@@ -192,7 +192,6 @@
       </Border>
       <WrapPanel x:Name="RailTools">
         <Button x:Name="SidebarSettingsButton" Style="{StaticResource QuietIconButton}" ToolTip="Configurações" AutomationProperties.Name="Configurações" Click="SidebarSettings_Click"><TextBlock Text="&#xE272;" Style="{StaticResource IconText}" FontSize="16" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></Button>
-        <Button x:Name="ThemeButton" Style="{StaticResource QuietIconButton}" ToolTip="Tema" AutomationProperties.Name="Tema" Click="ThemeButton_Click"><TextBlock Text="&#xE330;" Style="{StaticResource IconText}" FontSize="16" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></Button>
         <Button x:Name="LangButton" Content="PT" Style="{StaticResource QuietIconButton}" FontFamily="{StaticResource UiFont}" FontSize="12" FontWeight="SemiBold" Click="LangButton_Click"/>
         <Button x:Name="AvatarButton" Style="{StaticResource QuietIconButton}" ToolTip="Menu e configurações" AutomationProperties.Name="Menu e configurações" Click="AvatarButton_Click"><TextBlock Text="&#xE1FE;" Style="{StaticResource IconText}" FontSize="16" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/></Button>
        <Popup x:Name="AvatarPopup" PlacementTarget="{Binding ElementName=AvatarButton}" Placement="Top" VerticalOffset="-8" AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade">

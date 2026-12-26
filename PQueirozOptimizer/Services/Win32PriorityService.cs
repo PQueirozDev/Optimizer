@@ -11,9 +11,9 @@ public sealed record PriorityLevel(int Value, string Label, string Description);
 /// </summary>
 public sealed class Win32PriorityService
 {
-    private const string Key = @"SYSTEM\CurrentControlSet\Control\PriorityControl";
-    private const string Name = "Win32PrioritySeparation";
-    private const string TweakId = "win32-priority";
+    internal const string Key = @"SYSTEM\CurrentControlSet\Control\PriorityControl";
+    internal const string Name = "Win32PrioritySeparation";
+    public const string TweakId = "win32-priority";
     private readonly ActivityLog _log;
     private readonly RegistryTweakStore _tweaks;
 
@@ -35,6 +35,17 @@ public sealed class Win32PriorityService
         return k?.GetValue(Name) as int? ?? 2;
     }
 
+    /// <summary>Os dois últimos bits são o reforço do programa em foco. Sem o valor, o Windows usa 2.</summary>
+    public static bool FavorsForeground(int? value) => ((value ?? 2) & 3) != 0;
+
+    /// <summary>A pessoa escolheu um nível no app. Um backup que não dá para ler também conta: só existe depois de uma escolha.</summary>
+    public bool ChosenInApp => _tweaks.IsApplied(TweakId) || _tweaks.ListUnreadable().Contains(TweakId + ".json");
+
+    internal static bool Owns(RegistryHive hive, string key, string name) => hive == RegistryHive.LocalMachine && key.Equals(Key, StringComparison.OrdinalIgnoreCase) && name == Name;
+
+    /// <summary>Tudo o que os níveis podem ter gravado, para backups antigos, que só guardam o último.</summary>
+    internal static IReadOnlyList<RegistryData> PossibleValues => Levels.Select(l => RegistryData.Of(RegistryValueKind.DWord, l.Value)).ToList();
+
     public bool IsChanged => _tweaks.IsApplied(TweakId);
 
     public void Set(PriorityLevel level)
@@ -45,7 +56,7 @@ public sealed class Win32PriorityService
 
     public void Restore()
     {
-        _tweaks.Revert(TweakId, (hive, key, name) => hive == RegistryHive.LocalMachine && key.Equals(Key, StringComparison.OrdinalIgnoreCase) && name == Name);
+        _tweaks.Revert(TweakId, Owns);
         _log.Write("SUCCESS", "Win32 Priority restaurado ao valor original");
     }
 }

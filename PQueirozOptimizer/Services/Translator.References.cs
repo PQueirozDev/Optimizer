@@ -146,11 +146,8 @@ public static partial class Translator
 
         // ---------- Redesign Grafite ciano ----------
         ["Grafite ciano"] = "Cyan graphite",
-        ["Cinza"] = "Gray",
         ["ao vivo"] = "live",
         ["Lendo…"] = "Reading…",
-        ["O tema Grafite ciano (grafite com destaque em ciano) foi feito para o novo design. Seu tema atual continua disponível em Configurações → Aparência."] = "The Cyan graphite theme (graphite with a cyan accent) was made for the new design. Your current theme is still available in Settings → Appearance.",
-        ["Padrão restaurado: tema Grafite ciano, cores originais, densidade Padrão, cards Médios e animações ligadas."] = "Defaults restored: Cyan graphite theme, original colors, Default density, Medium cards and animations on.",
 
         // ---------- Catálogo da Otimização inteligente: etapas novas do Debloat ----------
         ["Desligar a Cortana e a pesquisa na nuvem"] = "Turn off Cortana and cloud search",
@@ -231,7 +228,6 @@ public static partial class Translator
         ["Correções com categorias fixas, ordenação por uso ou segurança, descrições recolhíveis e cartões mais compactos."] = "Fixes with fixed categories, sorting by usage or safety, collapsible descriptions and more compact cards.",
         ["Corrigida a verificação de assinaturas do Windows quando o aplicativo é iniciado pelo PowerShell 7."] = "Fixed the Windows signature check when the app is started from PowerShell 7.",
         ["Correções: o modo demonstração abre o Início, o Meu PC e as Configurações, e o texto dos botões fica legível nos temas claros."] = "Fixes: demo mode opens Home, My PC and Settings, and button text stays readable in light themes.",
-        ["o modo demonstração abre o Início, o Meu PC e as Configurações, e o texto dos botões fica legível nos temas claros."] = "demo mode opens Home, My PC and Settings, and button text stays readable in light themes.",
         ["Gráficos com curva suave e valor ao passar o mouse, histórico em linha do tempo, abas segmentadas e animações mais curtas."] = "Charts with smooth curves and values on hover, timeline history, segmented tabs and shorter animations.",
         ["Histórico de atividade com busca, filtros por resultado, cores e mensagens técnicas disponíveis ao passar o mouse."] = "Activity history with search, result filters, colors and technical messages on hover.",
         ["Início mais limpo: estado do PC com nota de saúde e indicadores reais (temperaturas, saúde, estabilidade e drivers), números ao vivo de processador, memória, placa de vídeo e rede e atalhos."] = "Cleaner Home: PC status with a health score and real indicators (temperatures, health, stability and drivers), live processor, memory, graphics card and network numbers, and shortcuts.",

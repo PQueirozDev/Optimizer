@@ -27,7 +27,7 @@ public static partial class Translator
 #pragma warning restore CA2255
     internal static void RegisterV4()
     {
-        foreach (var source in new[] { V4BaseExact, V4NavExact, V4HomeExact, V4OptimizeExact, V4GamesExact, V4ControlsExact })
+        foreach (var source in new[] { V4BaseExact, V4NavExact, V4HomeExact, V4OptimizeExact, V4GamesExact, V4ControlsExact, V5AutoExact })
             foreach (var (pt, en) in source) OpenSourceExact.TryAdd(pt, en);
     }
 }

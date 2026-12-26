@@ -174,13 +174,15 @@ public partial class MainWindow
             return SmartHistory.Default.Runs.OrderByDescending(r => r.At).Take(10).Select(run => new HistoryEvent(run.At, () =>
             {
                 var summary = Tr($"{run.Verified.Length} de {run.Selected.Length} confirmados");
-                var title = Tr("Otimização inteligente") + " · " + Tr(GoalTitle(run.Goal));
+                var auto = run.Kind == "auto";
+                if (run.FreedBytes is > 0 and var freed) summary += " · " + OptFmt("{0} MB liberados", AutoOptimizer.Megabytes(freed));
+                var title = auto ? Tr("Otimizar agora") : Tr("Otimização inteligente") + " · " + Tr(GoalTitle(run.Goal));
                 if (run.NotVerified.Length == 0) return HistoryRow(run.At, title, summary, "MutedBrush");
                 // Os não confirmados ficam a um clique, em vez de escondidos numa dica
-                var toggle = HistoryButton("Detalhes", "Otimização inteligente");
+                var toggle = HistoryButton("Detalhes", auto ? "Otimizar agora" : "Otimização inteligente");
                 var block = new StackPanel();
                 block.Children.Add(HistoryRow(run.At, title, summary, "WarningBrush", toggle));
-                var list = HomeText(Tr("Não confirmados:") + " " + string.Join(", ", run.NotVerified.Select(id => Tr(TweakCatalog.Find(id)?.Name ?? id))), 13, "TextSecondaryBrush", wrap: true);
+                var list = HomeText(Tr("Não confirmados:") + " " + string.Join(", ", run.NotVerified.Select(id => Tr(AutoOptimizer.NameOf(id)))), 13, "TextSecondaryBrush", wrap: true);
                 list.Margin = new Thickness(56, 0, 0, AppearanceService.Space(12)); list.Visibility = Visibility.Collapsed;
                 block.Children.Add(list);
                 void ShowDetails(bool open)
@@ -188,7 +190,7 @@ public partial class MainWindow
                     list.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
                     var action = Tr(open ? "Ocultar" : "Detalhes");
                     toggle.Content = action;
-                    System.Windows.Automation.AutomationProperties.SetName(toggle, action + ": " + Tr("Otimização inteligente"));
+                    System.Windows.Automation.AutomationProperties.SetName(toggle, action + ": " + Tr(auto ? "Otimizar agora" : "Otimização inteligente"));
                     System.Windows.Automation.AutomationProperties.SetItemStatus(toggle, Tr(open ? "Aberto" : "Fechado"));
                 }
                 ShowDetails(false);
@@ -207,7 +209,7 @@ public partial class MainWindow
         var shown = split > 0 ? change.Title[..(split + 2)] + Tr(change.Title[(split + 2)..]) : Tr(change.Title);
         var undo = HistoryButton("Desfazer", change.Title);
         undo.ToolTip = Tr("Desfazer em " + change.Where);
-        undo.Click += (_, _) => NavigateTo(change.Page);
+        undo.Click += (_, _) => { if (change.Page == "undo") StartUndoAll(); else NavigateTo(change.Page); };
         return HistoryRow(change.At, shown, Tr("Desfazer em " + change.Where), "MutedBrush", undo);
     })).ToList();
 
@@ -218,6 +220,10 @@ public partial class MainWindow
         var root = new StackPanel();
         var latest = Path.Combine(SnapshotDirectory, "ultima_otimizacao.json");
         root.Children.Add(Mark(PendingBackupCard(latest), "history.backup"));
+        var undoAll = HistoryButton("Revisar", "Desfazer tudo"); undoAll.Click += (_, _) => StartUndoAll();
+        var undoCard = RowList(new UIElement[] { BenchRow(Glyphs.Undo, "Desfazer tudo", "Ajustes do Windows, NVIDIA, monitor e aplicativos de uma vez. Mostra a lista antes.", undoAll) });
+        undoCard.Margin = new Thickness(0, AppearanceService.Space(12), 0, 0);
+        root.Children.Add(undoCard);
 
         // Linha do tempo: tudo o que mudou, agrupado por dia (o mais recente primeiro)
         var unread = new List<string>();
@@ -360,6 +366,7 @@ public partial class MainWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         foreach (var group in ServiceGroupsService.Groups.Where(ServiceGroupsService.IsDisabled))
             list.Add(new(group.Name, null, "services", "Serviços"));
+        if (File.Exists(RefreshRateChange.DefaultPath)) list.Add(new("Taxa de atualização do monitor", null, "undo", "Histórico → Desfazer tudo"));
         if (NvidiaProfileService.IsApplied()) list.Add(new("Perfil NVIDIA para jogos", null, "gaming", "Modo Jogo → NVIDIA"));
         if (NetworkService.DnsChanged) list.Add(new("DNS alterado", null, "network", "Rede"));
         if (PowerPlanService.IsQrzActive()) list.Add(new("Plano de energia Qrz ativo", null, "gaming", "Modo Jogo → Sistema"));

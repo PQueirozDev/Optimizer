@@ -312,12 +312,6 @@ public class ConfigService
         return false;
     }
 
-    public void SaveTheme(string theme)
-    {
-        _config.Theme = theme;
-        Save();
-    }
-
     public void SaveLanguage(string language)
     {
         _config.Language = language;
@@ -330,18 +324,12 @@ public class ConfigService
         Save();
     }
 
-    /// <summary>Preferências de aparência; quem usava o tema claro antigo passa para "Automático".</summary>
-    public static AppearanceSettings EffectiveAppearance(AppConfig config)
-    {
-        var appearance = config.Appearance ?? new AppearanceSettings();
-        if (string.Equals(config.Theme, "Light", StringComparison.OrdinalIgnoreCase) && appearance.Theme == ThemeMode.Dark) appearance.Theme = ThemeMode.Auto;
-        return appearance;
-    }
+    /// <summary>Preferências de aparência; ausentes no arquivo, valem os padrões.</summary>
+    public static AppearanceSettings EffectiveAppearance(AppConfig config) => config.Appearance ?? new AppearanceSettings();
 
     public void SaveAppearance(AppearanceSettings settings)
     {
         _config.Appearance = settings.Clone();
-        _config.Theme = "Dark";
         Save();
     }
 

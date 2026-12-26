@@ -599,4 +599,47 @@ public partial class MainWindow
         OperationStatus.Text = FrameMonitor.Shared.Error is { } error ? L("Overlay ligado, mas o contador de FPS falhou: ", "Overlay on, but the FPS counter failed: ") + error : L("Overlay ligado.", "Overlay on.");
         _log.Write("INFO", "Overlay de FPS ligado" + (FrameMonitor.Shared.Error is { } e ? " (erro do ETW: " + e + ")" : ""));
     }
+
+    // ================= Cores do overlay =================
+    /// <summary>Amostras de cor prontas e um campo para uma cor própria (#RRGGBB).</summary>
+    private FrameworkElement ColorPicker(string? current, (string? Hex, string Name, string Preview)[] choices, Color themeColor, Action<string?> onPick)
+    {
+        var normalized = ThemeService.ParseColor(current) is { } parsed ? ThemeService.Hex(parsed) : null;
+        var isPreset = normalized is null || choices.Any(c => string.Equals(c.Hex, normalized, StringComparison.OrdinalIgnoreCase));
+        var swatches = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 12, 0) };
+        foreach (var (hex, name, preview) in choices)
+        {
+            var selected = isPreset && string.Equals(hex, normalized, StringComparison.OrdinalIgnoreCase);
+            var value = hex;
+            var swatch = ColorSwatch(ThemeService.ParseColor(preview) ?? themeColor, name, selected);
+            swatch.Click += (_, _) => { if (!selected) onPick(value); };
+            swatches.Children.Add(swatch);
+        }
+        // Cor própria: aparece como amostra extra quando escolhida
+        if (!isPreset && ThemeService.ParseColor(normalized) is { } custom)
+            swatches.Children.Add(ColorSwatch(custom, Translator.Tr("Personalizada") + " " + normalized, true));
+
+        var input = new TextBox { Width = 92, Text = isPreset ? "" : normalized ?? "", Margin = new Thickness(0, 0, 4, 0), ToolTip = "Código da cor, por exemplo #FF6A00", MaxLength = 7 };
+        input.SetResourceReference(FontFamilyProperty, "MonoFont");
+        QrzUi.SetHint(input, "#RRGGBB");
+        System.Windows.Automation.AutomationProperties.SetName(input, Translator.Tr("Código da cor, por exemplo #FF6A00"));
+        var apply = new Button { Content = "Usar", Margin = new Thickness(0) };
+        void Submit()
+        {
+            if (ThemeService.ParseColor(input.Text) is { } color) onPick(ThemeService.Hex(color));
+            else ShowToast("Cor personalizada", "Use o formato #RRGGBB, por exemplo #FF6A00.", "Warning");
+        }
+        apply.Click += (_, _) => Submit();
+        input.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) Submit(); };
+        return new WrapPanel { Children = { swatches, new StackPanel { Orientation = Orientation.Horizontal, Children = { input, apply } } } };
+    }
+
+    /// <summary>Amostra redonda de cor, escolhida pelo mouse ou pelo teclado (Tab, setas e Espaço).</summary>
+    private static RadioButton ColorSwatch(Color color, string name, bool selected)
+    {
+        var swatch = new RadioButton { Background = new SolidColorBrush(color), IsChecked = selected, ToolTip = Translator.Tr(name) };
+        swatch.SetResourceReference(StyleProperty, "SwatchRadio");
+        System.Windows.Automation.AutomationProperties.SetName(swatch, Translator.Tr(name));
+        return swatch;
+    }
 }

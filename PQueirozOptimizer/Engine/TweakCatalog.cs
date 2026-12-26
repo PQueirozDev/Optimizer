@@ -85,7 +85,6 @@ public static class TweakCatalog
 {
     private const RegistryHive HKLM = RegistryHive.LocalMachine, HKCU = RegistryHive.CurrentUser;
     private const string Multimedia = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Multimedia\SystemProfile";
-    private const string GameDvr = @"Software\Microsoft\Windows\CurrentVersion\GameDVR";
 
     /// <summary>Etapas do script que ficam fora do catálogo, com o motivo (o teste de sincronia confere a lista).</summary>
     public static readonly IReadOnlyDictionary<string, string> Excluded = new Dictionary<string, string>
@@ -218,11 +217,11 @@ public static class TweakCatalog
         {
             Id = "game.dvr", Operation = "gamer", Step = "Desativando gravacao de jogos em segundo plano", Name = "Desligar a gravação em segundo plano",
             Description = "Desliga a captura contínua da Game Bar (os últimos minutos de jogo ficam sempre sendo gravados).", Category = "Jogos", Risk = StepRisk.Moderate,
-            SideEffects = "Os atalhos de gravação da Game Bar param de funcionar.", Verification = "AppCaptureEnabled = 0 e GameDVR_Enabled = 0.",
+            SideEffects = "Os atalhos de gravação da Game Bar param de funcionar.", Verification = "HistoricalCaptureEnabled deixa de ser 1 (ou a captura inteira está desligada).",
             Revert = "Religue pela reversão ou em Configurações → Jogos → Capturas.", Evidence = "A gravação contínua usa o codificador de vídeo da GPU o tempo todo. Desligar libera esse trabalho.",
             Goals = GoalSet.Gaming | GoalSet.Laptop,
             Read = c => c.DualCcdX3d ? new(TweakState.Incompatible, "Ryzen X3D com dois CCDs: a Game Bar é usada pelo Windows para levar o jogo ao CCD com 3D V-Cache.")
-                : AllDword("A gravação em segundo plano já está desligada.", "A gravação em segundo plano está ligada.", (HKCU, GameDvr, "AppCaptureEnabled", 0), (HKCU, @"System\GameConfigStore", "GameDVR_Enabled", 0))(c),
+                : BackgroundCapture.IsOn((hive, key, name) => Dword(c, hive, key, name)) ? Pending("A gravação em segundo plano está ligada.") : Applied("A gravação em segundo plano já está desligada."),
         },
         new()
         {
@@ -264,10 +263,10 @@ public static class TweakCatalog
         {
             Id = "cpu.priority", Operation = "gamer", Step = "Priorizando CPU para o jogo em foco", Name = "Prioridade para o programa em foco",
             Description = "Garante que o Windows dê mais tempo de CPU ao programa em primeiro plano.", Category = "Jogos", Risk = StepRisk.Safe,
-            SideEffects = "Nenhum: corresponde ao padrão do Windows cliente.", Verification = "Win32PrioritySeparation = 2 ou 38.",
-            Revert = "Volta ao valor anterior pela reversão.", Evidence = "O padrão do Windows (2) já equivale a isso; o ajuste só corrige PCs alterados para \"serviços em segundo plano\".",
+            SideEffects = "Nenhum: corresponde ao padrão do Windows cliente.", Verification = "Win32PrioritySeparation com reforço para o programa em foco (por exemplo 2 ou 38).",
+            Revert = "Volta ao valor anterior pela reversão.", Evidence = "O padrão do Windows (2) já equivale a isso; o ajuste só corrige PCs em que o programa em foco não recebe reforço.",
             Goals = GoalSet.Gaming | GoalSet.Daily,
-            Read = c => Dword(c, HKLM, @"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation") is null or 2 or 38 ? Applied("O Windows já prioriza o programa em foco.") : Pending("Configurado para priorizar serviços em segundo plano."),
+            Read = c => Win32PriorityService.FavorsForeground(Dword(c, HKLM, @"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation")) ? Applied("O Windows já prioriza o programa em foco.") : Pending("O programa em foco não recebe prioridade extra."),
         },
         new()
         {

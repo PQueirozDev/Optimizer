@@ -11,7 +11,7 @@ public partial class MainWindow
         ["optimization"] = "Otimizações", ["startup"] = "Inicialização", ["fixes"] = "Correções", ["tools"] = "Utilitários",
         ["services"] = "Serviços", ["apps"] = "Aplicativos", ["drivers"] = "Drivers", ["network"] = "Rede", ["resources"] = "Recursos",
         ["diagnostics"] = "Central de diagnóstico", ["health"] = "Saúde do hardware", ["devices"] = "Dispositivos", ["stress"] = "Stress test", ["library"] = "Biblioteca", ["overlay"] = "Overlay", ["turbo"] = "Modo Turbo", ["smart"] = "Otimização inteligente", ["perflab"] = "Laboratório de desempenho", ["profiles"] = "Perfis", ["gaming"] = "Modo Jogo", ["customize"] = "Personalizar Windows", ["bios"] = "Editor de BIOS", ["biosadvisor"] = "Assistente de BIOS",
-        ["dashboard"] = "Início", ["mypc"] = "Meu PC", ["history"] = "Histórico", ["restore"] = "Pontos de restauração", ["settings"] = "Configurações", ["patchnotes"] = "Novidades", ["about"] = "Sobre",
+        ["auto"] = "Otimizar agora", ["undo"] = "Desfazer tudo", ["dashboard"] = "Início", ["mypc"] = "Meu PC", ["history"] = "Histórico", ["restore"] = "Pontos de restauração", ["settings"] = "Configurações", ["patchnotes"] = "Novidades", ["about"] = "Sobre",
     };
 
     /// <summary>

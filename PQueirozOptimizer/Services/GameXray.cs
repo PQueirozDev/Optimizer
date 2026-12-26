@@ -56,7 +56,7 @@ public static class GameXray
         var source = PowerModeService.GetSource();
         return new XrayFacts(DisplayService.Primary(),
             User(@"Software\Microsoft\GameBar", "AutoGameModeEnabled") is not 0,
-            User(@"Software\Microsoft\Windows\CurrentVersion\GameDVR", "HistoricalCaptureEnabled") is 1,
+            BackgroundCapture.IsOn((hive, path, name) => hive == RegistryHive.LocalMachine ? Machine(path, name) : User(path, name)),
             source.HasBattery && !source.PluggedIn, PowerModeService.GetActivePlan() == PowerSaver,
             measure is null ? null : measure.RamTotalGb - measure.RamUsedGb, measure?.RamTotalGb, ecoDisabled,
             SystemConditions.WindowsBuild < 22000 ? null : (UserText(@"Software\Microsoft\DirectX\UserGpuPreferences", "DirectXUserGlobalSettings") ?? "").Contains("SwapEffectUpgradeEnable=1", StringComparison.OrdinalIgnoreCase),

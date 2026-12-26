@@ -53,7 +53,7 @@ public partial class MainWindow
     {
         HookNavPopups();
         // Os nomes para leitores de tela vêm do XAML em português e não passam pelo tradutor dos textos visíveis
-        foreach (FrameworkElement named in new FrameworkElement[] { SidebarSettingsButton, ThemeButton, AvatarButton, AlertsButton, BtnMaximize, BtnMinimizeWindow, BtnCloseWindow, SearchBox })
+        foreach (FrameworkElement named in new FrameworkElement[] { SidebarSettingsButton, AvatarButton, AlertsButton, BtnMaximize, BtnMinimizeWindow, BtnCloseWindow, SearchBox })
             System.Windows.Automation.AutomationProperties.SetName(named, Translator.Tr(System.Windows.Automation.AutomationProperties.GetName(named)));
         System.Windows.Automation.AutomationProperties.SetName(LangButton, LangButton.ToolTip as string ?? "");
         RootGrid.SizeChanged += (_, e) =>

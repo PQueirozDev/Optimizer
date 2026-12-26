@@ -35,7 +35,7 @@ public static class ScriptTweakDrift
         item.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     /// <summary>"HKLM:\SOFTWARE\..." do PowerShell para a raiz e a subchave do registro.</summary>
-    private static (RegistryHive Hive, string SubKey)? Open(string path)
+    internal static (RegistryHive Hive, string SubKey)? Open(string path)
     {
         var parts = path.Split(":\\", 2);
         if (parts.Length != 2) return null;
@@ -47,7 +47,13 @@ public static class ScriptTweakDrift
         };
     }
 
-    private static bool Matches(RegistryHive hive, string subKey, string name, bool shouldExist, JsonElement item)
+    /// <summary>O registro está como antes da otimização? Falha de leitura ou item sem dados conta como não.</summary>
+    internal static bool IsBack(JsonElement item) =>
+        Text(item, "Caminho") is { } path && Text(item, "Nome") is { } name && Open(path) is { } location
+        && item.TryGetProperty("Existia", out var existed) && existed.ValueKind is JsonValueKind.True or JsonValueKind.False
+        && Matches(location.Hive, location.SubKey, name, existed.GetBoolean(), item, "ValorAnterior", onError: false);
+
+    private static bool Matches(RegistryHive hive, string subKey, string name, bool shouldExist, JsonElement item, string valueProperty = "ValorAplicado", bool onError = true)
     {
         try
         {
@@ -55,7 +61,7 @@ public static class ScriptTweakDrift
             using var key = root.OpenSubKey(subKey);
             var current = key?.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
             if (!shouldExist) return current is null;
-            if (current is null || !item.TryGetProperty("ValorAplicado", out var applied)) return false;
+            if (current is null || !item.TryGetProperty(valueProperty, out var applied)) return false;
             return key!.GetValueKind(name) switch
             {
                 // O PowerShell grava DWORD como Int32 (0xFFFFFFFF vira -1); comparar os 32 bits evita falso alarme
@@ -68,6 +74,6 @@ public static class ScriptTweakDrift
                 _ => true,
             };
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidCastException) { return true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidCastException) { return onError; }
     }
 }

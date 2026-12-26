@@ -24,8 +24,6 @@ public static partial class Translator
         ["Ajuste Discord, navegadores e outros aplicativos e remova o que não usa."] = "Tune Discord, browsers and other apps and remove what you don't use.",
         ["Remoção de aplicativos e privacidade"] = "Debloat & privacy", ["Modo remoção de aplicativos e privacidade"] = "Debloat & Privacy Mode",
         ["Remoção automática"] = "Automatic debloat",
-        ["Tema"] = "Theme", ["Tema: {0}"] = "Theme: {0}", ["Mais opções de aparência"] = "More appearance options",
-        ["Azul meia-noite"] = "Midnight Blue", ["Roxo meia-noite"] = "Midnight Purple", ["Azul (padrão)"] = "Blue (default)", ["Roxo"] = "Purple", ["Azul-céu (padrão)"] = "Sky blue (default)",
         ["Modo demonstração"] = "Demo mode",
 
         // ---------- Barra superior ----------
@@ -75,10 +73,6 @@ public static partial class Translator
         ["Analise o PC para receber recomendações"] = "Analyze the PC to get recommendations", ["Recomendações da última análise"] = "Recommendations from the last analysis",
         ["A Otimização inteligente lê o hardware e o estado de cada ajuste e recomenda só o que se aplica."] = "Smart Optimize reads the hardware and the state of each tweak and recommends only what applies.",
         ["Abrir a Otimização inteligente"] = "Open Smart Optimize",
-        ["Novo visual do Qrztweaks"] = "New Qrztweaks look",
-        ["O tema Azul meia-noite (preto, branco e azul) foi feito para o novo design. Seu tema atual continua disponível em Configurações → Aparência."] =
-            "The Midnight Blue theme (black, white and blue) was made for the new design. Your current theme stays available in Settings → Appearance.",
-        ["Aplicar o tema"] = "Apply the theme", ["Agora não"] = "Not now",
 
         // ---------- Indicadores (Meu PC e Início) ----------
         ["Sem sensor disponível"] = "No sensor available",
@@ -118,8 +112,6 @@ public static partial class Translator
         ["Gráficos ao vivo"] = "Live charts", ["Atividade de CPU, placa de vídeo, memória e rede nos cards, atualizada a cada segundo."] = "CPU, graphics card, memory and network activity in the cards, updated every second.",
         ["Cards de hardware"] = "Hardware cards", ["Processador, memória, placa de vídeo, armazenamento e rede."] = "Processor, memory, graphics card, storage and network.",
         ["Atividade e configurações rápidas"] = "Activity and quick settings", ["Últimas operações, seus jogos e os atalhos de configuração."] = "Latest operations, your games and the settings shortcuts.",
-        ["Padrão restaurado: tema Azul meia-noite, cores originais, densidade Padrão, cards Médios e animações ligadas."] =
-            "Default restored: Midnight Blue theme, original colors, Default density, Medium cards and animations on.",
 
         // ---------- Registro do Assistente de BIOS ----------
         ["Assistente de BIOS iniciado"] = "BIOS Advisor initialized", ["Hardware detectado"] = "Hardware detected",

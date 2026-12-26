@@ -18,7 +18,6 @@ public static partial class Translator
         ["Aparência, idioma, tutoriais e atualizações."] = "Appearance, language, tutorials and updates.",
         ["ISO oficial do Windows e as suas imagens."] = "Official Windows ISO and your own images.",
         ["Baixe a ISO oficial direto dos servidores da Microsoft e organize aqui as imagens que você já tem no PC."] = "Download the official ISO straight from Microsoft's servers and organize the images you already have on this PC.",
-        ["Configurações, tema, código-fonte e atualizações ficam neste menu. O tutorial pode ser refeito em Configurações → Tutoriais."] = "Settings, theme, source code and updates are in this menu. You can take the tutorial again in Settings → Tutorials.",
         ["Carregando preferências..."] = "Loading preferences...",
         ["Driver oficial da placa de vídeo"] = "Official graphics driver",
         ["Buscar uma opção"] = "Search for an option",

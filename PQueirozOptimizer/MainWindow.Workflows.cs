@@ -96,7 +96,8 @@ public partial class MainWindow
     }
 
     /// <summary>Executa com progresso, cancelamento e notificação. Retorna true só se terminou sem erro.</summary>
-    private async Task<bool> ExecuteTrackedAsync(string title, Func<CancellationToken, Task> action)
+    /// <param name="pending">Depois de terminar: null = tudo certo; texto = terminou, mas com algo a conferir (nunca vira "Concluído").</param>
+    private async Task<bool> ExecuteTrackedAsync(string title, Func<CancellationToken, Task> action, Func<string?>? pending = null)
     {
         if (_operationRunning) { OperationStatus.Text = "Aguarde a operação em andamento."; return false; }
         _operationRunning = true;
@@ -110,6 +111,13 @@ public partial class MainWindow
         {
             await action(cts.Token);
             _snapshot = null;
+            if (pending?.Invoke() is { } note)
+            {
+                OperationStatus.Text = note;
+                ShowOperationChip("Verificar resultado");
+                ShowToast(title, note, "Warning");
+                return true;
+            }
             OperationStatus.Text = title + " — concluído. Confira os resultados na atividade.";
             ShowOperationChip("Concluído");
             ShowToast(title, "Concluído", "Success");
@@ -213,9 +221,23 @@ public partial class MainWindow
         };
         dock.Children.Add(actions);
         dock.Children.Add(summary);
-        var bar = new Border { Child = dock, Padding = new Thickness(20, 12, 12, 12), Margin = new Thickness(0, 8, 0, 8) };
+        var bar = new Border { Child = dock, Padding = new Thickness(20, 12, 12, 12), Margin = new Thickness(0, 12, 0, 8) };
         bar.SetResourceReference(Border.CornerRadiusProperty, "InsetRadius");
         bar.SetResourceReference(Border.BackgroundProperty, "HeroBrush");
+        bar.BorderThickness = new Thickness(1);
+        bar.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+        return bar;
+    }
+
+    /// <summary>A mesma barra no pé de um card: um fio em cima no lugar da caixa (nada de caixa dentro de caixa).</summary>
+    private Border CardActions(UIElement summary, params Button[] buttons)
+    {
+        var bar = ActionBar(summary, buttons);
+        bar.Background = null;
+        bar.CornerRadius = new CornerRadius(0);
+        bar.BorderThickness = new Thickness(0, 1, 0, 0);
+        bar.SetResourceReference(Border.BorderBrushProperty, "BorderSubtleBrush");
+        bar.Padding = new Thickness(0, AppearanceService.Space(16), 0, 0); bar.Margin = new Thickness(0, AppearanceService.Space(8), 0, 0);
         return bar;
     }
 
@@ -272,7 +294,7 @@ public partial class MainWindow
         var dock = new DockPanel { Margin = new Thickness(0, AppearanceService.Space(20), 0, AppearanceService.Space(10)) };
         if (right != null) { right.VerticalAlignment = VerticalAlignment.Center; right.Margin = new Thickness(16, 0, 0, 0); DockPanel.SetDock(right, Dock.Right); dock.Children.Add(right); }
         var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        texts.Children.Add(Text(title, 14, "TextBrush", FontWeights.SemiBold, wrap: true));
+        texts.Children.Add(Text(title, 16, "TextBrush", FontWeights.SemiBold, wrap: true));
         if (note != null) { var n = Text(note, 13, "MutedBrush", wrap: true); n.Margin = new Thickness(0, 2, 0, 0); texts.Children.Add(n); }
         dock.Children.Add(texts);
         return dock;

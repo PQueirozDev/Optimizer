@@ -126,16 +126,22 @@ public partial class MainWindow
     {
         var apply = SecondaryButton(Glyphs.Monitor, $"Usar {display.MaxHz} Hz");
         Border? card = null;
-        apply.Click += (_, _) =>
+        apply.Click += async (_, _) =>
         {
+            if (_operationRunning) { OperationStatus.Text = "Aguarde a operação em andamento."; return; }
+            SetBusy(apply, true);
             try
             {
-                DisplayService.ApplyMax(display);
-                _log.Write("SUCCESS", $"Monitor principal: {display.CurrentHz} Hz → {display.MaxHz} Hz ({display.Width}x{display.Height})");
-                ShowToast("Taxa de atualização ajustada", $"O monitor agora roda a {display.MaxHz} Hz.");
-                slot.Children.Remove(card);
+                var result = await RefreshRateChange.Live(_log).RunAsync(display, token => ConfirmRefreshRateAsync(display.MaxHz, token));
+                if (result.Outcome == RefreshRateOutcome.Kept)
+                {
+                    ShowToast("Taxa de atualização ajustada", $"O monitor agora roda a {display.MaxHz} Hz.");
+                    slot.Children.Remove(card);
+                }
+                else ShowToast(result.Outcome == RefreshRateOutcome.Reverted ? "Taxa anterior mantida" : "Não foi possível alterar", result.Detail, "Warning");
             }
-            catch (InvalidOperationException ex) { ShowToast("Não foi possível alterar", ex.Message, "Warning"); }
+            catch (Exception ex) { _log.Write("ERROR", "Taxa do monitor: " + ex.Message); ShowToast("Não foi possível alterar", ex.Message, "Warning"); }
+            finally { SetBusy(apply, false); }
         };
         card = NoticeBanner(Glyphs.Monitor, "Info", $"Seu monitor está em {display.CurrentHz} Hz, mas aceita {display.MaxHz} Hz",
             $"Em {display.Width}x{display.Height}, a taxa maior deixa o movimento mais fluido e reduz o atraso nos jogos. Para voltar: Configurações → Sistema → Tela → Tela avançada.", apply);

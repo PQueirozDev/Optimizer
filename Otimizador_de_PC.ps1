@@ -25,7 +25,9 @@ param(
     [ValidateSet("", "analisar", "inteligente", "padrao", "gamer", "gamerservicos", "debloat", "reverter", "reaplicar", "sfc", "dism", "chkdsk", "update", "benchmark", "reparar", "corrupcao")]
     [string]$Operation = "",
     [switch]$UiMode,
-    [string]$SelectedStepsBase64 = ""
+    [string]$SelectedStepsBase64 = "",
+    # So o "Otimizar agora" do app usa: ele ja criou e conferiu um ponto antes de chamar o script
+    [switch]$SemPontoRestauracao
 )
 
 # ---------------------------------------------------------------
@@ -502,6 +504,8 @@ function Capturar-Registro($caminho, $nome) {
         Existia       = $existia
         ValorAnterior = $valorAnterior
         TipoAnterior = $tipoAnterior
+        # Nunca regravado: diz ao app qual backup de um mesmo valor e o mais antigo (o "Data" do arquivo muda a cada uso)
+        CapturadoEm  = [DateTime]::UtcNow.Ticks
     }
     Salvar-Snapshot
 }
@@ -680,6 +684,7 @@ function Criar-PontoRestauracaoSemLimite {
 }
 
 function Criar-PontoDeRestauracao {
+    if ($UiMode -and $SemPontoRestauracao) { Write-Host "[INFO] Ponto de restauracao ja criado e conferido pelo aplicativo."; return }
     Write-Secao "Criando ponto de restauracao"
     $etapas = @(
         @{ Nome = "Habilitando restauracao do sistema no disco"; Acao = { Enable-ComputerRestore -Drive "$env:SystemDrive\" } }
@@ -1030,9 +1035,10 @@ function Otimizar-Gamer {
             } }
         @{ Nome = "Priorizando CPU para o jogo em foco"; Risco = "seguro";  Acao = {
                 # 38 (0x26) = quantum curto, variavel, 3x para a janela em foco. No Windows cliente o
-                # padrao (2) ja equivale a isso; o ajuste corrige PCs configurados para "servicos em segundo plano".
+                # padrao (2) ja equivale a isso; o ajuste corrige PCs em que o programa em foco nao recebe reforco.
+                # Os dois ultimos bits sao o reforco: qualquer valor com eles (0x2A, 0x16...) fica como esta.
                 $atual = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl" -Name Win32PrioritySeparation -ErrorAction SilentlyContinue).Win32PrioritySeparation
-                if ($atual -in 2, 38) { Write-Host "[INFO] O Windows ja prioriza o programa em foco; nenhuma mudanca necessaria."; return }
+                if ($null -eq $atual -or ($atual -band 3) -ne 0) { Write-Host "[INFO] O Windows ja prioriza o programa em foco; nenhuma mudanca necessaria."; return }
                 Capturar-Registro "HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl" "Win32PrioritySeparation"
                 Set-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\PriorityControl" "Win32PrioritySeparation" 38 -Type DWord
             } }
@@ -1524,8 +1530,11 @@ function Reverter-UltimaOtimizacao {
 
     $snapshot = $null
     Try {
-        $snapshot = Get-Content -Path $script:SnapshotPath -Raw | ConvertFrom-Json
+        $snapshot = Get-Content -Path $script:SnapshotPath -Raw -ErrorAction Stop | ConvertFrom-Json
+        if ($null -eq $snapshot -or $null -eq $snapshot.Itens) { throw "backup sem a lista de itens" }
     } Catch {
+        # Conta como falha (o app recebe codigo 1): nada voltou, e o arquivo fica onde esta
+        $script:ContFalhas++
         Write-Host "  Nao foi possivel ler o registro da ultima otimizacao (arquivo corrompido)." -ForegroundColor Red
         Write-Host ""
         Linha "="
@@ -1568,6 +1577,8 @@ function Reverter-UltimaOtimizacao {
             switch ($item.Tipo) {
                 "Registro" {
                     if ($item.Existia) {
+                        # A chave pode ter sumido depois do backup: sem ela a gravacao falharia para sempre
+                        Garantir-Chave $item.Caminho
                         $value = $item.ValorAnterior
                         if ($item.TipoAnterior -eq 'Binary') { $value = [byte[]]$value }
                         if ($item.TipoAnterior -eq 'MultiString') { $value = [string[]]$value }
@@ -1575,7 +1586,8 @@ function Reverter-UltimaOtimizacao {
                             New-ItemProperty -Path $item.Caminho -Name $item.Nome -Value $value -PropertyType $item.TipoAnterior -Force -ErrorAction Stop | Out-Null
                         } else { Set-ItemProperty -Path $item.Caminho -Name $item.Nome -Value $value -ErrorAction Stop }
                     } else {
-                        if ((Get-ItemProperty -Path $item.Caminho -ErrorAction Stop).PSObject.Properties.Name -contains $item.Nome) {
+                        # Chave que ja nao existe = valor que ja nao existe: nada a remover
+                        if ((Test-Path -LiteralPath $item.Caminho) -and (Get-ItemProperty -Path $item.Caminho -ErrorAction Stop).PSObject.Properties.Name -contains $item.Nome) {
                             Remove-ItemProperty -Path $item.Caminho -Name $item.Nome -ErrorAction Stop
                         }
                     }

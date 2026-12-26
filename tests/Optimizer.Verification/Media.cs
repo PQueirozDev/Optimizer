@@ -46,8 +46,6 @@ internal static class Media
         typeof(MainWindow).GetMethod("NavigateTo", Flags)!.Invoke(w, new object[] { page });
     }
 
-    static void Theme(MainWindow w, bool dark) => typeof(MainWindow).GetMethod("ApplyTheme", Flags)!.Invoke(w, new object[] { dark, false });
-
     static BitmapSource Capture(MainWindow w, int outWidth, int outHeight)
     {
         // Material do site: sem a última linha do registro de atividade deste PC
@@ -77,18 +75,17 @@ internal static class Media
         var w = OpenWindow(1440, 900);
         PQueirozOptimizer.Services.AppearanceService.Apply(new PQueirozOptimizer.Models.AppearanceSettings()); // visual padrão, sem salvar
         Wait(6000); // painel lido e monitor com algumas leituras
-        var pages = new (string Name, string Page, int? Tab, bool Dark)[]
+        var pages = new (string Name, string Page, int? Tab)[]
         {
-            ("modo-jogo", "gaming", 0, true), ("jogos", "gaming", 1, true),
-            ("nvidia", "gaming", 2, true), ("sistema", "gaming", 3, true), ("rede", "network", null, true),
-            ("drivers", "drivers", null, true), ("bios", "bios", null, true), ("otimizacoes", "optimization", null, true), ("personalizar", "customize", null, true),
-            ("inteligente", "smart", null, true), ("laboratorio", "perflab", null, true), ("turbo", "turbo", null, true), ("overlay", "overlay", null, true), ("saude", "health", null, true),
+            ("modo-jogo", "gaming", 0), ("jogos", "gaming", 1),
+            ("nvidia", "gaming", 2), ("sistema", "gaming", 3), ("rede", "network", null),
+            ("drivers", "drivers", null), ("bios", "bios", null), ("otimizacoes", "optimization", null), ("personalizar", "customize", null),
+            ("inteligente", "smart", null), ("laboratorio", "perflab", null), ("turbo", "turbo", null), ("overlay", "overlay", null), ("saude", "health", null),
             // Por último: o gráfico já tem mais de um minuto de leituras
-            ("visao-geral", "dashboard", null, true), ("visao-geral-claro", "dashboard", null, false),
+            ("visao-geral", "dashboard", null),
         };
-        foreach (var (name, page, tab, dark) in pages)
+        foreach (var (name, page, tab) in pages)
         {
-            Theme(w, dark);
             PQueirozOptimizer.Services.ClockCheck.Clear(); // aviso do relógio deste PC fica fora das fotos
             // Programas de exemplo: os que estão abertos neste PC não aparecem na foto
             if (page == "turbo") V4SystemTests.FillSampleTurbo(w);
@@ -153,23 +150,21 @@ internal static class Media
         Directory.CreateDirectory(root);
         var w = OpenWindow(1440, 810);
         Wait(6500);
-        var scenes = new (string Page, int? Tab, bool Dark, string Title, string Subtitle)[]
+        var scenes = new (string Page, int? Tab, string Title, string Subtitle)[]
         {
-            ("dashboard", null, true, "Visão geral ao vivo", "Saúde do PC, CPU, GPU, RAM e ping em tempo real"),
-            ("gaming", 0, true, "Modo Jogo", "Fecha apps e pausa serviços enquanto você joga — e devolve tudo ao sair"),
-            ("gaming", 1, true, "Configurações dos jogos", "Presets competitivos para Fortnite, Apex, CS2 e Rocket League"),
-            ("gaming", 2, true, "Perfil NVIDIA", "Baixa latência e desempenho máximo gravados direto no driver"),
-            ("gaming", 3, true, "Plano de energia Qrz", "Baixa latência em um clique, com volta ao plano anterior"),
-            ("network", null, true, "Rede", "Teste de velocidade, DNS mais rápido e ajustes de latência"),
-            ("drivers", null, true, "Instalação limpa de driver", "DDU, reinício e o driver novo instalado sozinho"),
-            ("bios", null, true, "Editor de BIOS", "Leia e ajuste a BIOS pelo Windows, com cópia original"),
-            ("optimization", null, true, "Otimizações revisáveis", "Você vê cada ajuste antes de aplicar — tudo com backup"),
-            ("dashboard", null, false, "Tema claro e escuro", "Qrztweaks"),
+            ("dashboard", null, "Visão geral ao vivo", "Saúde do PC, CPU, GPU, RAM e ping em tempo real"),
+            ("gaming", 0, "Modo Jogo", "Fecha apps e pausa serviços enquanto você joga — e devolve tudo ao sair"),
+            ("gaming", 1, "Configurações dos jogos", "Presets competitivos para Fortnite, Apex, CS2 e Rocket League"),
+            ("gaming", 2, "Perfil NVIDIA", "Baixa latência e desempenho máximo gravados direto no driver"),
+            ("gaming", 3, "Plano de energia Qrz", "Baixa latência em um clique, com volta ao plano anterior"),
+            ("network", null, "Rede", "Teste de velocidade, DNS mais rápido e ajustes de latência"),
+            ("drivers", null, "Instalação limpa de driver", "DDU, reinício e o driver novo instalado sozinho"),
+            ("bios", null, "Editor de BIOS", "Leia e ajuste a BIOS pelo Windows, com cópia original"),
+            ("optimization", null, "Otimizações revisáveis", "Você vê cada ajuste antes de aplicar — tudo com backup"),
         };
         for (var i = 0; i < scenes.Length; i++)
         {
-            var (page, tab, dark, title, subtitle) = scenes[i];
-            Theme(w, dark);
+            var (page, tab, title, subtitle) = scenes[i];
             Navigate(w, page, tab);
             Wait(page == "gaming" && tab == 3 ? 5000 : 2200);
             SaveJpeg(Capture(w, 2880, 1620), Path.Combine(root, $"scene{i:D2}.jpg"), 93);
@@ -240,10 +235,9 @@ internal static class Media
             (20.0, () => Navigate(w, "network")), (21.4, () => ScrollBetween(0, 260, 21.4, 1.8)),
             (24.0, () => Navigate(w, "drivers")),
             (27.0, () => Navigate(w, "bios")), (28.3, () => ScrollBetween(0, 280, 28.3, 1.8)),
-            (31.0, () => { Theme(w, false); Navigate(w, "dashboard"); }),
-            (34.0, () => { Theme(w, true); Navigate(w, "dashboard"); }),
+            (31.0, () => Navigate(w, "dashboard")),
         };
-        const double total = 37.0;
+        const double total = 34.0;
 
         var clock = Stopwatch.StartNew();
         var stamps = new List<double>();

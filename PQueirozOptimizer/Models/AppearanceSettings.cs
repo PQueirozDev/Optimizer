@@ -2,26 +2,18 @@ using System.Text.Json.Serialization;
 
 namespace PQueirozOptimizer.Models;
 
-/// <summary>Temas (gravados pelo nome, então a lista pode crescer sem quebrar preferências salvas).</summary>
-public enum ThemeMode { Dark, Oled, Auto, Light, Graphite, Ocean, Forest, Sand, Plum, Midnight }
-public enum AccentIntensity { Soft, Default, Vibrant }
 public enum Density { Compact, Default, Comfortable }
 public enum CardSize { Compact, Medium, Large }
 
-/// <summary>Preferências visuais. Só mudam a aparência, nunca o comportamento do app.</summary>
+/// <summary>
+/// Preferências visuais. Só mudam a aparência, nunca o comportamento do app. As cores são fixas: tema, destaque e janela
+/// translúcida de versões anteriores que ainda estejam no arquivo são ignorados na leitura, e o resto é mantido.
+/// </summary>
 public sealed class AppearanceSettings
 {
-    [JsonPropertyName("theme"), JsonConverter(typeof(LenientEnumConverter<ThemeMode>))] public ThemeMode Theme { get; set; } = ThemeMode.Dark;
-    [JsonPropertyName("accent"), JsonConverter(typeof(LenientEnumConverter<AccentIntensity>))] public AccentIntensity Accent { get; set; } = AccentIntensity.Default;
     [JsonPropertyName("density"), JsonConverter(typeof(LenientEnumConverter<Density>))] public Density Density { get; set; } = Density.Default;
     [JsonPropertyName("cardSize"), JsonConverter(typeof(LenientEnumConverter<CardSize>))] public CardSize CardSize { get; set; } = CardSize.Medium;
     [JsonPropertyName("animations")] public bool Animations { get; set; } = true;
-    /// <summary>Fundo translúcido (Acrylic do Windows 11) atrás da janela.</summary>
-    [JsonPropertyName("translucent")] public bool Translucent { get; set; }
-    /// <summary>Cor principal (#RRGGBB); vazio = azul padrão do app.</summary>
-    [JsonPropertyName("accentColor")] public string? AccentColor { get; set; }
-    /// <summary>Cor secundária, usada nos medidores e indicadores (#RRGGBB); vazio = azul-céu padrão.</summary>
-    [JsonPropertyName("secondaryColor")] public string? SecondaryColor { get; set; }
     /// <summary>Desliga as animações quando "Mostrar animações no Windows" estiver desligado (redução de movimento).</summary>
     [JsonPropertyName("followSystemMotion")] public bool FollowSystemMotion { get; set; }
     /// <summary>Barra lateral só com ícones (os nomes aparecem nas dicas).</summary>

@@ -24,6 +24,10 @@ public sealed class AppOptimizerService
     private readonly RegistryTweakStore _tweaks;
     private static readonly string BackupDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "OtimizadorPC", "AppConfigs");
 
+    private static bool OwnsPolicy(string policy, RegistryHive hive, string key, string name) =>
+        hive == RegistryHive.LocalMachine && key.Equals(policy, StringComparison.OrdinalIgnoreCase) && name is "BackgroundModeEnabled" or "StartupBoostEnabled";
+    internal static bool OwnsAnyPolicy(RegistryHive hive, string key, string name) => Browsers.Any(b => OwnsPolicy(b.PolicyKey, hive, key, name));
+
     public AppOptimizerService(ActivityLog log, RegistryTweakStore? tweaks = null) { _log = log; _tweaks = tweaks ?? new RegistryTweakStore(); }
 
     private static readonly string Roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
@@ -99,7 +103,7 @@ public sealed class AppOptimizerService
             case "spotify-gpu": RestoreBackup(t, SpotifyPrefs); break;
             default:
                 var browser = Browsers.First(b => t.Id.StartsWith(b.Id));
-                _tweaks.Revert("app-" + t.Id, (hive, key, name) => hive == RegistryHive.LocalMachine && key.Equals(browser.PolicyKey, StringComparison.OrdinalIgnoreCase) && name is "BackgroundModeEnabled" or "StartupBoostEnabled");
+                _tweaks.Revert("app-" + t.Id, (hive, key, name) => OwnsPolicy(browser.PolicyKey, hive, key, name));
                 break;
         }
         _log.Write("SUCCESS", $"Ajuste do app revertido: {t.App} — {t.Title}");

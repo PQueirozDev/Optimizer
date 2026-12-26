@@ -5,7 +5,7 @@
   color-scheme:dark;
   --bg:#000;--surface:#181818;--surface-2:#1f1f1f;--surface-3:#272727;--line:#313131;
   --text:#f4f4f4;--soft:#b9b9b9;--muted:#949494;
-  --accent:#8aa4f0;--accent-hover:#a5baf5;--on-accent:#000;
+  --accent:#5ccbd6;--accent-hover:#81d7df;--on-accent:#000;
   --ease:cubic-bezier(.22,1,.36,1);
   --mono:"Geist Mono",ui-monospace,Consolas,monospace;
 }

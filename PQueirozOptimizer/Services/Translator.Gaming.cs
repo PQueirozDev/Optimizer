@@ -44,7 +44,6 @@ public static partial class Translator
         ["Transferência inteligente em segundo plano"] = "Background Intelligent Transfer",
         ["Usado pelo Windows Update e por outros downloads automáticos."] = "Used by Windows Update and other automatic downloads.",
         ["Otimização de Entrega"] = "Delivery Optimization", ["Compartilha atualizações com outros PCs pela internet."] = "Shares updates with other PCs over the internet.",
-        ["Pré-carrega programas na memória e usa o disco em segundo plano."] = "Preloads apps into memory and uses the disk in the background.",
         ["Indexação de arquivos para a pesquisa."] = "File indexing for search.",
         ["Telemetria (DiagTrack)"] = "Telemetry (DiagTrack)", ["Envio de dados de diagnóstico para a Microsoft."] = "Sends diagnostic data to Microsoft.",
         ["Spooler de impressão"] = "Print spooler", ["Só pause se não for imprimir durante a sessão."] = "Only pause it if you won't print during the session.",

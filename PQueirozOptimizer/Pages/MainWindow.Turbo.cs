@@ -109,7 +109,7 @@ public partial class MainWindow
         start.Click += async (_, _) => await StartTurboAsync();
         _turboSummary = Raw(Label("", 12.5, true)); _turboSummary.Margin = new Thickness(0); _turboSummary.VerticalAlignment = VerticalAlignment.Center;
         UpdateTurboSummary();
-        panel.Children.Add(ActionBar(_turboSummary, start));
+        panel.Children.Add(CardActions(_turboSummary, start));
         return Surface(panel);
     }
 
@@ -200,7 +200,7 @@ public partial class MainWindow
         var stop = IconButton(Glyphs.Undo, L("Devolver tudo como estava", "Put everything back"), primary: true);
         stop.Click += async (_, _) => await StopTurboAsync();
         var summary = Raw(Label(L("Fechar o Qrztweaks também devolve tudo.", "Closing Qrztweaks also puts everything back."), 12.5, true)); summary.Margin = new Thickness(0); summary.VerticalAlignment = VerticalAlignment.Center;
-        panel.Children.Add(ActionBar(summary, stop));
+        panel.Children.Add(CardActions(summary, stop));
         return Surface(panel);
     }
 
@@ -286,7 +286,8 @@ public partial class MainWindow
         panel.Children.Add(new Border { Height = AppearanceService.Space(10) });
         foreach (var f in findings)
         {
-            var row = new DockPanel { Margin = new Thickness(0, 0, 0, 10) };
+            if (panel.Children.Count > 2) panel.Children.Add(Hairline());
+            var row = new DockPanel { Margin = new Thickness(0, 10, 0, 10) };
             if (f.Link is { } link && f.Tone != XrayTone.Good)
             {
                 var open = ChevronButton(L("Abrir no Windows", "Open in Windows")); open.Margin = new Thickness(12, 0, 0, 0);

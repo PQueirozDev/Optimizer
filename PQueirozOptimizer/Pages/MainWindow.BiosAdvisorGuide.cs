@@ -21,7 +21,7 @@ public partial class MainWindow
     {
         if (AdvisorLayer.Visibility != Visibility.Visible) _advisorGuideOpener = Keyboard.FocusedElement;
         AdvisorLayer.Children.Clear();
-        var shade = new Border { Background = new SolidColorBrush(Color.FromArgb(0xB8, 0x02, 0x03, 0x08)) };
+        var shade = new Border { Background = new SolidColorBrush(Color.FromArgb(0xB8, 0x00, 0x00, 0x00)) };
         shade.MouseLeftButtonDown += (_, _) => CloseAdvisorGuide();
         AdvisorLayer.Children.Add(shade);
 

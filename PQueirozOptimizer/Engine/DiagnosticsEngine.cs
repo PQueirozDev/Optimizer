@@ -36,6 +36,7 @@ public sealed record DiagnosticInputs
     public bool IsLaptop { get; init; }
     public bool? OnBattery { get; init; }
     public double? PagefileUsedPercent { get; init; }
+    public PagefileState Pagefile { get; init; }
     public TimeSpan? Uptime { get; init; }
     public double? CpuPerformanceLimitNow { get; init; }
     public IReadOnlyList<string> GpuThrottleNow { get; init; } = Array.Empty<string>();
@@ -131,6 +132,13 @@ public static class DiagnosticsEngine
                     "Abra o Gerenciador de Tarefas → Memória e veja o que mais consome.", "Nenhum."));
         }
         else missing.Add("Poucas leituras de memória: deixe o monitor ao vivo rodando por alguns segundos.");
+
+        if (i.Pagefile == PagefileState.Off)
+            findings.Add(new("memory.pagefile-off", PagefileReading.OffTitle, DiagnosisSeverity.Warning, DiagnosisConfidence.High,
+                new[] { "A configuração do Windows não tem nenhum arquivo de paginação." },
+                new[] { "Desligado à mão ou por outro otimizador." },
+                new[] { PagefileReading.OffDetail },
+                "Em Opções de Desempenho → Avançado → Memória virtual, marque a opção de gerenciar automaticamente.", "Nenhum."));
 
         // ---------- Armazenamento ----------
         if (i.SystemDriveFreeGb is { } free && i.SystemDriveTotalGb is { } total && total > 0)
@@ -230,7 +238,7 @@ public static class DiagnosticsCollector
                 SystemDriveFreeGb = free, SystemDriveTotalGb = total, Disks = Disks(), ProblemDevices = ProblemDevices(),
                 ProcessCount = CountProcesses(), TopProcesses = TopProcesses(), StartupItems = StartupCount(),
                 PowerPlan = machine?.PowerPlan, IsLaptop = machine?.IsLaptop ?? !SystemConditions.IsDesktop, OnBattery = OnBattery(),
-                PagefileUsedPercent = Pagefile(), Uptime = snapshot.Uptime,
+                PagefileUsedPercent = Pagefile(), Pagefile = PagefileReading.Read(), Uptime = snapshot.Uptime,
             };
             var (gpuName, driverDate) = GpuDriver();
             using var limit = BiosAdvisor.Detector.PdhCounter.TryCreate(BiosAdvisor.Detector.PdhCounter.PerformanceLimit);
@@ -294,7 +302,7 @@ public static class DiagnosticsCollector
         return battery is null ? null : Convert.ToInt32(battery["BatteryStatus"] ?? 0) == 1;
     }
 
-    private static int? StartupCount()
+    internal static int? StartupCount()
     {
         var count = 0;
         foreach (var (hive, path) in new[] { (Microsoft.Win32.Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Run"), (Microsoft.Win32.Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run"), (Microsoft.Win32.Registry.LocalMachine, @"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run") })

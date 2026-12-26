@@ -233,9 +233,11 @@ public sealed class NetworkService
         _log.Write("SUCCESS", "Ajustes de latência de rede aplicados (Nagle e ACK atrasado desligados)");
     }
 
+    internal static bool OwnsLatency(RegistryHive hive, string key, string name) => hive == RegistryHive.LocalMachine && InterfaceKeyPattern.IsMatch(key) && name is "TcpAckFrequency" or "TCPNoDelay";
+
     public void RevertLatencyTweak()
     {
-        _tweaks.Revert(LatencyTweakId, (hive, key, name) => hive == RegistryHive.LocalMachine && InterfaceKeyPattern.IsMatch(key) && name is "TcpAckFrequency" or "TCPNoDelay");
+        _tweaks.Revert(LatencyTweakId, OwnsLatency);
         _log.Write("SUCCESS", "Ajustes de latência de rede revertidos");
     }
 

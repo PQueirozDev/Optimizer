@@ -1,5 +1,5 @@
 # Gera as imagens do assistente de instalacao (Inno Setup) com a identidade visual do app:
-# fundo preto com brilho azul e azul-ceu, logo do app e o nome do produto.
+# fundo preto chapado, logo do app, nome do produto e um fio na cor de destaque.
 # Saida: installer\art\wizard-large*.bmp (painel lateral) e wizard-small*.bmp (canto superior).
 param([string]$OutputDirectory = (Join-Path $PSScriptRoot "..\installer\art"))
 
@@ -10,37 +10,11 @@ $logoPath = Join-Path $PSScriptRoot "..\PQueirozOptimizer\Assets\app.png"
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 $logo = [System.Drawing.Image]::FromFile((Resolve-Path $logoPath))
 
-$accent = [System.Drawing.Color]::FromArgb(59, 130, 246)
-$cyan = [System.Drawing.Color]::FromArgb(92, 200, 255)
-$blue = [System.Drawing.Color]::FromArgb(47, 123, 255)
-$background = [System.Drawing.Color]::FromArgb(7, 8, 11)
-
-function New-RoundedPath([float]$x, [float]$y, [float]$w, [float]$h, [float]$r) {
-    $path = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $d = $r * 2
-    $path.AddArc($x, $y, $d, $d, 180, 90)
-    $path.AddArc($x + $w - $d, $y, $d, $d, 270, 90)
-    $path.AddArc($x + $w - $d, $y + $h - $d, $d, $d, 0, 90)
-    $path.AddArc($x, $y + $h - $d, $d, $d, 90, 90)
-    $path.CloseFigure()
-    return $path
-}
-
-function Add-Glow($g, [float]$cx, [float]$cy, [float]$radius, [System.Drawing.Color]$color, [int]$alpha) {
-    $path = New-Object System.Drawing.Drawing2D.GraphicsPath
-    $path.AddEllipse($cx - $radius, $cy - $radius, $radius * 2, $radius * 2)
-    $brush = New-Object System.Drawing.Drawing2D.PathGradientBrush($path)
-    $brush.CenterColor = [System.Drawing.Color]::FromArgb($alpha, $color)
-    $brush.SurroundColors = @([System.Drawing.Color]::FromArgb(0, $color))
-    $g.FillPath($brush, $path)
-    $brush.Dispose(); $path.Dispose()
-}
-
-function Draw-LogoTile($g, [float]$x, [float]$y, [float]$size) {
-    # O logo já traz o próprio bloco arredondado e a borda: aqui só entra o brilho azul da marca atrás dele
-    Add-Glow $g ($x + $size / 2) ($y + $size / 2) ($size * 0.95) $blue 120
-    $g.DrawImage($logo, $x, $y, $size, $size)
-}
+# A cor de destaque vem do $accent de Create-AppIcon.ps1: um ponto so para o icone e o instalador
+$match = [regex]::Match([IO.File]::ReadAllText((Join-Path $PSScriptRoot "Create-AppIcon.ps1")), '(?m)^\$accent = ''(#[0-9A-Fa-f]{6})''')
+if (-not $match.Success) { throw "Cor de destaque nao encontrada em Create-AppIcon.ps1" }
+$accent = [System.Drawing.ColorTranslator]::FromHtml($match.Groups[1].Value)
+$background = [System.Drawing.Color]::Black
 
 function Save-Bmp($bitmap, [string]$name) {
     # BMP de 24 bits: o formato aceito por todas as versoes do Inno Setup
@@ -58,24 +32,20 @@ function New-LargeImage([int]$scale) {
     $g = [System.Drawing.Graphics]::FromImage($bitmap)
     $g.SmoothingMode = "AntiAlias"; $g.InterpolationMode = "HighQualityBicubic"; $g.TextRenderingHint = "AntiAliasGridFit"
     $g.Clear($background)
-    Add-Glow $g ($w * 0.85) ($h * 0.05) ($w * 0.95) $accent 150
-    Add-Glow $g ($w * 0.05) ($h * 0.95) ($w * 0.9) $cyan 95
-    Add-Glow $g ($w * 0.9) ($h * 0.75) ($w * 0.5) ([System.Drawing.Color]::FromArgb(29, 78, 216)) 70
-
     $tile = 64 * $scale
-    Draw-LogoTile $g (($w - $tile) / 2) (92 * $scale) $tile
+    $g.DrawImage($logo, [float](($w - $tile) / 2), [float](92 * $scale), [float]$tile, [float]$tile)
 
     $center = New-Object System.Drawing.StringFormat
     $center.Alignment = "Center"
     $title = New-Object System.Drawing.Font("Segoe UI", (17 * $scale), [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
     $sub = New-Object System.Drawing.Font("Segoe UI", (9 * $scale), [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
     $g.DrawString("Qrztweaks", $title, [System.Drawing.Brushes]::White, (New-Object System.Drawing.RectangleF(0, (170 * $scale), $w, (26 * $scale))), $center)
-    $muted = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(160, 170, 190))
+    $muted = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(155, 155, 155))
     $g.DrawString("P C   O P T I M I Z E R", $sub, $muted, (New-Object System.Drawing.RectangleF(0, (196 * $scale), $w, (16 * $scale))), $center)
 
-    # Linha de destaque em gradiente embaixo do nome
+    # Fio de destaque embaixo do nome
     $lineY = 222 * $scale
-    $line = New-Object System.Drawing.Drawing2D.LinearGradientBrush((New-Object System.Drawing.PointF(($w * 0.3), 0)), (New-Object System.Drawing.PointF(($w * 0.7), 0)), $accent, $cyan)
+    $line = New-Object System.Drawing.SolidBrush($accent)
     $g.FillRectangle($line, $w * 0.3, $lineY, $w * 0.4, 2 * $scale)
 
     $title.Dispose(); $sub.Dispose(); $muted.Dispose(); $line.Dispose(); $g.Dispose()
@@ -91,7 +61,7 @@ function New-SmallImage([int]$scale) {
     # O canto superior do assistente tem fundo branco
     $g.Clear([System.Drawing.Color]::White)
     $margin = 4 * $scale
-    Draw-LogoTile $g $margin $margin ($size - 2 * $margin)
+    $g.DrawImage($logo, [float]$margin, [float]$margin, [float]($size - 2 * $margin), [float]($size - 2 * $margin))
     $g.Dispose()
     Save-Bmp $bitmap ("wizard-small" + $(if ($scale -gt 1) { "-$($scale * 100)" } else { "" }) + ".bmp")
     $bitmap.Dispose()

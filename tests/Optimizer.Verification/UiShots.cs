@@ -14,7 +14,7 @@ using PQueirozOptimizer.Services;
 /// Capturas da interface real para a inspeção visual do redesign: a janela abre fora da tela com o monitor ao vivo
 /// funcionando e cada página é capturada em vários tamanhos (em pixels independentes de DPI: 1280x720 equivale a
 /// 1920x1080 com 150% ou 2560x1440 com 200%). Também procura textos em inglês com o app em português.
-///   --ui [--sizes 1366x728,1920x1040] [--pages dashboard,smart] [--theme Dark] [--tall] [--pt-audit]
+///   --ui [--sizes 1366x728,1920x1040] [--pages dashboard,smart] [--tall] [--pt-audit]
 /// </summary>
 internal static class UiShots
 {
@@ -49,7 +49,6 @@ internal static class UiShots
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
         // Aparência controlada aqui (só na memória): as capturas não dependem das preferências salvas neste PC
         var look = AppearanceService.Defaults();
-        if (Option(args, "--theme") is { } theme) look.Theme = Enum.Parse<ThemeMode>(theme, true);
         var window = new MainWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000, Width = sizes[0].W, Height = sizes[0].H, ShowActivated = false, ShowInTaskbar = false };
         AppearanceService.Apply(look);
         window.Show();
@@ -104,7 +103,7 @@ internal static class UiShots
         Write(bitmap, path);
     }
 
-    /// <summary>A página inteira (o conteúdo rolável sem cortar), sobre o fundo do tema, para conferir tudo de uma vez.</summary>
+    /// <summary>A página inteira (o conteúdo rolável sem cortar), sobre o fundo do app, para conferir tudo de uma vez.</summary>
     static void SavePage(MainWindow window, string path)
     {
         var host = (FrameworkElement)window.FindName("ContentHost");

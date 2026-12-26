@@ -35,6 +35,18 @@ public sealed class RegistryTweakStore
         public JsonElement? Data { get; set; }
         public string? TargetKind { get; set; }
         public JsonElement? TargetData { get; set; }
+        /// <summary>Quando o "antes" foi lido (UTC). Nunca regravado: diz qual backup de um mesmo valor é o mais antigo.</summary>
+        public long? CapturedAt { get; set; }
+        /// <summary>Valores gravados antes do atual por este ajuste.</summary>
+        public List<PastValue> Past { get; set; } = new();
+        /// <summary>false em backups de versões anteriores: <see cref="Past"/> pode não ter tudo.</summary>
+        public bool PastComplete { get; set; }
+    }
+
+    private sealed class PastValue
+    {
+        public string? Kind { get; set; }
+        public JsonElement? Data { get; set; }
     }
 
     private sealed class Backup
@@ -46,6 +58,23 @@ public sealed class RegistryTweakStore
         /// <summary>null = backup de versões anteriores (sem estado gravado): vale como aplicado, como antes.</summary>
         public string? Status { get; set; }
         public List<Entry> Entries { get; set; } = new();
+    }
+
+    /// <summary>O que o backup deste ajuste guarda, valor por valor. Lança se o arquivo não puder ser lido.</summary>
+    public IReadOnlyList<SavedValue> Saved(string id)
+    {
+        var path = PathFor(id);
+        if (!File.Exists(path)) return Array.Empty<SavedValue>();
+        var backup = JsonSerializer.Deserialize<Backup>(File.ReadAllText(path)) ?? new Backup();
+        var result = new List<SavedValue>();
+        foreach (var e in backup.Entries)
+        {
+            if (!Enum.TryParse<RegistryHive>(e.Hive, out var hive)) continue;
+            var before = !e.Existed ? RegistryData.Missing : e.Data is { ValueKind: not JsonValueKind.Null } data ? RegistryData.Of(e.Kind, data) : null;
+            var applied = e.Past.Append(new PastValue { Kind = e.TargetKind, Data = e.TargetData }).Where(p => p.Data is not null).Select(p => RegistryData.Of(p.Kind, p.Data!.Value)).ToList();
+            result.Add(new SavedValue(hive, e.Key, e.Name, before, applied) { Complete = e.PastComplete, CapturedAt = e.CapturedAt });
+        }
+        return result;
     }
 
     public sealed record AppliedTweak(string Id, string Title, IReadOnlyDictionary<string, string> Meta, DateTime AppliedAtUtc);
@@ -81,6 +110,19 @@ public sealed class RegistryTweakStore
         return result.OrderBy(t => t.Title, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
+    /// <summary>Backups de ajustes que não podem ser lidos (arquivo cortado ou sem acesso): <see cref="List"/> não os mostra.</summary>
+    public IReadOnlyList<string> ListUnreadable()
+    {
+        if (!Directory.Exists(_directory)) return Array.Empty<string>();
+        var result = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(_directory, "*.json"))
+        {
+            try { using var _ = JsonDocument.Parse(File.ReadAllText(file)); }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { result.Add(Path.GetFileName(file)); }
+        }
+        return result;
+    }
+
     /// <summary>
     /// Grava os valores. Se o ajuste já estava aplicado, o backup original é mantido (reaplicar não
     /// troca o "antes" por um valor já alterado).
@@ -97,13 +139,15 @@ public sealed class RegistryTweakStore
             var existingEntry = backup.Entries.FirstOrDefault(e => e.Hive == hive && e.Key.Equals(w.Key, StringComparison.OrdinalIgnoreCase) && e.Name.Equals(w.Name, StringComparison.OrdinalIgnoreCase));
             if (existingEntry != null)
             {
+                if (existingEntry.TargetData is { } last && !existingEntry.Past.Any(p => p.Kind == existingEntry.TargetKind && p.Data?.GetRawText() == last.GetRawText()))
+                    existingEntry.Past.Add(new PastValue { Kind = existingEntry.TargetKind, Data = last });
                 existingEntry.TargetKind = w.Kind.ToString();
                 existingEntry.TargetData = Serialize(w.Kind, w.Value);
                 continue;
             }
             using var root = RegistryKey.OpenBaseKey(w.Hive, RegistryView.Registry64);
             using var existing = root.OpenSubKey(w.Key);
-            var entry = new Entry { Hive = hive, Key = w.Key, Name = w.Name, KeyCreated = existing is null };
+            var entry = new Entry { Hive = hive, Key = w.Key, Name = w.Name, KeyCreated = existing is null, CapturedAt = DateTime.UtcNow.Ticks, PastComplete = true };
             if (existing?.GetValue(w.Name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is { } value)
             {
                 var kind = existing.GetValueKind(w.Name);
@@ -219,10 +263,18 @@ public sealed class RegistryTweakStore
             try
             {
                 using var root = RegistryKey.OpenBaseKey(hive, RegistryView.Registry64);
-                if (e.Existed && Enum.TryParse<RegistryValueKind>(e.Kind, out var kind) && e.Data is { } data)
+                if (e.Existed)
                 {
-                    using var key = root.CreateSubKey(e.Key, writable: true);
-                    key?.SetValue(e.Name, Deserialize(kind, data), kind);
+                    // O valor existia, mas o backup não diz qual era: apagar o atual não é restaurar
+                    if (!Enum.TryParse<RegistryValueKind>(e.Kind, out var kind) || !Enum.IsDefined(kind) || kind is RegistryValueKind.None or RegistryValueKind.Unknown
+                        || e.Data is not { ValueKind: not JsonValueKind.Null } data)
+                        throw new InvalidDataException("o backup não tem o valor anterior legível");
+                    var previous = Deserialize(kind, data);
+                    using var key = root.CreateSubKey(e.Key, writable: true) ?? throw new IOException("a chave não pôde ser aberta");
+                    key.SetValue(e.Name, previous, kind);
+                    if (key.GetValue(e.Name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is not { } now || key.GetValueKind(e.Name) != kind
+                        || Serialize(kind, now).GetRawText() != Serialize(kind, previous).GetRawText())
+                        throw new IOException("o valor lido depois não é o anterior");
                 }
                 else
                 {
@@ -236,7 +288,8 @@ public sealed class RegistryTweakStore
                 }
                 restored++;
             }
-            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException) { failures.Add($"{e.Key}\\{e.Name}: {ex.Message}"); }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException or InvalidDataException or InvalidOperationException or FormatException or JsonException or ArgumentException)
+            { failures.Add($"{e.Key}\\{e.Name}: {ex.Message}"); }
         }
         if (failures.Count > 0) throw new InvalidOperationException("Alguns valores não puderam ser restaurados: " + string.Join("; ", failures));
         if (kept.Count > 0)

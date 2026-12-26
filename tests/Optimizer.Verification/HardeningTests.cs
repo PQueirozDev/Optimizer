@@ -199,14 +199,29 @@ internal static class HardeningTests
         Check(loaded.Config.Profiles.Any(p => p.Name == "Meu") && loaded.Config.Profiles.Any(p => p.Name == "Padrão") && !loaded.IsTutorialCompleted("inicio") && loaded.LastLoadError is null,
             "Perfis, tutoriais e ISOs nulos no arquivo são ignorados sem perder o resto");
 
-        // Tema de uma versão mais nova: só o tema volta ao padrão, os perfis ficam
+        // Visual único: temas e cores de versões anteriores (ou desconhecidos) são ignorados e o resto das preferências fica
         var future = Path.Combine(root, "futuro", "config.json");
         Directory.CreateDirectory(Path.GetDirectoryName(future)!);
-        File.WriteAllText(future, """{"profiles":[{"name":"Meu","enabledOptimizations":["padrao"]}],"appearance":{"theme":"Neon","accent":"Ultra","density":"Compact","cardSize":7}}""");
-        var newer = new ConfigService(future);
-        var appearance = newer.Config.Appearance;
-        Check(newer.Config.Profiles.Any(p => p.Name == "Meu") && appearance.Theme == ThemeMode.Dark && appearance.Accent == AccentIntensity.Default && appearance.Density == Density.Compact && appearance.CardSize == CardSize.Medium,
-            "Tema ou intensidade desconhecidos voltam ao padrão sem apagar os perfis");
+        foreach (var (theme, accent) in new[] { ("Dark", "Default"), ("Light", "Soft"), ("Sand", "Vibrant"), ("Midnight", "Default"), ("Auto", "Soft"), ("Neon", "Ultra") })
+        {
+            var json = $$$"""{"theme":"Light","language":"en","monitorIntervalSeconds":5,"minimizeToTray":true,"successNotifications":false,"favorites":["Drivers"],"completedTutorials":["inicio"],"profiles":[{"name":"Meu","enabledOptimizations":["padrao"]}],"appearance":{"theme":"{{{theme}}}","accent":"{{{accent}}}","accentColor":"#F97316","secondaryColor":"#FACC15","translucent":true,"density":"Compact","cardSize":7,"animations":false,"compactSidebar":true,"dashLive":false,"navCollapsed":["tools"]}}""";
+            bool Kept(ConfigService s)
+            {
+                var a = ConfigService.EffectiveAppearance(s.Config);
+                return s.LastLoadError is null && s.Config.Profiles.Any(p => p.Name == "Meu") && s.Config.MonitorIntervalSeconds == 5 && s.Config.MinimizeToTray && !s.Config.SuccessNotifications && s.Config.Language == "en"
+                    && s.Config.Favorites.Contains("Drivers") && s.IsTutorialCompleted("inicio") && a.Density == Density.Compact && a.CardSize == CardSize.Medium && !a.Animations && a.CompactSidebar && !a.DashboardLive && a.CollapsedNavGroups is ["tools"];
+            }
+            File.WriteAllText(future, json);
+            var opened = new ConfigService(future);
+            var kept = Kept(opened);
+            opened.SaveAppearance(opened.Config.Appearance);
+            var saved = File.ReadAllText(future);
+            var old = Path.Combine(root, "futuro", "antigo.json"); File.WriteAllText(old, json);
+            var fresh = Path.Combine(root, "futuro", "novo.json"); if (File.Exists(fresh)) File.Delete(fresh);
+            var importer = new ConfigService(fresh); importer.ImportFrom(old);
+            Check(kept && Kept(new ConfigService(future)) && Kept(importer) && !saved.Contains("accentColor") && !saved.Contains("translucent") && !saved.Contains("\"theme\""),
+                $"Tema {theme} salvo por versão anterior abre e é importado no visual único sem perder preferências");
+        }
     }
 
     static void Backups(string root)

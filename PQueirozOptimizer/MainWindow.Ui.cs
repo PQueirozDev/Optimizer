@@ -239,7 +239,7 @@ public partial class MainWindow
         return pill;
     }
 
-    /// <summary>Card (QrzCard): um degrau de cinza acima do fundo, plano; nos temas neutros sem borda, nos demais com um fio.</summary>
+    /// <summary>Card (QrzCard): um degrau de cinza acima do fundo, plano, com um fio que o separa do fundo.</summary>
     private Border Surface(UIElement content)
     {
         var border = new Border { Child = content, Padding = AppearanceService.CardPadding, BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 0, AppearanceService.Space(16)) };
@@ -309,7 +309,7 @@ public partial class MainWindow
         return button;
     }
 
-    /// <summary>Bolinha de estado (verde/amarelo/vermelho/cinza). O estado sempre vem acompanhado de texto.</summary>
+    /// <summary>Bolinha de estado (destaque/amarelo/vermelho/cinza). O estado sempre vem acompanhado de texto.</summary>
     private static Ellipse StatusDot(string tone, double size = 8)
     {
         var dot = new Ellipse { Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center };

@@ -15,7 +15,16 @@ public sealed class RestorePointService
     private readonly ActivityLog _log;
     private static readonly string MetaPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "OtimizadorPC", "pontos-restauracao.json");
 
-    public RestorePointService(ActivityLog log) => _log = log;
+    private readonly Func<Task<IReadOnlyList<RestorePoint>>> _list;
+    private readonly Func<string, Task> _create;
+
+    public RestorePointService(ActivityLog log) : this(log, ListAsync, null) { }
+
+    /// <summary>Os testes trocam a listagem e a criação: nenhum ponto real é criado.</summary>
+    internal RestorePointService(ActivityLog log, Func<Task<IReadOnlyList<RestorePoint>>> list, Func<string, Task>? create)
+    {
+        _log = log; _list = list; _create = create ?? CheckpointAsync;
+    }
 
     private sealed class Meta { public string[] Tags { get; set; } = Array.Empty<string>(); public string Color { get; set; } = "Accent"; }
 
@@ -25,10 +34,11 @@ public sealed class RestorePointService
         catch (Exception ex) when (ex is IOException or JsonException) { return new(); }
     }
 
+    /// <summary>Pontos existentes. Lança se o Windows não deixar ler: falha não é o mesmo que lista vazia.</summary>
     public static async Task<IReadOnlyList<RestorePoint>> ListAsync()
     {
         var json = await PowerShellBridge.RunScriptAsync(
-            "@(Get-ComputerRestorePoint -ErrorAction SilentlyContinue | ForEach-Object { [pscustomobject]@{ Seq = [int]$_.SequenceNumber; Desc = $_.Description; When = ([Management.ManagementDateTimeConverter]::ToDateTime($_.CreationTime)).ToString('o') } }) | ConvertTo-Json -Compress",
+            "@(Get-ComputerRestorePoint -ErrorAction Stop | ForEach-Object { [pscustomobject]@{ Seq = [int]$_.SequenceNumber; Desc = $_.Description; When = ([Management.ManagementDateTimeConverter]::ToDateTime($_.CreationTime)).ToString('o') } }) | ConvertTo-Json -Compress",
             timeout: TimeSpan.FromSeconds(60));
         var meta = LoadMeta();
         var list = new List<RestorePoint>();
@@ -46,11 +56,31 @@ public sealed class RestorePointService
 
     /// <summary>
     /// Cria o ponto. O Windows normalmente aceita só um por dia; o limite é suspenso durante a criação e
-    /// volta ao valor anterior em seguida.
+    /// volta ao valor anterior em seguida. Só conta como criado se a lista passar a ter um ponto com número maior.
     /// </summary>
-    public async Task CreateAsync(string name, string description, string[] tags, string color)
+    public async Task<RestorePoint> CreateAsync(string name, string description, string[] tags, string color)
     {
         var text = string.IsNullOrWhiteSpace(description) ? name.Trim() : $"{name.Trim()} — {description.Trim()}";
+        var before = Newest(await _list())?.Sequence ?? 0;
+        await _create(text);
+        var created = Newest(await _list());
+        if (created is null || created.Sequence <= before)
+            throw new InvalidOperationException("O Windows não criou um ponto de restauração novo. Confira se a Proteção do Sistema está ligada e se há espaço reservado para ela.");
+        if (tags.Length > 0 || color != "Accent")
+        {
+            var meta = LoadMeta();
+            meta[created.Sequence] = new Meta { Tags = tags, Color = color };
+            Directory.CreateDirectory(Path.GetDirectoryName(MetaPath)!);
+            SafeFile.WriteAllText(MetaPath, JsonSerializer.Serialize(meta));
+        }
+        _log.Write("SUCCESS", $"Ponto de restauração criado: {text}");
+        return created;
+    }
+
+    private static RestorePoint? Newest(IReadOnlyList<RestorePoint> points) => points.OrderByDescending(p => p.Sequence).FirstOrDefault();
+
+    private async Task CheckpointAsync(string text)
+    {
         // O finally do script não roda se o PowerShell for encerrado (tempo limite ou cancelar): o app devolve o limite
         var frequencyBefore = ReadCreationFrequency();
         try
@@ -65,16 +95,6 @@ public sealed class RestorePointService
             new Dictionary<string, string> { ["PQO_DESC"] = text.Length > 250 ? text[..250] : text }, TimeSpan.FromMinutes(5));
         }
         finally { if (frequencyBefore.Read) RestoreCreationFrequency(frequencyBefore.Value); }
-        // O ponto recém-criado é o de maior número
-        var created = (await ListAsync()).OrderByDescending(p => p.Sequence).FirstOrDefault();
-        if (created != null && (tags.Length > 0 || color != "Accent"))
-        {
-            var meta = LoadMeta();
-            meta[created.Sequence] = new Meta { Tags = tags, Color = color };
-            Directory.CreateDirectory(Path.GetDirectoryName(MetaPath)!);
-            SafeFile.WriteAllText(MetaPath, JsonSerializer.Serialize(meta));
-        }
-        _log.Write("SUCCESS", $"Ponto de restauração criado: {text}");
     }
 
     private const string SystemRestoreKey = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore";

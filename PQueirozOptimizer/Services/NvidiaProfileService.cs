@@ -138,11 +138,15 @@ public sealed class NvidiaProfileService
         return true;
     }
 
-    public void RestoreGame(string exeName, string gameName)
+    /// <summary>Valores guardados antes da primeira aplicação (null no valor = padrão do driver). Lança se o backup for ilegível.</summary>
+    public static IReadOnlyDictionary<uint, uint?> SavedValues(string? exeName = null) => LoadBackup(exeName is null ? null : GameBackupPath(exeName));
+
+    /// <summary>Volta o perfil do jogo. Devolve false quando o driver não tem mais esse perfil: nada foi restaurado e o backup foi descartado.</summary>
+    public bool RestoreGame(string exeName, string gameName)
     {
         var path = GameBackupPath(exeName);
         var backup = LoadBackup(path);
-        if (backup.Count == 0) { if (File.Exists(path)) File.Delete(path); return; }
+        if (backup.Count == 0) { if (File.Exists(path)) File.Delete(path); return true; }
         var allowed = Settings.Select(s => s.Id).ToHashSet();
         var done = WithGameProfile(exeName, (session, profile) =>
         {
@@ -160,6 +164,7 @@ public sealed class NvidiaProfileService
         // Jogo que sumiu do driver (driver reinstalado): não há o que restaurar
         File.Delete(path);
         _log.Write("SUCCESS", done is null ? $"Perfil NVIDIA do {gameName}: o driver não tem mais esse perfil; backup descartado" : $"Configurações NVIDIA do {gameName} restauradas");
+        return done is not null;
     }
 
     private static void Check(int status, string what)

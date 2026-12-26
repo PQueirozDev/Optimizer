@@ -113,7 +113,7 @@ internal static class DiskLensTests
     {
         var app = Program.CreateTestApp();
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
-        AppearanceService.Apply(new PQueirozOptimizer.Models.AppearanceSettings { Theme = PQueirozOptimizer.Models.ThemeMode.Dark });
+        AppearanceService.Apply(new PQueirozOptimizer.Models.AppearanceSettings());
         var window = new DiskLensWindow(new ActivityLog(Path.Combine(output, "disklens.log")))
         { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false };
         window.Show(); window.LoadScan(scan);

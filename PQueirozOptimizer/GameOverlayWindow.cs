@@ -43,8 +43,8 @@ public sealed class GameOverlayWindow : Window
         var hint = new TextBlock { Text = Translator.Tr("Arraste para posicionar · clique duplo conclui"), FontSize = 12, Foreground = Brushes.White, Margin = new Thickness(10, 5, 10, 5), Tag = Translator.SystemDataTag };
         _editFrame = new Border
         {
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x3B, 0x82, 0xF6)), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(6),
-            Child = new Border { Child = hint, Background = new SolidColorBrush(Color.FromRgb(0x1D, 0x4E, 0xD8)), VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Stretch },
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0x5C, 0xCB, 0xD6)), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(6),
+            Child = new Border { Child = hint, Background = new SolidColorBrush(Color.FromRgb(0x0E, 0x0E, 0x0E)), VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Stretch },
             Visibility = Visibility.Collapsed, Background = new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), Cursor = Cursors.SizeAll,
         };
         _host.Children.Add(_editFrame);

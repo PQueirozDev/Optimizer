@@ -115,6 +115,8 @@ internal static class V2Tests
         var s = new FakeState();
         var allSteps = TweakCatalog.All.GroupBy(t => t.Operation).ToDictionary(g => g.Key, g => (IReadOnlyCollection<string>)g.Select(t => t.Step).ToHashSet());
         IReadOnlyCollection<string> Steps(string op) => allSteps.TryGetValue(op, out var x) ? x : Array.Empty<string>();
+        const string dvr = @"Software\Microsoft\Windows\CurrentVersion\GameDVR", content = @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager";
+        s.Set(RegistryHive.CurrentUser, dvr, "HistoricalCaptureEnabled", 1);
         var gaming = SmartOptimizer.Analyze(Machine(), Context(s), OptimizationGoal.CompetitiveGaming, Steps);
         Check(gaming.Items.Count == TweakCatalog.All.Count, "Smart: todo o catálogo é avaliado");
         Check(gaming.Items.First(i => i.Tweak.Id == "game.dvr").Preselected && !gaming.Items.First(i => i.Tweak.Id == "app.onedrive").Preselected, "Smart: gaming pré-seleciona a gravação e nunca a remoção do OneDrive");
@@ -134,11 +136,11 @@ internal static class V2Tests
         var plan = SmartOptimizer.Plan(new[] { "game.dvr", "privacy.adid", "boot.faststartup" });
         Check(plan.Select(p => p.Operation).SequenceEqual(new[] { "padrao", "debloat", "gamer" }) && plan.All(p => p.Steps.Length == 1), "Smart: seleção agrupada por operação, na ordem Padrão → Debloat → Avançada");
 
-        s.Set(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled", 0);
-        var verify = SmartOptimizer.Verify(new[] { "game.dvr", "maint.dns" }, Context(s));
-        Check(verify.First(v => v.Tweak.Id == "game.dvr").Verified == false, "Verificação: só um dos valores mudou → não confirmado");
-        s.Set(RegistryHive.CurrentUser, @"System\GameConfigStore", "GameDVR_Enabled", 0);
-        verify = SmartOptimizer.Verify(new[] { "game.dvr", "maint.dns" }, Context(s));
+        s.Set(RegistryHive.CurrentUser, content, "SilentInstalledAppsEnabled", 0);
+        var verify = SmartOptimizer.Verify(new[] { "privacy.suggestions", "maint.dns" }, Context(s));
+        Check(verify.First(v => v.Tweak.Id == "privacy.suggestions").Verified == false, "Verificação: só um dos valores mudou → não confirmado");
+        s.Set(RegistryHive.CurrentUser, content, "SystemPaneSuggestionsEnabled", 0);
+        verify = SmartOptimizer.Verify(new[] { "privacy.suggestions", "maint.dns" }, Context(s));
         Check(verify.All(v => v.Verified), "Verificação: estado confirmado no registro e ação pontual registrada como executada");
         var failedRun = SmartOptimizer.Verify(new[] { "maint.dns" }, Context(s), new HashSet<string> { "debloat" });
         Check(!failedRun.Single().Verified, "Verificação: ação pontual de uma execução com falhas não é dada como concluída");

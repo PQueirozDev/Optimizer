@@ -28,8 +28,8 @@ internal static class BrandingTests
                 if (name == "app.ico")
                 {
                     var decoder = new IconBitmapDecoder(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
-                    Check(decoder.Frames.Select(f => f.PixelWidth).SequenceEqual(new[] { 16, 24, 32, 48, 64, 128, 256 }),
-                        "Windows icon contains all seven sizes");
+                    Check(decoder.Frames.Select(f => f.PixelWidth).SequenceEqual(new[] { 16, 20, 24, 32, 40, 48, 64, 128, 256 }),
+                        "Windows icon contains all nine sizes");
                 }
             }
             var mainWindow = new MainWindow(); // InitializeComponent resolves the renamed assembly's XAML assets.

@@ -7,9 +7,6 @@ public class AppConfig
     [JsonPropertyName("version")]
     public string Version { get; set; } = "1.0.0";
 
-    [JsonPropertyName("theme")]
-    public string Theme { get; set; } = "Dark";
-
     [JsonPropertyName("language")]
     public string Language { get; set; } = "pt";
 

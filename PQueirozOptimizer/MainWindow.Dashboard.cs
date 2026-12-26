@@ -99,7 +99,6 @@ public partial class MainWindow
             _updateSlot = new StackPanel();
             root.Children.Add(_updateSlot);
             ShowUpdateBanner();
-            if (NewLookBanner() is { } offer) root.Children.Add(offer);
             var notices = new StackPanel();
             root.Children.Add(notices);
             _ = FillDashboardNoticesAsync(notices);
@@ -132,30 +131,5 @@ public partial class MainWindow
             root.Children.Add(ErrorState("Não foi possível ler o sistema", ex.Message, RefreshHome));
             _log.Write("ERROR", ex.Message);
         }
-    }
-
-    /// <summary>
-    /// Convite único para o tema novo: quem tinha escolhido outro tema continua com ele até aceitar.
-    /// A escolha fica guardada (não aparece de novo depois de aplicar ou dispensar).
-    /// </summary>
-    private Border? NewLookBanner()
-    {
-        // Identificador novo no visual 4.0: quem dispensou o convite de um tema anterior vê este uma vez
-        const string offerId = "redesign-bancada";
-        if (AppearanceService.Current.Theme == ThemeMode.Dark || _configService.IsTutorialCompleted(offerId)) return null;
-        Border? card = null;
-        void Done()
-        {
-            try { _configService.SetTutorialCompleted(offerId, true); }
-            catch (System.IO.IOException ex) { _log.Write("WARN", "Preferências não foram salvas: " + ex.Message); }
-        }
-        // Botão comum: o principal do Início é o da saúde
-        var apply = IconButton(Glyphs.Check, "Aplicar o tema");
-        apply.Click += (_, _) => { Done(); var next = AppearanceService.Current.Clone(); next.Theme = ThemeMode.Dark; SaveAppearance(next); };
-        var later = GhostButton("Agora não");
-        later.Click += (_, _) => { Done(); if (card?.Parent is Panel parent) parent.Children.Remove(card); };
-        card = RowList(new UIElement[] { BenchRow(Glyphs.Palette, "Novo visual do Qrztweaks", "O tema padrão ganhou outro desenho: fundo preto, painéis chapados e leituras em fonte mono. Seu tema atual continua disponível em Configurações → Aparência.", later, apply) });
-        card.Margin = new Thickness(0, 0, 0, AppearanceService.Space(12));
-        return card;
     }
 }

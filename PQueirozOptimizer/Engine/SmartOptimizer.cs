@@ -49,18 +49,24 @@ public static class SmartOptimizer
         var items = new List<TweakAssessment>();
         foreach (var tweak in TweakCatalog.All)
         {
-            TweakReading reading;
-            try { reading = tweak.Read(context); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidCastException) { reading = new(TweakState.ReadFailed, "Não foi possível ler: " + ex.Message); }
-            // A condição do script (Windows, GPU, desktop) vale mais que a leitura: o script pularia a etapa
-            if (reading.State is TweakState.Recommended or TweakState.NeedsReview && !steps[tweak.Operation].Contains(tweak.Step))
-                reading = new(TweakState.NotApplicable, "Não se aplica a este PC (versão do Windows, placa de vídeo ou tipo de PC).");
+            var reading = Assess(tweak, context, steps[tweak.Operation]);
             string? goalNote = tweak.AvoidFor.TryGetValue(goal, out var avoid) ? avoid : null;
             var preselect = goal != OptimizationGoal.Custom && reading.State == TweakState.Recommended && goalNote is null
                 && tweak.RecommendedFor(goal) && tweak.Risk != StepRisk.High;
             items.Add(new TweakAssessment(tweak, reading.State, reading.Detail, goalNote, preselect));
         }
         return new SmartAnalysis(machine, goal, items, Notices(machine, goal), DateTime.Now);
+    }
+
+    /// <summary>Estado de um ajuste neste PC: a leitura do Windows e, acima dela, o que o script oferece aqui.</summary>
+    public static TweakReading Assess(TweakDefinition tweak, TweakContext context, IReadOnlyCollection<string> availableSteps)
+    {
+        TweakReading reading;
+        try { reading = tweak.Read(context); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidCastException) { reading = new(TweakState.ReadFailed, "Não foi possível ler: " + ex.Message); }
+        // A condição do script (Windows, GPU, desktop) vale mais que a leitura: o script pularia a etapa
+        return reading.State is TweakState.Recommended or TweakState.NeedsReview && !availableSteps.Contains(tweak.Step)
+            ? new(TweakState.NotApplicable, "Não se aplica a este PC (versão do Windows, placa de vídeo ou tipo de PC).") : reading;
     }
 
     /// <summary>Avisos do PC (não dependem da seleção).</summary>
@@ -238,7 +244,12 @@ public static class MachineReader
 /// <summary>Histórico das execuções da Otimização inteligente (para o painel e para a reversão consciente).</summary>
 public sealed class SmartHistory
 {
-    public sealed record Run(DateTime At, OptimizationGoal Goal, string[] Selected, string[] Verified, string[] NotVerified);
+    public sealed record Run(DateTime At, OptimizationGoal Goal, string[] Selected, string[] Verified, string[] NotVerified)
+    {
+        /// <summary>"auto" = Otimizar agora; null = Otimização inteligente (e todo registro de versões anteriores).</summary>
+        public string? Kind { get; init; }
+        public long? FreedBytes { get; init; }
+    }
     public sealed record AnalysisMark(DateTime At, OptimizationGoal Goal, int Recommended, int Applied);
 
     private sealed class Data { public List<Run> Runs { get; set; } = new(); public AnalysisMark? LastAnalysis { get; set; } }

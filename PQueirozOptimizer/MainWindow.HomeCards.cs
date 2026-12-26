@@ -46,7 +46,7 @@ public partial class MainWindow
         if (tooltip != null) card.ToolTip = tooltip;
         void Hover(bool on)
         {
-            // Foco pelo teclado com o destaque sólido (3:1 em todos os temas); o hover do mouse fica mais suave
+            // Foco pelo teclado com o destaque sólido (3:1); o hover do mouse fica mais suave
             card.SetResourceReference(Border.BorderBrushProperty, !on ? "CardBorderBrush" : card.IsKeyboardFocused ? "AccentBrush" : "BorderHoverBrush");
         }
         card.MouseEnter += (_, _) => Hover(true);

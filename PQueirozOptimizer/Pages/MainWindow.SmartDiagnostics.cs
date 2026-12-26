@@ -128,6 +128,12 @@ public partial class MainWindow
             go.Click += (_, _) => NavigateTo(page);
             actions.Children.Add(go);
         }
+        if (d.Id == "memory.pagefile-off")
+        {
+            var options = new Button { Content = "Abrir Opções de Desempenho", Margin = new Thickness(0, 0, 8, 0) };
+            options.Click += (_, _) => OpenPerformanceOptions();
+            actions.Children.Add(options);
+        }
         var toggleText = new TextBlock { Text = Tr("Ver causas e como confirmar"), Tag = Translator.SystemDataTag };
         var toggle = new Button { Content = toggleText };
         toggle.SetResourceReference(StyleProperty, "GhostButton");

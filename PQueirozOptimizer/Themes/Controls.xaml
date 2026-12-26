@@ -5,7 +5,7 @@
                     xmlns:controls="clr-namespace:PQueirozOptimizer.Controls">
   <!--
     Controles do design system do Qrztweaks. As cores vêm dos tokens dinâmicos do ThemeService (AccentBrush,
-    PrimaryFillBrush, CardBgBrush...), então os estilos não decidem cores sozinhos e acompanham qualquer tema.
+    PrimaryFillBrush, CardBgBrush...), então os estilos não decidem cores sozinhos.
     O realce de hover/clique é animado em Motion.cs (120–220 ms).
   -->
   <ResourceDictionary.MergedDictionaries>
@@ -14,7 +14,7 @@
 
   <!-- ================= Botões ================= -->
   <!-- Padrão (neutro). O realce de hover é a cor do texto em baixa opacidade por cima do fundo: clareia os botões
-       escuros e escurece o botão principal claro, sem precisar de um template por variação. -->
+       escuros e escurece o principal, sem precisar de um template por variação. -->
   <Style TargetType="Button">
     <Setter Property="local:Motion.Kind" Value="button"/>
     <Setter Property="local:QrzUi.CornerRadius" Value="8"/>
@@ -79,7 +79,7 @@
     </Setter>
   </Style>
 
-  <!-- Principal: no máximo um por tela. Nos temas neutros é da cor do texto (branco no escuro, preto no claro) -->
+  <!-- Principal: no máximo um por tela, preenchido com o destaque e com texto escuro -->
   <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
     <Setter Property="Background" Value="{DynamicResource PrimaryFillBrush}"/>
     <Setter Property="BorderBrush" Value="Transparent"/>
@@ -94,7 +94,7 @@
     <Setter Property="Foreground" Value="{DynamicResource OnSecondaryBrush}"/>
   </Style>
 
-  <!-- Ação que apaga, remove ou reverte. Contorno em vez de fundo tingido: o texto mantém 4,5:1 também nos temas claros -->
+  <!-- Ação que apaga, remove ou reverte. Contorno em vez de fundo tingido: o texto mantém 4,5:1 -->
   <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderBrush" Value="{DynamicResource DangerBrush}"/>
@@ -471,7 +471,7 @@
               <Border x:Name="focusRing" CornerRadius="6" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" Margin="-4" Opacity="0" IsHitTestVisible="False"/>
               <Border x:Name="box" CornerRadius="4" BorderThickness="1.5" BorderBrush="{DynamicResource MutedBrush}" Background="Transparent"/>
               <Border x:Name="fill" CornerRadius="4" Background="{DynamicResource AccentBrush}" Opacity="0"/>
-              <!-- Marca na cor de texto sobre o destaque: escura no ciano, branca em destaques escuros -->
+              <!-- Marca na cor de texto sobre o destaque: escura no ciano -->
               <Path x:Name="check" Data="M 4.5,10 L 8.5,14 L 15.5,6" Stroke="{DynamicResource OnAccentBrush}" StrokeThickness="2"
                     StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Opacity="0"/>
               <!-- Seleção parcial (alguns itens do grupo) -->
@@ -591,7 +591,7 @@
     </Setter>
   </Style>
 
-  <!-- Amostra de cor (Aparência, pontos de restauração): a cor vai em Background; a escolhida ganha um aro na cor do texto -->
+  <!-- Amostra de cor (overlay, pontos de restauração): a cor vai em Background; a escolhida ganha um aro na cor do texto -->
   <Style x:Key="SwatchRadio" TargetType="RadioButton">
     <Setter Property="Width" Value="32"/>
     <Setter Property="Height" Value="32"/>

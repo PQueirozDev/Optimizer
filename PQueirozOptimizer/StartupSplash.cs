@@ -46,9 +46,9 @@ public static class StartupSplash
     {
         var resources = Application.Current.Resources;
         Color C(string key, Color fallback) => resources[key] is SolidColorBrush b ? b.Color with { A = 255 } : fallback;
-        return new Palette(C("BackgroundBrush", Color.FromRgb(0x07, 0x08, 0x0B)), C("SurfaceBrush", Color.FromRgb(0x0F, 0x11, 0x16)),
-            C("BorderBrush", Color.FromRgb(0x23, 0x26, 0x2E)), C("TextBrush", Colors.White), C("MutedBrush", Color.FromRgb(0x8A, 0x92, 0xA1)),
-            C("AccentBrush", Color.FromRgb(0x5F, 0xDD, 0xE5)), C("TrackBrush", Color.FromRgb(0x36, 0x36, 0x36)), Services.AppearanceService.AnimationsEnabled);
+        return new Palette(C("BackgroundBrush", Color.FromRgb(0, 0, 0)), C("SurfaceBrush", Color.FromRgb(0x0E, 0x0E, 0x0E)),
+            C("BorderBrush", Color.FromRgb(0x2A, 0x2A, 0x2A)), C("TextBrush", Colors.White), C("MutedBrush", Color.FromRgb(0x96, 0x96, 0x96)),
+            C("AccentBrush", Color.FromRgb(0x5C, 0xCB, 0xD6)), C("TrackBrush", Color.FromRgb(0x2C, 0x2C, 0x2C)), Services.AppearanceService.AnimationsEnabled);
     }
 
     /// <summary>Abre a tela de abertura sem bloquear: ela é montada na própria thread, em paralelo à inicialização.</summary>

@@ -36,14 +36,14 @@ public static class QuickCleanNotification
         {
             Text = $"Temporários do usuário e do Windows processados.\n{result.Removed:N0} arquivos removidos • {result.Ignored:N0} ignorados • {freed:N1} MB liberados",
             Margin = new Thickness(0, 7, 0, 0), FontSize = 12.5,
-            Foreground = new SolidColorBrush(Color.FromRgb(203, 213, 225)), TextWrapping = TextWrapping.Wrap
+            Foreground = new SolidColorBrush(Color.FromRgb(0xBD, 0xBD, 0xBD)), TextWrapping = TextWrapping.Wrap
         });
 
         return new Window
         {
             Width = 390, Height = 126, Content = content,
-            Background = new SolidColorBrush(Color.FromRgb(22, 24, 34)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(16, 185, 129)), BorderThickness = new Thickness(1),
+            Background = new SolidColorBrush(Color.FromRgb(0x0E, 0x0E, 0x0E)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0x2A, 0x2A, 0x2A)), BorderThickness = new Thickness(1),
             WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false,
             Topmost = true, WindowStartupLocation = WindowStartupLocation.Manual
         };

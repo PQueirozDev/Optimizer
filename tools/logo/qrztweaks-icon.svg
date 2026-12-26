@@ -1,20 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <!-- Ícone do Qrztweaks: "Q" geométrico cuja perna é um raio. Gerado por tools/Create-AppIcon.ps1 (versão grande). -->
-  <defs>
-    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16213A"/><stop offset="1" stop-color="#090C14"/></linearGradient>
-    <linearGradient id="ring" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#93C5FD"/><stop offset="1" stop-color="#1D4ED8"/></linearGradient>
-    <linearGradient id="bolt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DBEAFE"/></linearGradient>
-    <radialGradient id="glow" cx="0.47" cy="0.47" r="0.5"><stop offset="0" stop-color="#3B82F6" stop-opacity="0.43"/><stop offset="1" stop-color="#3B82F6" stop-opacity="0"/></radialGradient>
-    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0.13"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-    <mask id="gap"><rect width="512" height="512" fill="#fff"/><polygon transform="translate(346 350) rotate(-62) scale(0.86)" points="-18,-112 58,-112 16,-14 68,-14 -40,114 -8,12 -60,12" fill="#000" stroke="#000" stroke-width="35" stroke-linejoin="round"/></mask>
-    <clipPath id="clip"><rect x="24" y="24" width="464" height="464" rx="112"/></clipPath>
-  </defs>
-  <rect x="24" y="24" width="464" height="464" rx="112" fill="url(#tile)"/>
-  <g clip-path="url(#clip)">
-    <circle cx="240" cy="240" r="230" fill="url(#glow)"/>
-    <rect x="0" y="0" width="512" height="200" fill="url(#shine)"/>
-    <circle cx="240" cy="240" r="124" fill="none" stroke="url(#ring)" stroke-width="68" mask="url(#gap)"/>
-    <polygon transform="translate(346 350) rotate(-62) scale(0.86)" points="-18,-112 58,-112 16,-14 68,-14 -40,114 -8,12 -60,12" fill="url(#bolt)"/>
-  </g>
-  <rect x="26" y="26" width="460" height="460" rx="110" fill="none" stroke="#2563EB" stroke-opacity="0.55" stroke-width="4"/>
+  <!-- Ícone do Qrztweaks: "Q" geométrico cuja perna é um corte diagonal. Gerado por tools/Create-AppIcon.ps1 (versão grande). -->
+  <mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512"><rect width="512" height="512" fill="#fff"/><polygon points="164,242 320,242 558,480 402,480" fill="#000"/></mask>
+  <rect x="24" y="24" width="464" height="464" rx="108" fill="#3A3A3A"/>
+  <rect x="28" y="28" width="456" height="456" rx="104" fill="#000000"/>
+  <circle cx="242" cy="242" r="110" fill="none" stroke="#F5F5F5" stroke-width="60" mask="url(#gap)"/>
+  <polygon points="246,290 334,290 444,400 356,400" fill="#5CCBD6"/>
 </svg>

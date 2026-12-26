@@ -11,6 +11,18 @@ public partial class MainWindow
 {
     private static readonly (string Version, string Date, string[] Notes)[] PatchNotes =
     {
+        ("v5.0.0", "26/12/2026", new[]
+        {
+            "Novo Otimizar agora: um botão no Início lê o PC, mostra uma lista curta de ajustes seguros e só aplica depois que você confirma. Antes cria e confere um ponto de restauração; no fim, lê o Windows de novo e mostra o que foi confirmado.",
+            "Novo Desfazer tudo, no Histórico: usa os backups guardados para voltar os ajustes de uma vez e confere cada item. Arquivos apagados e aplicativos removidos não voltam, exceto o OneDrive, que é reinstalado quando está no backup.",
+            "DNS, serviços desativados pela página Serviços e configurações de jogos continuam sendo desfeitos na página de cada um. O Desfazer tudo mostra o caminho.",
+            "Taxa do monitor mais segura: ao trocar, o app pergunta se você quer manter e, sem resposta em 15 segundos, a taxa anterior volta sozinha.",
+            "Visual único, bem escuro e com uma só cor de destaque. A escolha de temas saiu, e quem usava outro passa para este. O ícone do app também é novo.",
+            "Modo Jogo: a pausa do SysMain agora vem desmarcada, com o mesmo aviso do Modo Turbo.",
+            "Novo aviso quando o arquivo de paginação está desligado, com atalho para a configuração do Windows. O app não muda nada sozinho.",
+            "A gravação em segundo plano agora é lida do mesmo jeito em todas as telas.",
+            "Reversão mais confiável: chaves que já sumiram não travam mais o processo, e um backup ilegível é mantido e aparece como falha.",
+        }),
         ("v4.0.0", "24/12/2026", new[]
         {
             "Interface refeita do zero: navegação lateral, fundo preto, medidores em traços, fonte nova e uma só ação principal por página.",

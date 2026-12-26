@@ -48,12 +48,12 @@ internal class Toggle : Control
 		RectangleF rectangleF = new RectangleF((float)base.Width - num2 - 2f, ((float)base.Height - num) / 2f, num2, num);
 		using (GraphicsPath path = Theme.Rounded(rectangleF, num / 2f))
 		{
-			using SolidBrush brush = new SolidBrush(_checked ? Theme.Eco : Theme.Line);
+			using SolidBrush brush = new SolidBrush(_checked ? Theme.Perf : Theme.Line);
 			graphics.FillPath(brush, path);
 		}
 		float num3 = num - 4f;
 		float x = (_checked ? (rectangleF.Right - num3 - 2f) : (rectangleF.X + 2f));
-		using (SolidBrush brush2 = new SolidBrush(Color.White))
+		using (SolidBrush brush2 = new SolidBrush(_checked ? Theme.OnAccent : Theme.Text))
 		{
 			graphics.FillEllipse(brush2, x, rectangleF.Y + 2f, num3, num3);
 		}

@@ -55,7 +55,7 @@ public partial class MainWindow
         new(() => Marked("perflab.tabs"), "Monitoramento e FPS", "Grave uma partida para medir FPS médio, 1% low e frametime, e compare antes e depois de um ajuste. Sem dados confiáveis, a comparação avisa em vez de dar um veredito.", "perflab"),
         new(() => Marked("history.backup"), "Desfazer alterações", "Tudo o que o app altera tem backup. Aqui você desfaz um ajuste específico ou restaura tudo de uma vez. Pontos de restauração ficam em Ferramentas.", "history"),
         new(() => SearchHost, "Busca rápida", "Pressione Ctrl+K e digite o que procura para abrir qualquer página ou ação. Ctrl+D marca a função como favorita.", "dashboard"),
-        new(() => AvatarButton, "Menu do app", "Configurações, atualizações, novidades e código-fonte ficam neste menu; tema e idioma, nos botões ao lado. O tutorial pode ser refeito em Configurações → Tutoriais.", "dashboard"),
+        new(() => AvatarButton, "Menu do app", "Configurações, atualizações, novidades e código-fonte ficam neste menu; o idioma, no botão ao lado. O tutorial pode ser refeito em Configurações → Tutoriais.", "dashboard"),
         new(() => null, "Tudo pronto!", "Comece pelo painel inicial ou pela Otimização inteligente. Bom jogo!", "dashboard"),
     };
 

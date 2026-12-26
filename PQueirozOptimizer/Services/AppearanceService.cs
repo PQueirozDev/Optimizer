@@ -4,7 +4,7 @@ using PQueirozOptimizer.Models;
 namespace PQueirozOptimizer.Services;
 
 /// <summary>
-/// Gerenciador de aparência: guarda as preferências em uso, aplica o tema e avisa a interface quando algo muda.
+/// Gerenciador de aparência: guarda as preferências em uso, aplica os tokens e avisa a interface quando algo muda.
 /// Os componentes desenhados em código leem daqui os tamanhos que dependem de densidade e tamanho dos cards.
 /// </summary>
 public static class AppearanceService
@@ -31,16 +31,16 @@ public static class AppearanceService
     /// <summary>Escala dos cards de monitoramento e hardware (Compacto/Médio/Grande).</summary>
     public static double CardScale => Current.CardSize switch { CardSize.Compact => 0.82, CardSize.Large => 1.2, _ => 1.0 };
 
-    public static void Apply(AppearanceSettings settings, bool forceLight = false)
+    public static void Apply(AppearanceSettings settings)
     {
         Current = settings.Clone();
-        if (Application.Current is { } app) ThemeService.Apply(app.Resources, Current, forceLight);
+        if (Application.Current is { } app) ThemeService.Apply(app.Resources, Current);
         Changed?.Invoke();
     }
 
     /// <summary>Guarda uma preferência que não muda o visual (ex.: categorias recolhidas), sem redesenhar a janela.</summary>
     public static void SetQuietly(AppearanceSettings settings) => Current = settings.Clone();
 
-    /// <summary>Valores de fábrica: Bancada (preto e cinza neutro), intensidade Padrão, densidade Padrão, cards Médios, animações ligadas.</summary>
+    /// <summary>Valores de fábrica: densidade Padrão, cards Médios, animações ligadas.</summary>
     public static AppearanceSettings Defaults() => new();
 }

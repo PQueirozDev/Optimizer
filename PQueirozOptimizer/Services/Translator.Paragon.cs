@@ -235,15 +235,8 @@ public static partial class Translator
         ["Um dos arquivos de configuração do VALORANT não foi encontrado. Abra o jogo uma vez e feche para ele criar os arquivos."] = "One of VALORANT's config files was not found. Open the game once and close it so it creates the files.",
 
         // ---------- Temas e cores ----------
-        ["Claro"] = "Light", ["Grafite"] = "Graphite", ["Oceano"] = "Ocean", ["Floresta"] = "Forest", ["Areia"] = "Sand", ["Ameixa"] = "Plum",
-        ["Cor principal"] = "Main color", ["Botões, seleção da barra lateral e gráficos."] = "Buttons, sidebar selection and charts.",
-        ["Cor secundária"] = "Secondary color", ["Cor do anel de saúde e dos indicadores."] = "Color of the health ring and indicators.",
-        ["Intensidade da cor"] = "Color intensity", ["Suave deixa as cores mais discretas; Vibrante, mais vivas."] = "Soft makes colors more subtle; Vibrant, more vivid.",
-        ["Roxo (padrão)"] = "Purple (default)", ["Azul"] = "Blue", ["Ciano"] = "Cyan", ["Verde"] = "Green", ["Laranja"] = "Orange", ["Rosa"] = "Pink",
-        ["Vermelho"] = "Red", ["Dourado"] = "Gold", ["Ciano (padrão)"] = "Cyan (default)", ["Lilás"] = "Lilac", ["Amarelo"] = "Yellow",
         ["Código da cor, por exemplo #FF6A00"] = "Color code, for example #FF6A00", ["Usar"] = "Use", ["Cor personalizada"] = "Custom color",
         ["Use o formato #RRGGBB, por exemplo #FF6A00."] = "Use the #RRGGBB format, for example #FF6A00.",
-        ["Padrão restaurado: tema Escuro, cores originais, densidade Padrão, cards Médios e animações ligadas."] = "Defaults restored: Dark theme, original colors, Default density, Medium cards and animations on.",
 
         // ---------- Serviços: estado e otimização sem parar serviços ----------
         ["Grupos"] = "Groups", ["Estado dos serviços"] = "Service status", ["Verificação de serviços (2ª etapa)"] = "Service check (stage 2)",
@@ -291,28 +284,14 @@ public static partial class Translator
         ["Aparência em Configurações: tema Escuro, OLED ou Automático, intensidade do roxo, densidade, tamanho dos cards, animações e pré-visualização ao vivo."] = "Appearance in Settings: Dark, OLED or Automatic theme, purple intensity, density, card size, animations and a live preview.",
 
         // ---------- Aparência ----------
-        ["Aparência"] = "Appearance", ["Personalize o visual do Qrztweaks. Só muda a aparência: nenhuma função é alterada."] = "Customize how Qrztweaks looks. It only changes appearance: no feature is affected.",
-        ["Tema"] = "Theme", ["Escuro"] = "Dark", ["OLED"] = "OLED", ["Automático"] = "Automatic",
-        ["Automático segue o modo de aplicativo do Windows (claro ou escuro)."] = "Automatic follows the Windows app mode (light or dark).",
-        ["Intensidade do roxo"] = "Purple intensity", ["Suave"] = "Soft", ["Vibrante"] = "Vibrant",
-        ["Botões, seleção da barra lateral, gráficos, indicadores e brilhos."] = "Buttons, sidebar selection, charts, indicators and glows.",
+        ["Aparência"] = "Appearance",
+        ["Automático"] = "Automatic",
         ["Densidade"] = "Density", ["Compacta"] = "Compact", ["Confortável"] = "Comfortable", ["Espaço entre os elementos e dentro dos cards."] = "Space between elements and inside cards.",
         ["Tamanho dos cards"] = "Card size", ["Compacto"] = "Compact", ["Médio"] = "Medium", ["Grande"] = "Large",
         ["Cards de monitoramento, hardware e das outras páginas."] = "Monitoring, hardware and other pages' cards.",
         ["Animações da interface"] = "Interface animations",
         ["Entrada das páginas e transições. O monitor ao vivo e os gráficos continuam atualizando."] = "Page entrances and transitions. The live monitor and charts keep updating.",
-        ["Janela translúcida"] = "Translucent window",
-        ["Ligar efeitos de transparência"] = "Turn on transparency effects",
-        ["Os efeitos de transparência estão desligados no Windows, então a janela continua sólida."] = "Transparency effects are turned off in Windows, so the window stays solid.",
-        ["Efeitos de transparência"] = "Transparency effects",
-        ["Para a janela ficar translúcida, o app vai ligar os \"Efeitos de transparência\" do Windows (Personalização → Cores).\n\nIsso vale para o Windows todo: a barra de tarefas, o menu Iniciar e outros aplicativos também ficam translúcidos. Dá para desligar depois em Personalização → Cores.\n\nLigar agora?"] = "To make the window translucent, the app will turn on Windows \"Transparency effects\" (Personalization → Colors).\n\nThis applies to all of Windows: the taskbar, Start menu and other apps become translucent too. You can turn it off later in Personalization → Colors.\n\nTurn it on now?",
-        ["Não foi possível ligar os efeitos de transparência. Ligue manualmente em Configurações do Windows → Personalização → Cores."] = "Could not turn on transparency effects. Turn them on manually in Windows Settings → Personalization → Colors.",
-        ["O fundo da janela fica desfocado e deixa ver o que está atrás, como nos aplicativos do Windows 11. Se precisar, liga também os efeitos de transparência do Windows (o app avisa antes)."] = "The window background is blurred and lets what is behind it show through, like Windows 11 apps. If needed, it also turns on Windows transparency effects (the app asks first).",
-        ["O fundo da janela fica desfocado e deixa ver o que está atrás, como nos aplicativos do Windows 11."] = "The window background is blurred and lets what is behind it show through, like Windows 11 apps.",
-        ["Disponível só no Windows 11 (versão 22H2 ou mais nova)."] = "Only available on Windows 11 (version 22H2 or newer).",
         ["Pré-visualização"] = "Preview", ["Exemplo"] = "Example", ["MEMÓRIA"] = "MEMORY", ["SAÚDE"] = "HEALTH", ["Restaurar padrão"] = "Restore defaults",
-        ["Padrão restaurado: Escuro, roxo Padrão, densidade Padrão, cards Médios e animações ligadas."] = "Defaults restored: Dark, Default purple, Default density, Medium cards and animations on.",
-        ["Tema: Escuro (clique para OLED)"] = "Theme: Dark (click for OLED)", ["Tema: OLED (clique para Automático)"] = "Theme: OLED (click for Automatic)", ["Tema: Automático (clique para Escuro)"] = "Theme: Automatic (click for Dark)",
 
         // ---------- Visão geral ----------
         ["Sistema"] = "System", ["Tempo ligado"] = "Uptime", ["Sistema:"] = "System:", ["Tempo ligado:"] = "Uptime:",
@@ -367,7 +346,6 @@ public static partial class Translator
         P(@"^""(.+)"" precisa reiniciar o PC para terminar\. Executar agora\?$", m => $"\"{Tr(m.Groups[1].Value)}\" needs to restart the PC to finish. Run it now?"),
         P(@"^(\d+) configuração\(ões\) marcadas\. Revise em Alterados e grave\.$", m => $"{m.Groups[1].Value} setting(s) marked. Review them in Changed and write."),
         P(@"^Pontuação de saúde: (\d+) de 100$", m => $"Health score: {m.Groups[1].Value} of 100"),
-        P(@"^Tema: (.+) \(clique para (.+)\)$", m => $"Theme: {Tr(m.Groups[1].Value)} (click for {Tr(m.Groups[2].Value)})"),
         P(@"^Personalizada (#[0-9A-F]{6})$", m => $"Custom {m.Groups[1].Value}"),
         P(@"^(\d+) de (\d+) rodando\. Verificações de anti-cheat e de campeonatos conferem se estes serviços estão ativos; parados, a verificação pode reprovar o PC\.$", m => $"{m.Groups[1].Value} of {m.Groups[2].Value} running. Anti-cheat and tournament checks verify these services are active; if they're stopped, the check may fail the PC."),
         P(@"^Parados: (.+)\. Use ""Iniciar"" antes da verificação\. Para não pará-los de novo, use a otimização ""Avançada sem parar serviços"" e desmarque SysMain e Telemetria no Modo Jogo\.$", m => $"Stopped: {m.Groups[1].Value}. Use \"Start\" before the check. To keep them from stopping again, use the \"Advanced without stopping services\" optimization and uncheck SysMain and Telemetry in Game Mode."),

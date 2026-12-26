@@ -31,7 +31,7 @@ public partial class MainWindow
         var colorLabel = Text("Cor", 13, "MutedBrush"); colorLabel.Margin = new Thickness(0, 0, 8, 0); colorLabel.VerticalAlignment = VerticalAlignment.Center;
         colorRow.Children.Add(colorLabel);
         var color = "Accent";
-        foreach (var (tone, colorName) in new[] { ("Accent", "Destaque"), ("Info", "Neutra"), ("Success", "Verde"), ("Warning", "Amarela"), ("Danger", "Vermelha") })
+        foreach (var (tone, colorName) in new[] { ("Accent", "Destaque"), ("Info", "Neutra"), ("Warning", "Amarela"), ("Danger", "Vermelha") })
         {
             var swatch = new RadioButton { IsChecked = tone == color, ToolTip = Translator.Tr(colorName) };
             swatch.SetResourceReference(StyleProperty, "SwatchRadio");
